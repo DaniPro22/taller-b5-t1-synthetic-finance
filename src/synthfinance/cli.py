@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -11,11 +12,18 @@ import yaml
 from pydantic import ValidationError
 
 from synthfinance import __version__
+from synthfinance.data.calendars import build_civil_calendar, build_nyse_calendar
+from synthfinance.data.splits import (
+    DEFAULT_SPLIT_CONFIG_PATH,
+    SplitConfigError,
+    load_split_config,
+)
 from synthfinance.diagnostics import run_doctor
 from synthfinance.logging_utils import configure_logging
 from synthfinance.reproducibility import seed_everything
 from synthfinance.settings import (
     DEFAULT_CONFIG_PATH,
+    PROJECT_ROOT,
     ProjectSettings,
     SettingsLoadError,
     load_settings,
@@ -60,7 +68,7 @@ def main(
         ),
     ] = False,
 ) -> None:
-    """Expose only Phase 1 commands until later phases are authorized."""
+    """Expose commands implemented through the current common-base phase."""
 
     if version:
         typer.echo(__version__)
@@ -152,6 +160,121 @@ def doctor(
             typer.echo(f"[{check.status.upper():4}] {check.name}: {check.detail}")
     if report.errors:
         raise typer.Exit(code=1)
+
+
+def _file_sha256(path: Path) -> str:
+    digest = sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@app.command("build-calendars")
+def build_calendars(
+    config: Annotated[
+        Path,
+        typer.Option(
+            "--config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Project YAML configuration.",
+        ),
+    ] = DEFAULT_CONFIG_PATH,
+    split_config: Annotated[
+        Path,
+        typer.Option(
+            "--split-config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Frozen chronological split YAML.",
+        ),
+    ] = DEFAULT_SPLIT_CONFIG_PATH,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+            help="Destination; defaults to PROJECT_DATA_ROOT/processed/calendars.",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Validate and summarize without writing files."),
+    ] = False,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json-output", help="Emit machine-readable JSON."),
+    ] = False,
+) -> None:
+    """Build deterministic civil-day and NYSE calendars for the frozen horizon."""
+
+    settings = _load_or_exit(config)
+    try:
+        splits = load_split_config(split_config)
+        civil = build_civil_calendar(splits.train_start, splits.test_end)
+        nyse = build_nyse_calendar(splits.train_start, splits.test_end)
+    except (SplitConfigError, ValidationError, ValueError) as exc:
+        typer.echo(f"Calendar build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    payload: dict[str, Any] = {
+        "status": "validated" if dry_run else "built",
+        "contract_version": settings.contract_version,
+        "project_config_hash": settings_hash(settings),
+        "split_config": splits.model_dump(mode="json"),
+        "calendar_daily": {
+            "id": settings.calendar_daily,
+            "rows": len(civil),
+            "start": civil["date"].iloc[0].isoformat(),
+            "end": civil["date"].iloc[-1].isoformat(),
+        },
+        "calendar_market": {
+            "id": settings.calendar_market,
+            "rows": len(nyse),
+            "start": nyse["session_date"].iloc[0].isoformat(),
+            "end": nyse["session_date"].iloc[-1].isoformat(),
+        },
+        "dry_run": dry_run,
+    }
+
+    if not dry_run:
+        data_root = settings.paths.project_data_root or PROJECT_ROOT / "data"
+        selected_output_dir = output_dir or data_root / "processed" / "calendars"
+        selected_output_dir.mkdir(parents=True, exist_ok=True)
+        civil_path = selected_output_dir / "calendar_daily.csv"
+        nyse_path = selected_output_dir / "calendar_nyse.csv"
+        manifest_path = selected_output_dir / "calendar_manifest.json"
+        civil.to_csv(civil_path, index=False, lineterminator="\n")
+        nyse.to_csv(nyse_path, index=False, lineterminator="\n")
+        payload["files"] = {
+            "calendar_daily": {
+                "path": civil_path.name,
+                "sha256": _file_sha256(civil_path),
+            },
+            "calendar_nyse": {
+                "path": nyse_path.name,
+                "sha256": _file_sha256(nyse_path),
+            },
+            "manifest": {"path": manifest_path.name},
+        }
+        manifest_path.write_text(
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        typer.echo(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip())
 
 
 if __name__ == "__main__":

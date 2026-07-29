@@ -11,8 +11,8 @@ repos:
         entry: python -m ruff format
         language: system
         types: [python]
-      - id: pytest-phase1
-        name: pytest phase 1
+      - id: pytest-common
+        name: pytest common base
         entry: python -m pytest
         language: system
         pass_filenames: false

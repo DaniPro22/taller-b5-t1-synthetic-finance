@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  phase1:
+  common-base:
     name: Python 3.11 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:

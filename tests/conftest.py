@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for Phase 1."""
+"""Shared pytest fixtures for the common-base phases."""
 
 from __future__ import annotations
 
@@ -30,6 +30,29 @@ def minimal_config(tmp_path: Path) -> Path:
                 "log_level: INFO",
                 "json_logs: false",
                 "paths: {}",
+            )
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return config
+
+
+@pytest.fixture
+def minimal_split_config(tmp_path: Path) -> Path:
+    """Create compact chronological partitions for calendar and CLI tests."""
+
+    config = tmp_path / "splits.yaml"
+    config.write_text(
+        "\n".join(
+            (
+                "train_start: 2024-01-01",
+                "train_end: 2024-03-31",
+                "validation_start: 2024-04-01",
+                "validation_end: 2024-06-30",
+                "test_start: 2024-07-01",
+                "test_end: 2024-12-31",
+                "embargo_sessions: 2",
             )
         )
         + "\n",

@@ -6,11 +6,13 @@ a 20 sesiones de un portfolio Energy–Utilities.
 
 ## Estado
 
-El proyecto está en **Fase 1: scaffold y entorno**.
+El proyecto está en **Fase 2: contratos y calendarios**.
 
 - Python soportado: 3.11.
 - La configuración común vive en `configs/project.yaml`.
-- La CLI contiene únicamente `doctor` y `validate-config`.
+- La CLI contiene `doctor`, `validate-config` y `build-calendars`.
+- Los contratos canónicos, calendarios civil/NYSE, joins PIT y splits
+  cronológicos ya están implementados.
 - Conditional TimeGAN, Conditional TimeVAE y difusión no están implementados.
 - Las decisiones vinculantes se encuentran en `AGENTS.md`.
 
@@ -34,11 +36,12 @@ En Linux/macOS:
 ./scripts/bootstrap.sh
 ```
 
-## Comandos de Fase 1
+## Comandos disponibles
 
 ```powershell
 .\.venv\Scripts\python -m synthfinance.cli validate-config
 .\.venv\Scripts\python -m synthfinance.cli doctor
+.\.venv\Scripts\python -m synthfinance.cli build-calendars --dry-run
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m ruff check src tests
 .\.venv\Scripts\python -m ruff format --check src tests
@@ -68,5 +71,6 @@ rutas locales pertenecen a `.env`, que está ignorado por Git.
 
 ## Límite de esta rama
 
-Esta rama no contiene schemas PIT, calendarios, joins, generadores, constraints
-ni downstream. Esos componentes pertenecen a las fases posteriores.
+Esta rama no descarga ni normaliza datos macro, no abre los datos SEC y no
+contiene generadores, constraints, benchmark ni downstream. Esos componentes
+pertenecen a las fases posteriores.

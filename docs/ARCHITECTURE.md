@@ -2,17 +2,19 @@
 
 ## Estado actual
 
-La Fase 1 proporciona únicamente infraestructura transversal:
+Las Fases 1 y 2 proporcionan infraestructura transversal y seguridad temporal:
 
 ```text
 configs/project.yaml
+configs/splits/default.yaml
         │
-        ▼
-settings.py ──► validate-config
+        ├──► settings.py ──► validate-config / doctor
         │
-        ├─────► doctor
-        ├─────► logging_utils.py
-        └─────► reproducibility.py
+        └──► data/
+             ├── schemas.py ──► validation.py
+             ├── calendars.py ──► calendar_day / NYSE
+             ├── pit.py ──► backward as-of + leakage gate
+             └── splits.py ──► train / embargo / validation / test
 ```
 
 La configuración se resuelve con precedencia:
@@ -26,7 +28,10 @@ CLI > entorno del proceso > .env local > YAML > default seguro
 - `doctor` no escribe archivos ni abre tablas fuente.
 - Los paths locales se obtienen de `.env`, nunca del código versionado.
 - Los datos SEC se consumirán mediante adaptadores read-only en la Fase 4.
-- Schemas, calendarios, PIT joins y splits pertenecen a la Fase 2.
+- Los calendarios no dependen de datos fuente y `build-calendars --dry-run` no
+  escribe archivos.
+- Toda unión PIT conserva el timestamp de disponibilidad emparejado para
+  auditoría.
 - TimeGAN, TimeVAE y difusión no se implementan antes del freeze común.
 
 ## Evolución prevista
