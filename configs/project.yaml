@@ -1,0 +1,25 @@
+project_name: taller-b5-t1-synthetic-finance
+contract_version: 0.1.0
+seed: 42
+timezone: America/New_York
+storage_timezone: UTC
+calendar_daily: calendar_day
+calendar_market: NYSE
+float_dtype: float32
+fail_on_pit_violation: true
+fail_on_schema_violation: true
+sec_scope: energy_utilities_sec_fmp_validation_2000_2026
+sec_pit_scope: sp500_energy_utilities_pit_2000
+log_level: INFO
+json_logs: false
+paths:
+  project_data_root:
+  artifact_root:
+  sec_fundamentals_root:
+  sec_model_interface_path:
+  sec_model_contract_path:
+  sec_eligible_universe_path:
+  sec_membership_pit_path:
+  sec_model_quality_path:
+  sec_certification_path:
+  sec_duckdb_path:

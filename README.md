@@ -6,13 +6,52 @@ a 20 sesiones de un portfolio Energy–Utilities.
 
 ## Estado
 
-El proyecto está en **Fase 0: descubrimiento**.
+El proyecto está en **Fase 1: scaffold y entorno**.
 
-- No están implementados Conditional TimeGAN, Conditional TimeVAE ni difusión.
-- No está implementado todavía el pipeline común.
+- Python soportado: 3.11.
+- La configuración común vive en `configs/project.yaml`.
+- La CLI contiene únicamente `doctor` y `validate-config`.
+- Conditional TimeGAN, Conditional TimeVAE y difusión no están implementados.
 - Las decisiones vinculantes se encuentran en `AGENTS.md`.
-- La Fase 1 no puede comenzar hasta aprobar la ADR 0001 y cerrar los bloqueos
-  documentados en `docs/DISCOVERY_INVENTORY.md`.
+
+## Instalación en Windows
+
+```powershell
+.\scripts\bootstrap.ps1
+```
+
+Equivalente manual:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install --requirement requirements-lock.txt
+.\.venv\Scripts\python -m pip install --no-deps --editable .
+```
+
+En Linux/macOS:
+
+```bash
+./scripts/bootstrap.sh
+```
+
+## Comandos de Fase 1
+
+```powershell
+.\.venv\Scripts\python -m synthfinance.cli validate-config
+.\.venv\Scripts\python -m synthfinance.cli doctor
+.\.venv\Scripts\python -m pytest
+.\.venv\Scripts\python -m ruff check src tests
+.\.venv\Scripts\python -m ruff format --check src tests
+```
+
+La precedencia de configuración es:
+
+```text
+argumento CLI > entorno del proceso > .env local > YAML > default seguro
+```
+
+`doctor` es read-only: comprueba versión de Python, dependencias, rutas,
+permisos, disponibilidad configurada de datos y GPU sin crear archivos.
 
 ## Flujo de integración
 
@@ -24,10 +63,10 @@ El proyecto está en **Fase 0: descubrimiento**.
 ## Datos
 
 Los datos completos, cachés SEC, bases DuckDB, secretos y checkpoints no se
-versionan. El repositorio contendrá adaptadores, contratos, manifests y muestras
-pequeñas reproducibles.
+versionan. El repositorio contiene configuración y adaptadores read-only; las
+rutas locales pertenecen a `.env`, que está ignorado por Git.
 
-## Próximo paso
+## Límite de esta rama
 
-Revisar la PR de `feature/common-discovery`, resolver las decisiones abiertas y
-autorizar explícitamente la Fase 1.
+Esta rama no contiene schemas PIT, calendarios, joins, generadores, constraints
+ni downstream. Esos componentes pertenecen a las fases posteriores.
