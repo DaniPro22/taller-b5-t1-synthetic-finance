@@ -399,13 +399,13 @@ membership_scope=sp500_energy_utilities_pit_2000
 
 También se abrieron por sus rutas literales:
 
-| Artefacto | Shape | SHA-256 |
-|---|---:|---|
-| `fundamentals_quarterly_pit.parquet` | 75.408 × 39 | `0653C67D9003F8873CA18C034A6A39FB81231D19D5C2B9F0C4D157087B5D43D4` |
-| `fundamentals_ttm_pit.parquet` | 50.819 × 22 | `78BF801F1168029018435186ADA455B7E290557A4DB444819FA52E8EB5AFF773` |
-| `fundamental_ratios_pit.parquet` | 17.666 × 61 | `1D2B03652C6FFD79C2AC8CBE5598D974DADBAF2B249EAAF396CFC9E869BCFE48` |
-| `fundamental_restatements.parquet` | 31.640 × 26 | `DEC26181340ED7AF65BB9E4DFD17D41274E0ADC43728319A02E583572AA9C7CE` |
-| `features_fundamental_by_filing.parquet` | 4.324 × 35 | `4EEDA5680FBFF2F0444EE041337A898FEF140348B9F0C8FD5062ECA9683E0319` |
+| Artefacto | Ruta absoluta abierta | Shape | SHA-256 |
+|---|---|---:|---|
+| `fundamentals_quarterly_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamentals_quarterly_pit.parquet` | 75.408 × 39 | `0653C67D9003F8873CA18C034A6A39FB81231D19D5C2B9F0C4D157087B5D43D4` |
+| `fundamentals_ttm_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamentals_ttm_pit.parquet` | 50.819 × 22 | `78BF801F1168029018435186ADA455B7E290557A4DB444819FA52E8EB5AFF773` |
+| `fundamental_ratios_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamental_ratios_pit.parquet` | 17.666 × 61 | `1D2B03652C6FFD79C2AC8CBE5598D974DADBAF2B249EAAF396CFC9E869BCFE48` |
+| `fundamental_restatements.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamental_restatements.parquet` | 31.640 × 26 | `DEC26181340ED7AF65BB9E4DFD17D41274E0ADC43728319A02E583572AA9C7CE` |
+| `features_fundamental_by_filing.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/features/features_fundamental_by_filing.parquet` | 4.324 × 35 | `4EEDA5680FBFF2F0444EE041337A898FEF140348B9F0C8FD5062ECA9683E0319` |
 
 No se abrieron como inputs predictivos las tablas de `source_validation`.
 
