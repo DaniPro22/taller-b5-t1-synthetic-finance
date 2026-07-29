@@ -22,6 +22,11 @@ La versión vigente del contrato es `0.1.0`, definida en
 
 ### `macro_observations_pit`
 
+Esta interfaz corresponde al soporte opcional
+`strict_historical_vintages` ya validado técnicamente. Se conserva para el TFM
+y para análisis futuros, pero no constituye el output obligatorio de la Fase 3
+realineada.
+
 Modelo `MacroObservationPIT`. Clave lógica:
 
 ```text
@@ -50,6 +55,10 @@ anterior. `previous_value` permanece nulo cuando ALFRED no permite reconstruir
 el valor previo.
 
 ### `macro_daily_state_pit`
+
+Esta tabla está implementada y probada para el flujo ALFRED anterior. La Fase 3
+realineada no la generará. El estado diario se construirá en una fase posterior
+del panel original o por los métodos generativos, según corresponda.
 
 Modelo `MacroDailyStatePIT`. Clave lógica:
 
@@ -96,6 +105,8 @@ record = MacroObservationPIT.model_validate(payload)
 validate_table(frame, "macro_observations_pit")
 ```
 
-La Fase 3 produce ambas interfaces macro sin imputación ni transformaciones
-fit. La Fase 4 deberá producir la interfaz fundamental sin modificar los datos
-SEC fuente.
+Tras aprobar la ADR 0003 y exactamente 15 variables, la Fase 3 deberá definir
+el contrato nativo común y producir tres datasets separados: global, Energy y
+Utilities. No habrá interpolación, relleno diario ni integración con
+fundamentales en esa fase. La Fase 4 deberá producir la interfaz fundamental
+sin modificar los datos SEC fuente.

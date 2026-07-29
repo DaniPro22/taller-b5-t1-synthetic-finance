@@ -1,24 +1,22 @@
-# Macro MVP point-in-time
+# Macro MVP — estado transitorio y soporte ALFRED
 
 ## Alcance de la Fase 3
 
-Esta fase congela el registro de las 18 variables macro de baja frecuencia,
-implementa la ingesta read-only que puede demostrar disponibilidad histórica y
-produce las dos tablas macro canónicas. No implementa transformaciones
-train-only, anchors diarios, ventanas, máscaras, benchmark, fundamentales ni
-modelos.
+La Fase 3 está en realineación conforme al nuevo `AGENTS.md` y la ADR 0003
+propuesta. El objetivo obligatorio será seleccionar exactamente 15 variables y
+producir tres datasets separados en frecuencia nativa:
 
-La definición completa vive en `configs/data/macro_mvp.yaml`. El loader exige:
+- global;
+- Energy;
+- Utilities.
 
-- exactamente 7 series semanales, 9 mensuales y 2 trimestrales;
-- `series_id` únicos;
-- source code y política de release resueltos en toda serie habilitada;
-- motivo explícito en toda serie bloqueada;
-- campos de transformación, inversión, bounds y agregación presentes.
+La Fase 3 no genera datos diarios, no mezcla macro con fundamentales y no
+implementa modelos. La lista definitiva aún no está aprobada y
+`configs/data/macro_mvp.yaml` no debe modificarse hasta esa aprobación.
 
-## Fuentes y disponibilidad
+## Soporte técnico `strict_historical_vintages`
 
-Las series FRED/ALFRED habilitadas usan exclusivamente endpoints oficiales. El
+La corrección FRED/ALFRED ya validada se conserva como modo opcional futuro. El
 cliente:
 
 1. valida primero el código mediante `fred/series`;
@@ -42,6 +40,10 @@ parser soporta ambos esquemas, pero la descarga productiva usa
 `output_type=2` porque permite reconstruir snapshots y revisiones sin
 ambigüedad.
 
+Este soporte no es un requisito bloqueante del taller. El modo obligatorio
+propuesto es `release_aware_latest_vintage`, que deberá declarar de forma
+explícita que no reconstruye necesariamente primeras publicaciones históricas.
+
 Documentación primaria:
 
 - [FRED series observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
@@ -50,9 +52,11 @@ Documentación primaria:
 - [Baker Hughes North America rig count](https://rigcount.bakerhughes.com/na-rig-count/)
 - [BEA API](https://apps.bea.gov/api/signup/)
 
-## Estado congelado del registro
+## Estado del registro histórico
 
-Series habilitadas:
+El registro actual contiene 18 conceptos del diseño anterior. No es la lista
+futura de 15 y no está autorizado cambiarlo todavía. En ese registro aparecen
+como habilitadas:
 
 - semanales: `initial_jobless_claims`,
   `commercial_crude_stocks_ex_spr`, `crude_field_production`,
@@ -61,7 +65,7 @@ Series habilitadas:
   `capacity_utilization`, `nonfarm_payrolls`;
 - trimestral: `real_gdp`.
 
-Series bloqueadas:
+Y aparecen como bloqueadas:
 
 - `working_natural_gas_storage`;
 - `oil_gas_rig_count`;
@@ -73,39 +77,43 @@ Series bloqueadas:
 - `energy_utilities_value_added`.
 
 Los bloqueos y posibles decisiones futuras se justifican en
-`docs/DECISIONS/0002-macro-mvp-blocked-series.md`. Una serie bloqueada no puede
-activarse mediante un fixture ni sustituirse silenciosamente.
+`docs/DECISIONS/0002-macro-mvp-blocked-series.md`. La ADR 0003 documenta la
+realineación posterior. Ninguna serie puede activarse o sustituirse
+silenciosamente.
+
+La validación live confirmó que seis códigos FRED son válidos:
+
+- `ICSA`;
+- `CPILFESL`;
+- `INDPRO`;
+- `TCU`;
+- `PAYEMS`;
+- `GDPC1`.
+
+Y que cuatro códigos configurados como FRED no existen en ese servicio:
+
+- `WCESTUS1`;
+- `WCRFPUS2`;
+- `WPULEUS3`;
+- `WGTSTUS1`.
+
+El mismo texto puede identificar series legado de EIA, pero su uso requiere
+aprobar y validar la ruta EIA; no se considera una sustitución automática.
 
 ## Ejecución
 
-Validación totalmente read-only:
+Solo están autorizados los tests del soporte técnico existente:
 
 ```powershell
-.\.venv\Scripts\python -m synthfinance.cli build-macro-mvp --dry-run
+.\.venv\Scripts\python -m pytest
 ```
 
-Construcción live, si `FRED_API_KEY` está configurada en `.env`:
+No se debe ejecutar live `build-macro-mvp`, descargar las 15 variables ni
+modificar configuración antes de aprobar la ADR y la selección.
 
-```powershell
-.\.venv\Scripts\python -m synthfinance.cli build-macro-mvp
-```
+## Artefactos del flujo anterior
 
-Ejecución offline para tests o auditoría:
-
-```powershell
-.\.venv\Scripts\python -m synthfinance.cli build-macro-mvp `
-  --fixture ruta/al/fixture.json `
-  --allow-partial
-```
-
-`--allow-partial` solo acepta fallos o ausencias entre las diez series
-habilitadas y siempre los registra. No convierte en válidas las ocho series
-bloqueadas.
-
-## Artefactos
-
-Por defecto se escriben en `PROJECT_DATA_ROOT/processed/macro`, o en
-`data/processed/macro` si la raíz no está configurada:
+La prueba técnica anterior podía escribir:
 
 - `macro_observations_pit.parquet`;
 - `macro_daily_state_pit.parquet`;
@@ -116,7 +124,18 @@ Los JSON contienen hashes, conteos, cobertura, revisiones, fallos y nombres
 relativos de archivo. No contienen claves, contenido raw ni rutas personales.
 Los artefactos derivados están ignorados por Git.
 
-El estado diario usa calendario civil. En cada fecha conserva exclusivamente
-el último valor legalmente disponible. Si un mismo release revisa varios
-periodos, el estado usa el periodo de referencia más reciente; la tabla de
-observaciones conserva todos los periodos y revisiones para auditoría.
+No existe ninguno de estos outputs tras la validación live. No son los
+productos obligatorios de la Fase 3 realineada.
+
+## Próxima decisión
+
+La única siguiente acción es revisar la ADR 0003 y seleccionar exactamente las
+15 variables usando `docs/MACRO_VARIABLE_CANDIDATES.md`. Solo después se podrá
+definir el contrato nativo, adaptar la configuración y construir:
+
+- `global_native.parquet`;
+- `energy_native.parquet`;
+- `utilities_native.parquet`;
+- quality report;
+- manifest;
+- snapshots compartibles.
