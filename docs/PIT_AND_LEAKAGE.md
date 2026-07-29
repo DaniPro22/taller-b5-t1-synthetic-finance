@@ -1,0 +1,77 @@
+# Point-in-time y controles de leakage
+
+## Invariante central
+
+Toda observación unida a una decisión debe cumplir:
+
+```text
+source_available_at_ts <= decision_timestamp
+```
+
+El helper `pit_asof_join` realiza exclusivamente un `asof` hacia atrás, por
+`available_at_ts`, conserva el orden original de decisiones y ejecuta
+`assert_no_pit_leakage` sobre el resultado.
+
+Se rechazan expresamente como timestamps de disponibilidad:
+
+```text
+date
+period_end
+reference_date
+reference_end
+```
+
+Los empates de una misma clave y timestamp se consideran ambiguos. El
+adaptador debe resolverlos mediante una regla de revisión explícita antes del
+join; nunca mediante el orden accidental de las filas.
+
+## Precisión `date_only`
+
+Cuando una fuente solo ofrece fecha, `conservative_date_available_at` asigna
+el último nanosegundo del día en `America/New_York` y convierte el resultado a
+UTC. Así, el dato no se hace visible durante esa misma sesión.
+
+## Calendarios
+
+- `calendar_day`: todos los días civiles, incluidos fines de semana y
+  festivos.
+- `NYSE`: sesiones XNYS oficiales con apertura, cierre y
+  `decision_timestamp` en UTC.
+
+El calendario NYSE usa `exchange-calendars`; no aproxima festivos bursátiles
+mediante el calendario federal estadounidense. Los cambios de DST y cierres
+tempranos quedan reflejados en el schedule oficial de la librería bloqueada.
+
+## Splits y embargo
+
+Las fechas aprobadas viven únicamente en `configs/splits/default.yaml`.
+La asignación es cronológica y nunca aleatoria.
+
+El embargo de 20 sesiones se aplica de forma determinista a las primeras 20
+sesiones NYSE de validación y test. Esas filas reciben `split="embargo"` y no
+pueden usarse para fit, tuning o evaluación. Se conservan las fechas nominales
+aprobadas de cada partición y se crea una separación operativa frente a la
+partición anterior.
+
+`embargo` es una etiqueta operacional intermedia. Las tablas canónicas cuyo
+contrato admite únicamente `train`, `validation` y `test` deben excluir esas
+filas antes de validarse o persistirse.
+
+En fases posteriores, las ventanas y etiquetas deberán además demostrar que
+ningún intervalo de features o target cruza una frontera de split.
+
+## Ejemplo
+
+```python
+joined = pit_asof_join(
+    decisions,
+    observations,
+    decision_time_col="decision_timestamp",
+    available_time_col="available_at_ts",
+    by="series_id",
+)
+```
+
+Los tests de regresión cubren filings no visibles antes de publicación,
+timestamps naive, joins por fechas prohibidas, disponibilidad futura,
+festivos NYSE, DST, cierres tempranos y splits intercalados.

@@ -60,9 +60,9 @@ class ProjectSettings(BaseModel):
     contract_version: str = "0.1.0"
     seed: int = 42
     timezone: str = "America/New_York"
-    storage_timezone: str = "UTC"
-    calendar_daily: str = "calendar_day"
-    calendar_market: str = "NYSE"
+    storage_timezone: Literal["UTC"] = "UTC"
+    calendar_daily: Literal["calendar_day"] = "calendar_day"
+    calendar_market: Literal["NYSE"] = "NYSE"
     float_dtype: Literal["float32", "float64"] = "float32"
     fail_on_pit_violation: bool = True
     fail_on_schema_violation: bool = True

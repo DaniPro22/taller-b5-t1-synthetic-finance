@@ -72,6 +72,24 @@ def test_invalid_timezone_is_rejected(minimal_config: Path, tmp_path: Path) -> N
         )
 
 
+def test_common_calendars_cannot_be_redefined(
+    minimal_config: Path,
+    tmp_path: Path,
+) -> None:
+    text = minimal_config.read_text(encoding="utf-8").replace(
+        "calendar_market: NYSE",
+        "calendar_market: federal_business_day",
+    )
+    minimal_config.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ValidationError, match="calendar_market"):
+        load_settings(
+            minimal_config,
+            environment={},
+            dotenv_path=tmp_path / "absent.env",
+        )
+
+
 def test_config_hash_is_stable(minimal_config: Path, tmp_path: Path) -> None:
     kwargs = {
         "config_path": minimal_config,
