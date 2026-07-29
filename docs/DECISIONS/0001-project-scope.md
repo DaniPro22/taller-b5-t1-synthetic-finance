@@ -123,8 +123,12 @@ proporcionales y aprobación antes de iniciar la siguiente.
 - [ ] Aprobar esta ADR.
 - [ ] Confirmar `requirements-lock.txt` frente a `uv.lock`.
 - [ ] Confirmar Typer, Pydantic y PyYAML.
-- [ ] Verificar si el plan GitHub permite proteger `main` y `develop` siendo
-      privado.
+- [x] Verificar si el plan GitHub permite proteger `main` y `develop` siendo
+      privado: GitHub devolvió HTTP 403 y exige GitHub Pro o visibilidad
+      pública.
+- [ ] Elegir entre GitHub Pro o repositorio público después de auditar
+      licencias, secretos y materiales. Mantenerlo privado sin protección no
+      satisface el contrato final.
 - [ ] Proporcionar los usernames de los otros dos integrantes para
       colaboradores y `CODEOWNERS`.
 

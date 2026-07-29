@@ -57,6 +57,7 @@ artefactos propios y reproducibles.
 | `uv` | disponible |
 | `ruff` global | no detectado |
 | `pytest` global | no detectado |
+| Protección en repositorio privado | no disponible con el plan actual (HTTP 403) |
 
 El Python activo no cumple el contrato. La Fase 1 deberá crear el entorno con
 Python 3.11 de forma explícita y nunca depender del `python` global.
@@ -250,7 +251,7 @@ La lista exacta de archivos de `AGENTS.md` prevalece sobre este resumen.
 | Alta | Python activo 3.14, contrato 3.11 | Reproducibilidad | Bootstrap explícito de Python 3.11 |
 | Media | Scope grande para el taller | Riesgo de no terminar | Cerrar MVP antes de ampliar variables |
 | Media | Material docente sin licencia confirmada | Riesgo de redistribución | Mantenerlo fuera del repositorio |
-| Media | Protección de ramas depende del plan GitHub | Gobierno no aplicable | Verificar plan o usar repositorio público seguro |
+| Alta | GitHub rechazó la protección de ramas privadas con HTTP 403 | `main` y `develop` aún no están protegidas | GitHub Pro o repositorio público tras auditoría de licencia/secretos |
 | Media | Coste de 4 generadores × mixtures × 5 seeds | Tiempo de cómputo | Smoke CPU y presupuesto antes de runs completos |
 
 ## 9. Resultado de Fase 0
@@ -263,6 +264,9 @@ Completado:
 - diagnóstico del DuckDB;
 - riesgos y árbol objetivo;
 - ADR 0001 propuesta.
+- repositorio remoto privado y ramas `main`, `develop` y
+  `feature/common-discovery`;
+- issue y PR draft de Fase 0.
 
 No realizado, por diseño:
 
