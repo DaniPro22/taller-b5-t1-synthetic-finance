@@ -1,0 +1,61 @@
+version: 1
+source_name: sec_energy_utilities_fundamentals
+access_mode: read_only
+root_env: SEC_FUNDAMENTALS_ROOT
+scope_env: SEC_SCOPE
+pit_scope_env: SEC_PIT_SCOPE
+
+defaults:
+  scope: energy_utilities_sec_fmp_validation_2000_2026
+  pit_scope: sp500_energy_utilities_pit_2000
+
+required_assets:
+  model_interface:
+    relative_path: data/processed/{scope}/model_interface/fundamental_features_event_pit.parquet
+    expected_rows: 3533
+    expected_columns: 137
+  model_feature_contract:
+    relative_path: data/processed/{scope}/model_interface/model_feature_contract.json
+    expected_trainable_features: 95
+  eligible_universe:
+    relative_path: data/interim/{scope}/universe/model_eligible_universe_pit.parquet
+  membership_pit:
+    relative_path: data/interim/{pit_scope}/universe/universe_membership_pit.parquet
+    expected_rows: 145
+  model_quality:
+    relative_path: data/processed/{scope}/quality/model_interface_validation_report.json
+    expected_status: ELIGIBLE_WITH_WARNINGS
+    expected_errors: 0
+  final_certification:
+    relative_path: data/processed/{scope}/quality/final_certification_report.json
+    expected_status: CERTIFIED
+
+optional_assets:
+  quarterly_pit:
+    relative_path: data/processed/{scope}/fundamentals_normalized/fundamentals_quarterly_pit.parquet
+    expected_rows: 75408
+  ttm_pit:
+    relative_path: data/processed/{scope}/fundamentals_normalized/fundamentals_ttm_pit.parquet
+    expected_rows: 50819
+  ratios_pit:
+    relative_path: data/processed/{scope}/fundamentals_normalized/fundamental_ratios_pit.parquet
+    expected_rows: 17666
+  restatements:
+    relative_path: data/processed/{scope}/fundamentals_normalized/fundamental_restatements.parquet
+    expected_rows: 31640
+  features_by_filing:
+    relative_path: data/processed/{scope}/features/features_fundamental_by_filing.parquet
+    expected_rows: 4324
+  duckdb:
+    relative_path: data/processed/{scope}/sec_fundamentals.duckdb
+    authoritative: false
+    regenerable: true
+
+forbidden_as_predictive_features:
+  - data/processed/{scope}/source_validation/sec_fmp_comparison.parquet
+  - data/processed/{scope}/source_validation/sec_fmp_discrepancies.parquet
+
+join_contract:
+  keys: [ticker, cik]
+  availability_rule: fundamental.available_at_ts <= decision_timestamp
+  membership_rule: membership_valid_from <= decision_date <= membership_valid_to

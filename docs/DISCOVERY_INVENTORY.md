@@ -27,17 +27,15 @@ SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 ```
 
-El documento solicitado como
-`configs/data_sources/sec_fundamentals.yaml` no existe en el checkout. Se leyó
-el archivo disponible:
+El contrato SEC queda versionado con el nombre canónico aprobado:
 
 ```text
-configs/data_sources/sec_fundamentals_contract.yaml
+configs/data_sources/sec_fundamentals.yaml
 ```
 
-Este último declara `access_mode: read_only` y contiene las mismas rutas,
-scopes y expectativas de la sección 7.0. No se renombró ni se creó ningún
-archivo de configuración.
+Este archivo declara `access_mode: read_only` y contiene las mismas rutas,
+scopes y expectativas de la sección 7.0. No existe una segunda configuración
+con el nombre anterior.
 
 ## 2. Materiales docentes locales
 
@@ -462,7 +460,7 @@ Lectura completa de requisitos y contratos:
 Get-Content -LiteralPath "AGENTS.md" -Encoding utf8
 Get-Content -LiteralPath "docs/CODEX_SEC_DATA_HANDOFF.md" -Encoding utf8
 Get-Content -LiteralPath `
-  "configs/data_sources/sec_fundamentals_contract.yaml" -Encoding utf8
+  "configs/data_sources/sec_fundamentals.yaml" -Encoding utf8
 ```
 
 Resolución literal y existencia de rutas:
@@ -553,7 +551,6 @@ la Fase 0.
 
 | Prioridad | Riesgo | Tratamiento requerido |
 |---|---|---|
-| Alta | El nombre solicitado `sec_fundamentals.yaml` no coincide con el archivo local `sec_fundamentals_contract.yaml` | Confirmar nombre canónico antes de Fase 1; no duplicarlo |
 | Alta | Python 3.11 no tiene todavía las dependencias | Bootstrap explícito cuando se autorice Fase 1 |
 | Alta | GitHub privado no permite protección con el plan actual | GitHub Pro o visibilidad pública tras auditoría |
 | Alta | Fuentes macro/mercado aún no auditadas | Resolver en sus fases, sin afectar esta certificación SEC |

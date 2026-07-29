@@ -150,11 +150,10 @@ Es una tabla legado agregada por filing `10-K`/`10-Q`, ubicada fuera de
 `SEC_FUNDAMENTALS_ROOT`. No tiene `available_at_ts`, `event_sequence` ni el
 contrato de 95 features, y no puede utilizarse como interfaz model-ready.
 
-El archivo solicitado como `configs/data_sources/sec_fundamentals.yaml` no
-existe. El checkout contiene
-`configs/data_sources/sec_fundamentals_contract.yaml`, con
-`access_mode: read_only` y las rutas correctas. Su nombre canónico debe
-confirmarse antes de crear o renombrar configuración.
+La configuración SEC canónica es
+`configs/data_sources/sec_fundamentals.yaml`, con `access_mode: read_only` y
+las rutas correctas. No debe coexistir una segunda configuración con otro
+nombre.
 
 ### 5. Política de datos y licencia
 
@@ -190,9 +189,8 @@ proporcionales y aprobación antes de iniciar la siguiente.
 - [ ] Aprobar esta ADR.
 - [ ] Confirmar `requirements-lock.txt` frente a `uv.lock`.
 - [ ] Confirmar Typer, Pydantic y PyYAML.
-- [ ] Confirmar si el nombre canónico será
-      `configs/data_sources/sec_fundamentals_contract.yaml` o
-      `configs/data_sources/sec_fundamentals.yaml`; no crear ambos.
+- [x] Fijar `configs/data_sources/sec_fundamentals.yaml` como único nombre
+      canónico del contrato SEC.
 - [x] Verificar si el plan GitHub permite proteger `main` y `develop` siendo
       privado: GitHub devolvió HTTP 403 y exige GitHub Pro o visibilidad
       pública.
@@ -238,7 +236,6 @@ proporcionales y aprobación antes de iniciar la siguiente.
 
 - El avance es secuencial hasta `v0.1.0-common-base`.
 - La integración SEC dependerá de rutas externas configuradas localmente.
-- El nombre del YAML de contrato debe unificarse antes del scaffold.
 - El pipeline no puede declarar soporte causal hasta validar fuentes y
   timestamps.
 - Los integrantes no pueden comenzar todavía sus modelos.
