@@ -63,6 +63,8 @@ pluggy==1.6.0
     # via pytest
 pre-commit==4.6.1
     # via synthfinance (pyproject.toml)
+pyarrow==23.0.1
+    # via synthfinance (pyproject.toml)
 pydantic==2.13.4
     # via synthfinance (pyproject.toml)
 pydantic-core==2.46.4

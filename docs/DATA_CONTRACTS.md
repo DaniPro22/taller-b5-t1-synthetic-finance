@@ -30,6 +30,9 @@ Modelo `MacroObservationPIT`. Clave lógica:
 
 `available_at_ts` representa cuándo el valor podía consumirse. Ni
 `reference_start` ni `reference_end` pueden usarse para joins PIT.
+La Fase 3 usa el `realtime_start` de ALFRED. Al tener precisión de fecha, se
+normaliza al final del día en Nueva York y después a UTC. Las revisiones no se
+deduplican.
 
 ### `macro_daily_state_pit`
 
@@ -42,6 +45,9 @@ Modelo `MacroDailyStatePIT`. Clave lógica:
 `official_value` solo puede estar presente cuando
 `is_official_observation=true`. `last_known_value` no se interpreta como una
 observación diaria nueva.
+El estado se construye en calendario civil y conserva el último valor
+disponible mediante join PIT hacia atrás. El split refleja la fecha nominal;
+el embargo se aplicará posteriormente a muestras y ventanas de sesiones.
 
 ### `synthetic_daily_samples`
 
@@ -75,5 +81,6 @@ record = MacroObservationPIT.model_validate(payload)
 validate_table(frame, "macro_observations_pit")
 ```
 
-Esta fase no lee ni transforma datasets SEC o macro. Los adaptadores de fases
-posteriores deberán producir estas interfaces sin modificar los datos fuente.
+La Fase 3 produce ambas interfaces macro sin imputación ni transformaciones
+fit. La Fase 4 deberá producir la interfaz fundamental sin modificar los datos
+SEC fuente.

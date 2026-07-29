@@ -70,6 +70,7 @@ def _dependency_checks() -> list[DiagnosticCheck]:
     required = (
         "exchange-calendars",
         "pandas",
+        "pyarrow",
         "pydantic",
         "python-dotenv",
         "PyYAML",
@@ -80,7 +81,6 @@ def _dependency_checks() -> list[DiagnosticCheck]:
         "duckdb",
         "matplotlib",
         "numpy",
-        "pyarrow",
         "scikit-learn",
         "torch",
     )
