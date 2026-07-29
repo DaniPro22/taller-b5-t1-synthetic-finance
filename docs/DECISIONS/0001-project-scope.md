@@ -184,9 +184,9 @@ proporcionales y aprobación antes de iniciar la siguiente.
 
 ### Antes de Fase 1
 
-- [ ] Aprobar esta ADR.
-- [ ] Confirmar `requirements-lock.txt` frente a `uv.lock`.
-- [ ] Confirmar Typer, Pydantic y PyYAML.
+- [x] Aprobar esta ADR.
+- [x] Confirmar `requirements-lock.txt` frente a `uv.lock`.
+- [x] Confirmar Typer, Pydantic y PyYAML.
 - [x] Fijar `configs/data_sources/sec_fundamentals.yaml` como único nombre
       canónico del contrato SEC.
 - [x] Verificar si el plan GitHub permite proteger `main` y `develop` siendo
