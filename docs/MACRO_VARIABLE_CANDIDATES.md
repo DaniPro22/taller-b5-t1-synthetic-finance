@@ -42,24 +42,24 @@ Estados utilizados:
 
 | candidate_id | Nombre | Grupo | Fuente oficial | Código/endpoint | Frecuencia | Unidad | Ajuste estacional | Tipo económico | Cobertura estimada | Metadata de publicación | Reproducibilidad | Agregación diaria futura | Ventaja | Limitación | Estado propuesto | Posible sustituto |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| E01 | Commercial Crude Stocks Excluding SPR | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA legacy `WCESTUS1`; mapping API v2 `petroleum/stoc` pendiente | semanal | miles de barriles | no ajustada | stock | se espera cobertura completa desde antes de 2009; verificar | calendario WPSR; API no demuestra cada release histórico | media hasta congelar facets | endpoint semanal | shock físico de petróleo | mismo texto usado erróneamente como código FRED | `candidate` | stocks totales de crudo EIA con facets aprobados |
-| E02 | U.S. Crude Oil Field Production | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA legacy `WCRFPUS2`; mapping v2 pendiente | semanal | miles de barriles/día | no ajustada | flow average | se espera ≥2009; verificar metadata | calendario WPSR; precisión histórica por documentar | media | promedio semanal | oferta doméstica de crudo | estimaciones semanales revisables | `candidate` | producción mensual EIA |
+| E01 | Commercial Crude Stocks Excluding SPR, Including Lease Stock | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA series `W_EPC0_SAX_NUS_MBBL`; API v2 `/v2/seriesid/W_EPC0_SAX_NUS_MBBL` | semanal | miles de barriles | no ajustada | stock | 1982-08–actualidad, metadata web oficial | calendario WPSR; normalmente miércoles 10:30 ET | alta con API key | endpoint semanal | shock físico de petróleo | el código FRED homónimo era incorrecto | `recommended_finalist` | E04 |
+| E02 | U.S. Field Production of Crude Oil | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA series `WCRFPUS2`; API v2 `/v2/seriesid/WCRFPUS2` | semanal | miles de barriles/día | no ajustada | flow average | 1983-01–actualidad, metadata web oficial | calendario WPSR; normalmente miércoles 10:30 ET | alta con API key | promedio semanal | oferta doméstica de crudo | estimación semanal revisable | `recommended_finalist` | E06 |
 | E03 | Refinery Utilization | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA legacy `WPULEUS3`; mapping v2 pendiente | semanal | porcentaje | no ajustada | rate | se espera ≥2009; verificar metadata | calendario WPSR | media | promedio semanal, bounds 0–100 | tensión de refino | definición/facets deben congelarse | `alternative` | refinery inputs |
 | E04 | Total Gasoline Stocks | Energy | EIA Weekly Petroleum Status Report/Open Data | EIA legacy `WGTSTUS1`; mapping v2 pendiente | semanal | miles de barriles | no ajustada | stock | se espera ≥2009; verificar metadata | calendario WPSR | media | endpoint semanal | demanda/inventario de producto | cambios metodológicos y componentes discontinuados | `alternative` | motor gasoline supplied |
-| E05 | Lower 48 Working Natural Gas Storage | Energy | EIA Natural Gas Storage | ruta Open Data Natural Gas → Storage → Weekly; facets pendientes | semanal | billion cubic feet | no ajustada | stock | cobertura histórica extensa esperada; verificar | Weekly Natural Gas Storage Report | media | endpoint semanal | relevante para gas y Utilities | publicación histórica debe modelarse con calendario/lag | `candidate` | working gas por región agregado |
-| E06 | U.S. Dry Natural Gas Production | Energy | EIA Natural Gas Monthly/Open Data | ruta Natural Gas → Production; facets US/dry pendientes | mensual | million cubic feet | no ajustada | flow sum/average por confirmar | ≥2009 esperada; verificar | Natural Gas Monthly; lag oficial a congelar | media | suma o promedio mensual según columna | aporta frecuencia mensual Energy | revisiones y ausencia de timestamp histórico por fila | `candidate` | marketed gas production |
+| E05 | Lower 48 Working Natural Gas in Underground Storage | Energy | EIA Weekly Natural Gas Storage Report | API v2 `/v2/natural-gas/stor/wkly/data/`, facets Lower 48/working gas | semanal | billion cubic feet | no ajustada | stock | 1994–actualidad, metadata oficial | jueves 10:30 ET salvo festivos | alta con API key | endpoint semanal | relevante para gas y Utilities | calendario histórico de releases no viene por observación | `recommended_finalist` | agregado de regiones EIA |
+| E06 | U.S. Dry Natural Gas Production | Energy | EIA Natural Gas Monthly | API v2 `/v2/natural-gas/prod/sum/data/`, facets U.S./dry production | mensual | million cubic feet | no ajustada | flow sum | 1973–actualidad; serie mensual oficial | Natural Gas Monthly, con dato preliminar y revisiones | alta con API key | suma mensual | aporta oferta de gas a frecuencia mensual | lag/revisiones deben declararse | `recommended_finalist` | E02 |
 | E07 | U.S. Oil and Gas Rig Count | Energy | Baker Hughes | North America Rotary Rig Count archive | semanal | rigs | no ajustada | count/stock | ≥2009 esperada | publicación semanal; archive XLS/CSV | media-baja | endpoint semanal | indicador adelantado de inversión | formato y calendario histórico requieren QA | `alternative` | drilling permits |
-| E08 | Final Demand Energy PPI | Energy | BLS vía FRED | `PPIDES` | mensual | índice Nov 2009=100 | ajustada | index | 2009-11–actualidad, metadata validada | PPI News Release | alta | valor de referencia | precio sectorial oficial | no cubre los primeros meses de train y concepto amplio | `alternative` | PPI commodity energy no ajustado |
+| E08 | PPI: Final Demand Energy | Energy | BLS vía FRED | `PPIDES` | mensual | índice Nov 2009=100 | ajustada | index | 2009-11–actualidad, metadata y muestra live validadas | PPI News Release | alta | valor de referencia | precio sectorial oficial | faltan seis meses al inicio del train | `recommended_finalist` | E03 |
 
 ## Candidatos Utilities
 
 | candidate_id | Nombre | Grupo | Fuente oficial | Código/endpoint | Frecuencia | Unidad | Ajuste estacional | Tipo económico | Cobertura estimada | Metadata de publicación | Reproducibilidad | Agregación diaria futura | Ventaja | Limitación | Estado propuesto | Posible sustituto |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| U01 | U.S. Retail Electricity Sales, All Sectors | Utilities | EIA, Forms EIA-826/861/861M | `/v2/electricity/retail-sales/data/`, `data[]=sales`, facets US/ALL pendientes | mensual | MWh vendidos | no ajustada | flow sum | API documenta datos mensuales; confirmar inicio y huecos | publicación mensual EIA; lag histórico a aprobar | media-alta tras congelar consulta | suma mensual | demanda eléctrica final | revisiones y timestamp histórico no incluido por fila | `candidate` | sales por sectores agregadas |
-| U02 | U.S. Average Retail Electricity Price, All Sectors | Utilities | EIA, Forms EIA-826/861/861M | `/v2/electricity/retail-sales/data/`, `data[]=price`, facets US/ALL pendientes | mensual | cents/kWh | no ajustada | price/flow average | API mensual; confirmar cobertura desde 2009 | publicación mensual EIA; lag a aprobar | media-alta | promedio mensual | precio directo del sector | mix sectorial y revisiones | `candidate` | revenue/sales recalculado |
-| U03 | Industrial Production: Utilities | Utilities | Federal Reserve vía FRED | `IPUTIL` | mensual | índice 2017=100 | ajustada | index | 1939–actualidad, metadata validada | release G.17 | alta | valor de referencia | actividad específica de utilities | agrega gas y electricidad | `candidate` | `IPG2211A2N` no ajustada |
-| U04 | Producer Price Index by Industry: Utilities | Utilities | BLS vía FRED | `PCU221221` | mensual | índice Dec 2003=100 | no ajustada | index | 2003-12–actualidad, metadata validada | PPI News Release | alta | valor de referencia | presión de precios sectorial | estacionalidad no ajustada | `candidate` | `PCU2211102211104` electricidad |
-| U05 | Utilities Value Added as Share of GDP | Utilities | BEA vía FRED | `VAPGDPU` | trimestral | porcentaje | no ajustada | ratio | 2005–actualidad, metadata validada | GDP by Industry | alta | valor de referencia trimestral | añade frecuencia trimestral y escala sectorial | ratio, no nivel; revisiones BEA | `candidate` | real GDP Utilities tras aprobar código exacto |
+| U01 | U.S. Retail Electricity Sales, All Sectors | Utilities | EIA, Forms EIA-826/861/861M | `/v2/electricity/retail-sales/data/`, `data[]=sales`, `facets[stateid][]=US`, `facets[sectorid][]=ALL` | mensual | million kWh | no ajustada | flow sum | 2001–actualidad en API mensual; cubre 2009 | Electric Power Monthly; publicación revisable | alta con API key | suma mensual | demanda eléctrica final | meses de facturación no coinciden exactamente con mes civil | `recommended_finalist` | U06 |
+| U02 | U.S. Average Retail Electricity Price, All Sectors | Utilities | EIA, Forms EIA-826/861/861M | `/v2/electricity/retail-sales/data/`, `data[]=price`, `facets[stateid][]=US`, `facets[sectorid][]=ALL` | mensual | cents/kWh | no ajustada | price | 2001–actualidad en API mensual; cubre 2009 | Electric Power Monthly; publicación revisable | alta con API key | promedio mensual | precio sectorial interpretable | es ingreso medio/kWh calculado, no tarifa observada | `recommended_finalist` | U04 |
+| U03 | Industrial Production: Utilities: Electric and Gas Utilities | Utilities | Federal Reserve vía FRED | `IPUTIL` | mensual | índice 2017=100 | ajustada | index | 1939–actualidad, metadata y muestra live validadas | release G.17 | alta | valor de referencia | actividad específica de Utilities | agrega electricidad y gas | `recommended_finalist` | U06 |
+| U04 | PPI by Industry: Utilities | Utilities | BLS vía FRED | `PCU221221` | mensual | índice Dec 2003=100 | no ajustada | index | 2003-12–actualidad, metadata y muestra live validadas | PPI News Release | alta | valor de referencia | presión de precios sectorial | no ajustada y parcialmente redundante con U02 | `recommended_finalist` | `PCU2211102211104` |
+| U05 | Value Added by Industry: Utilities as a Percentage of GDP | Utilities | BEA vía FRED | `VAPGDPU` | trimestral | porcentaje | no ajustada | ratio | 2005–actualidad, metadata y muestra live validadas | GDP by Industry | alta | valor de referencia trimestral | añade frecuencia trimestral y escala sectorial | ratio revisable, no nivel | `recommended_finalist` | U06 |
 | U06 | Utility-Scale Net Generation | Utilities | EIA, Form EIA-923 | `/v2/electricity/electric-power-operational-data/data/`, columna net generation; facets pendientes | mensual | MWh | no ajustada | flow sum | mensual, cobertura a verificar | publicación EIA-923; lag histórico a aprobar | media | suma mensual | output físico de Utilities | gran dimensionalidad de facets y revisiones | `alternative` | total generation de Electric Power Monthly |
 | U07 | U.S. Electric System Demand | Utilities | EIA, Form EIA-930 | `/v2/electricity/rto/region-data/data/`, facets y agregación US pendientes | horaria | MWh | no ajustada | flow average/sum | principalmente 2015–actualidad; insuficiente por confirmar | timestamps operativos explícitos | alta desde inicio de cobertura | suma/peak diario futuro | frecuencia distinta y alta relevancia operativa | cobertura no alcanza todo train y no debe agregarse ahora | `metadata_pending` | retail sales mensual |
 
@@ -86,26 +86,70 @@ FRED ni autorizan usar automáticamente el código homónimo en EIA.
 - EIA Open Data Browser: EIA-930/RTO;
 - Baker Hughes North America Rotary Rig Count.
 
+## Resultado de auditoría de las 31 candidatas
+
+Las fechas finales son las devueltas el 2026-07-29 por metadata live cuando
+FRED era la fuente. En EIA se indica la cobertura publicada por sus páginas y
+catálogos oficiales. `API 403` significa que la ruta existe, pero la muestra
+estructurada quedó bloqueada porque no había `EIA_API_KEY`; no es evidencia de
+que la serie no exista.
+
+| ID | Código/dataset verificado | Inicio–fin | Prueba mínima | Continuidad/publicación | Riesgo | Recomendación |
+|---|---|---|---|---|---|---|
+| G01 | FRED `ICSA` | 1967-01-07–2026-07-18 | 200; 5/5 numéricas | semanal ETA; revisable | bajo | incluir |
+| G02 | FRED `CPILFESL` | 1957-01-01–2026-06-01 | 200; 5/5 | release CPI | bajo | incluir |
+| G03 | FRED `INDPRO` | 1919-01-01–2026-06-01 | 200; 5/5 | G.17; revisiones | bajo | incluir |
+| G04 | FRED `TCU` | 1967-01-01–2026-06-01 | 200; 5/5 | G.17 | bajo | suplente: redundante G03 |
+| G05 | FRED `PAYEMS` | 1939-01-01–2026-06-01 | 200; 5/5 | Employment Situation | bajo | incluir |
+| G06 | FRED `GDPC1` | 1947-01-01–2026-01-01 | 200; 5/5 | GDP, múltiples estimaciones | medio | incluir |
+| G07 | FRED `FEDFUNDS` | 1954-07-01–2026-06-01 | 200; 5/5 | agregado de dato diario | bajo | excluir: anchor diario |
+| G08 | FRED `UNRATE` | 1948-01-01–2026-06-01 | 200; 5/5 | Employment Situation | bajo | suplente G05 |
+| G09 | FRED `RSAFS` | 1992-01-01–2026-06-01 | 200; 5/5 | advance retail sales | bajo | excluir: menor foco |
+| G10 | FRED `GS10` | 1953-04-01–2026-06-01 | 200; 5/5 | agregado de mercado | bajo | excluir: anchor diario |
+| G11 | FRED `PCEPI` | 1959-01-01–2026-05-01 | 200; 5/5 | Personal Income and Outlays | bajo | excluir: redundante G02 |
+| G12 | FRED `HOUST` | 1959-01-01–2026-06-01 | 200; 5/5 | New Residential Construction | medio | excluir: menor foco |
+| E01 | EIA `W_EPC0_SAX_NUS_MBBL` | 1982-08–2026 | web 200; API 403/0 | WPSR | medio | incluir condicionado |
+| E02 | EIA `WCRFPUS2` | 1983-01–2026 | web 200; API 403/0 | WPSR; estimado | medio | incluir condicionado |
+| E03 | EIA `WPULEUS3` | 1990–2026 | web 200; API 403/0 | WPSR | medio | suplente |
+| E04 | EIA `WGTSTUS1` | 1990–2026 | web 200; API 403/0 | WPSR | medio | suplente |
+| E05 | EIA weekly storage | 1994–2026 | web 200; API 403/0 | jueves 10:30 ET | medio | incluir condicionado |
+| E06 | EIA dry production | 1973–2026 | web 200; API 403/0 | NGM; revisable | medio | incluir condicionado |
+| E07 | Baker Hughes rig count | 2000–2026 | web 200; XLS sin muestra persistida | viernes 12:00 CT | medio-alto | suplente |
+| E08 | FRED `PPIDES` | 2009-11-01–2026-06-01 | 200; 5/5 | release PPI | medio | incluir; aceptar hueco |
+| U01 | EIA retail sales `sales` | 2001–2026 aprox. | metadata web 200; API 403/0 | EPM; revisable | medio | incluir condicionado |
+| U02 | EIA retail sales `price` | 2001–2026 aprox. | metadata web 200; API 403/0 | EPM; proxy ingreso/kWh | medio | incluir condicionado |
+| U03 | FRED `IPUTIL` | 1939-01-01–2026-06-01 | 200; 5/5 | G.17 | bajo | incluir |
+| U04 | FRED `PCU221221` | 2003-12-01–2026-06-01 | 200; 5/5 | release PPI | bajo | incluir |
+| U05 | FRED `VAPGDPU` | 2005-01-01–2026-01-01 | 200; 5/5 | GDP by Industry | medio | incluir |
+| U06 | EIA-923 operational data | ≥2001, mensual | metadata web 200; API 403/0 | EPM/EIA-923 | medio-alto | suplente |
+| U07 | EIA-930 region data | ≈2015–2026 | metadata web 200; API 403/0 | operativo horario | alto: train incompleto | excluir |
+| R01 | FRED `WCESTUS1` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
+| R02 | FRED `WCRFPUS2` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
+| R03 | FRED `WPULEUS3` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
+| R04 | FRED `WGTSTUS1` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
+
 ## PROPOSAL — NOT FROZEN
 
 Distribución preliminar para someter a revisión:
 
 | Grupo | Cantidad | IDs propuestos |
 |---|---:|---|
-| global | 6 | G01, G02, G03, G04, G05, G06 |
-| Energy | 4 | E01, E02, E05, E06 |
+| global | 5 | G01, G02, G03, G05, G06 |
+| Energy | 5 | E01, E02, E05, E06, E08 |
 | Utilities | 5 | U01, U02, U03, U04, U05 |
 | **Total** | **15** | **pendiente de aprobación humana** |
 
 Razonamiento:
 
-- conserva los seis códigos globales ya validados;
+- evita el solape entre `INDPRO` y `TCU`;
 - combina Energy semanal y mensual;
 - combina Utilities mensual y trimestral;
+- equilibra los tres grupos en 5/5/5;
 - evita depender de los cuatro códigos FRED inexistentes;
 - reserva EIA para magnitudes físicas y FRED/BEA/BLS para índices y actividad;
 - mantiene alternativas explícitas sin activarlas.
 
 Esta propuesta no congela la lista. Antes de aprobarla hay que verificar en
 metadata EIA los endpoints, facets, unidades, cobertura desde 2009, lag de
-publicación y reproducibilidad de E01, E02, E05, E06, U01 y U02.
+publicación y reproducibilidad de E01, E02, E05, E06, U01 y U02. La auditoría
+de la API quedó bloqueada por ausencia de `EIA_API_KEY`, sin modificar `.env`.

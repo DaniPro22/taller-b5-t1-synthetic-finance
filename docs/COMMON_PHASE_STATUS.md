@@ -5,11 +5,10 @@
 - HEAD antes de la tarea: `0246ee4618513a10ffb8e800c5d6602229d1a166`
 - HEAD tras preservar la corrección técnica:
   `9f0828c7b21409666e4db39a93d4e738e0ac29ca`
-- HEAD al finalizar: el commit local
-  `docs: realign common macro phase with workshop scope` que contiene este
-  documento. Su SHA se obtiene con `git rev-parse HEAD` y se comunica en la
-  entrega de la tarea; no se incluye dentro del propio commit para evitar una
-  autorreferencia imposible.
+- HEAD publicado antes de esta auditoría:
+  `ce678f9e54e5ec88ebeecc0aca3d22e748a3f389`.
+- HEAD al finalizar: el commit documental de selección que contiene este
+  documento. Su SHA se comunica en la entrega y no se autorreferencia aquí.
 - PR abierta para esta rama: ninguna
 
 ## Fases
@@ -19,18 +18,18 @@
 | 0 — Descubrimiento | Terminada y fusionada en `develop` | ADR 0001 e inventario SEC |
 | 1 — Scaffold | Terminada y fusionada en `develop` | entorno, CLI, CI y configuración |
 | 2 — Contratos y calendarios | Terminada y fusionada en `develop` | schemas, calendarios, PIT, splits y tests |
-| 3 — Macro | En realineación | ADR 0003 propuesta; lista de 15 sin aprobar |
+| 3 — Macro | En selección | ADR 0003 propuesta; propuesta 5/5/5 sin congelar |
 | 4 — Fundamentales | No iniciada | expresamente fuera del alcance actual |
 
 No se ha implementado ningún modelo generativo avanzado.
 
-## Commits locales creados en esta tarea
+## Publicación
 
-1. `9f0828c7b21409666e4db39a93d4e738e0ac29ca` —
-   `fix: support ALFRED vintage schemas and robust live ingestion`.
-2. `docs: realign common macro phase with workshop scope` — commit que
-   contiene la ADR y los documentos de continuidad; su SHA se comunica al
-   finalizar.
+- La rama se publicó sin `force` en
+  `origin/feature/common-macro-mvp`.
+- El primer SHA remoto de esta tarea fue
+  `ce678f9e54e5ec88ebeecc0aca3d22e748a3f389`.
+- No se abrió PR y no se realizó merge.
 
 ## Resultado de la validación live
 
@@ -84,17 +83,23 @@ El código corregido se conserva como soporte de
 4. Aprobar fuente, código/endpoint, frecuencia, unidad, disponibilidad y regla
    de agregación de cada variable.
 5. Definir los tres outputs macro nativos antes de adaptar el pipeline.
+6. Proporcionar una `EIA_API_KEY` por el mecanismo de secretos del proyecto
+   para validar seis endpoints finalistas; no se modificó `.env`.
 
 ## Próxima acción exacta
 
-Revisar y aprobar la ADR de realineación y seleccionar exactamente las 15
-variables macro globales, Energy y Utilities antes de modificar la
-configuración o el pipeline productivo.
+Revisar y aprobar, corregir o rechazar la ADR 0003 y la propuesta exacta de 15
+variables macro. Solo después se podrá congelar el registry y modificar
+`configs/data/macro_mvp.yaml`.
 
 ## Estado de entrega de esta sesión
 
-- Working tree: limpio tras los dos commits locales.
-- Push: pendiente y no autorizado.
-- PR: pendiente y no autorizada.
+- Working tree: debe quedar limpio tras el commit documental.
+- Push: rama publicada; commit documental se publica al finalizar.
+- PR: no abierta.
 - Merge: pendiente y no autorizado.
+- ADR 0003: `Proposed`.
+- Propuesta de 15 variables: no congelada.
+- `configs/data/macro_mvp.yaml`: sin modificar.
+- Históricos completos: no descargados.
 - Fase 4: no iniciada.
