@@ -80,6 +80,20 @@ def test_alfred_normalization_preserves_revisions_and_missing_count() -> None:
     assert frame["reference_end"].iloc[0] == date(2024, 1, 6)
     assert str(frame["available_at_ts"].dtype) == "datetime64[ns, UTC]"
     assert frame["availability_precision"].eq("date_only").all()
+    assert frame["observation_date"].tolist() == [
+        date(2024, 1, 6),
+        date(2024, 1, 6),
+        date(2024, 1, 13),
+    ]
+    assert frame["vintage_date"].tolist() == [
+        date(2024, 1, 11),
+        date(2024, 1, 18),
+        date(2024, 1, 18),
+    ]
+    assert frame["is_initial_release"].tolist() == [True, False, True]
+    assert pd.isna(frame["previous_value"].iloc[0])
+    assert frame["previous_value"].iloc[1] == 200000.0
+    assert frame["request_lineage_json"].str.contains("raw_hash").all()
 
 
 def test_daily_state_uses_only_last_legally_available_release() -> None:

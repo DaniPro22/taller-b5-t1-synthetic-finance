@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -67,6 +68,11 @@ MACRO_OBSERVATION_COLUMNS = (
     "source_url_or_id",
     "raw_hash",
     "run_id",
+    "observation_date",
+    "vintage_date",
+    "is_initial_release",
+    "previous_value",
+    "request_lineage_json",
 )
 
 MACRO_DAILY_STATE_COLUMNS = (
@@ -118,13 +124,13 @@ def normalize_alfred_batch(
     *,
     run_id: str,
 ) -> tuple[pd.DataFrame, SeriesNormalizationReport]:
-    """Normalize ALFRED output_type=3 rows using real-time start as availability."""
+    """Normalize ALFRED release events using original vintage date as availability."""
 
     if spec.source is not SourceKind.FRED_ALFRED or batch.series_id != spec.series_id:
         raise MacroNormalizationError(f"batch/source mismatch for {spec.series_id}")
 
     normalized: list[dict[str, Any]] = []
-    missing_values = 0
+    missing_values = int(batch.request_metadata.get("snapshot_missing_values", 0))
     for raw in batch.records:
         raw_value = raw.get("value")
         if raw_value in {None, "", "."}:
@@ -141,16 +147,33 @@ def normalize_alfred_batch(
             field_name="date",
             series_id=spec.series_id,
         )
-        release_date = _parse_source_date(
-            raw.get("realtime_start"),
-            field_name="realtime_start",
+        vintage_date = _parse_source_date(
+            raw.get("vintage_date", raw.get("realtime_start")),
+            field_name="vintage_date",
             series_id=spec.series_id,
         )
         reference_start, reference_end = _reference_interval(
             reference_date,
             spec.native_frequency,
         )
-        availability = conservative_date_available_at(release_date)
+        availability = conservative_date_available_at(vintage_date)
+        previous_raw = raw.get("previous_value")
+        try:
+            previous_value = None if previous_raw in {None, "", "."} else float(previous_raw)
+        except (TypeError, ValueError) as exc:
+            raise MacroNormalizationError(
+                f"{spec.series_id}: non-numeric previous value {previous_raw!r}"
+            ) from exc
+        is_initial = raw.get("is_initial_release")
+        is_revision = raw.get("is_revision")
+        lineage = {
+            "adapter": batch.request_metadata.get("adapter", "offline_fixture"),
+            "source_code": batch.source_code,
+            "vintage_date": vintage_date.isoformat(),
+            "raw_hash": batch.raw_hash,
+            "vintage_count": batch.request_metadata.get("vintage_count"),
+            "vintage_batches": batch.request_metadata.get("vintage_batches"),
+        }
         normalized.append(
             {
                 "series_id": spec.series_id,
@@ -173,6 +196,17 @@ def normalize_alfred_batch(
                 "source_url_or_id": f"{spec.source_url}#{batch.source_code}",
                 "raw_hash": batch.raw_hash,
                 "run_id": run_id,
+                "observation_date": reference_date,
+                "vintage_date": vintage_date,
+                "is_initial_release": is_initial,
+                "is_revision": is_revision,
+                "previous_value": previous_value,
+                "request_lineage_json": json.dumps(
+                    lineage,
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ),
             }
         )
 
@@ -185,11 +219,29 @@ def normalize_alfred_batch(
         ["series_id", "available_at_ts", "reference_end"],
         kind="stable",
     ).reset_index(drop=True)
+    event_order = frame.groupby(["series_id", "reference_end"], sort=False).cumcount()
+    missing_initial_flags = frame["is_initial_release"].isna()
+    frame.loc[missing_initial_flags, "is_initial_release"] = event_order.eq(0)
+    missing_revision_flags = frame["is_revision"].isna()
+    frame.loc[missing_revision_flags, "is_revision"] = event_order.gt(0)
+    frame["is_initial_release"] = frame["is_initial_release"].astype(bool)
+    frame["is_revision"] = frame["is_revision"].astype(bool)
+    inconsistent = frame["is_initial_release"] == frame["is_revision"]
+    if inconsistent.any():
+        raise MacroNormalizationError(f"{spec.series_id}: initial/revision flags are inconsistent")
     frame["revision_number"] = (
-        frame.groupby(["series_id", "reference_end"], sort=False).cumcount().astype("int64")
+        frame.groupby(["series_id", "reference_end"], sort=False)["is_revision"]
+        .cumsum()
+        .astype("int64")
     )
-    frame["is_revision"] = frame["revision_number"].gt(0).astype(bool)
     frame["value"] = frame["value"].astype("float64")
+    derived_previous = frame.groupby(
+        ["series_id", "reference_end"],
+        sort=False,
+    )["value"].shift(1)
+    needs_previous = frame["is_revision"] & frame["previous_value"].isna()
+    frame.loc[needs_previous, "previous_value"] = derived_previous.loc[needs_previous]
+    frame["previous_value"] = frame["previous_value"].astype("float64")
     frame = frame.loc[:, MACRO_OBSERVATION_COLUMNS]
     try:
         validate_table(frame, "macro_observations_pit")

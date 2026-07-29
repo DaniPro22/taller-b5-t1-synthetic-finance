@@ -187,7 +187,7 @@ def build_macro_mvp_artifacts(
             "macro_daily_state_pit": len(daily_state),
         },
         "pit_policy": {
-            "availability_source": "ALFRED realtime_start",
+            "availability_source": ("ALFRED vintage_date decoded from output_type=2 dynamic keys"),
             "date_only_policy": "end_of_day America/New_York converted to UTC",
             "invariant": "available_at_ts <= decision_timestamp",
         },

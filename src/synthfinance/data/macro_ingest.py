@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
@@ -19,7 +21,10 @@ from dotenv import dotenv_values
 from synthfinance.data.registry import MacroFeatureSpec, MacroRegistry, SourceKind
 from synthfinance.settings import PROJECT_ROOT
 
-FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
+FRED_API_ROOT = "https://api.stlouisfed.org/fred"
+FRED_SERIES_URL = f"{FRED_API_ROOT}/series"
+FRED_VINTAGE_DATES_URL = f"{FRED_API_ROOT}/series/vintagedates"
+FRED_OBSERVATIONS_URL = f"{FRED_API_ROOT}/series/observations"
 EIA_API_ROOT = "https://api.eia.gov/v2"
 
 
@@ -44,6 +49,8 @@ class UrlLibJsonTransport:
     """Minimal standard-library HTTPS transport with no on-disk cache."""
 
     user_agent = "synthfinance/0.1 macro-mvp"
+    retryable_statuses = frozenset({429, 500, 502, 503, 504})
+    max_retries = 2
 
     def get_json(
         self,
@@ -52,16 +59,53 @@ class UrlLibJsonTransport:
         *,
         timeout_seconds: float,
     ) -> Mapping[str, Any]:
-        request_url = f"{url}?{urlencode(params)}"
-        request = Request(request_url, headers={"User-Agent": self.user_agent})
-        try:
-            with urlopen(request, timeout=timeout_seconds) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError, UnicodeError, json.JSONDecodeError) as exc:
-            raise MacroIngestError(f"source request failed for {url}: {exc}") from exc
-        if not isinstance(payload, dict):
-            raise MacroIngestError(f"source returned a non-object JSON payload: {url}")
-        return payload
+        request = Request(
+            f"{url}?{urlencode(params)}",
+            headers={"User-Agent": self.user_agent},
+        )
+        for attempt in range(self.max_retries + 1):
+            try:
+                with urlopen(request, timeout=timeout_seconds) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise MacroIngestError(f"source returned a non-object JSON payload: {url}")
+                return payload
+            except HTTPError as exc:
+                body = exc.read().decode("utf-8", errors="replace")
+                if exc.code in self.retryable_statuses and attempt < self.max_retries:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                message = _safe_http_error_message(body, params.get("api_key"))
+                raise MacroIngestError(
+                    f"source request failed for {url}: HTTP {exc.code}: {message}"
+                ) from exc
+            except (URLError, TimeoutError) as exc:
+                if attempt < self.max_retries:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise MacroIngestError(f"source request failed for {url}: {exc}") from exc
+            except (UnicodeError, json.JSONDecodeError) as exc:
+                raise MacroIngestError(f"source returned invalid JSON for {url}: {exc}") from exc
+        raise AssertionError("retry loop must return or raise")
+
+
+def _safe_http_error_message(body: str, secret: object) -> str:
+    """Extract the official error while redacting the credential defensively."""
+
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        message = body.strip()[:400]
+    else:
+        if isinstance(payload, dict):
+            code = payload.get("error_code")
+            detail = str(payload.get("error_message", "")).strip()
+            message = f"error_code={code}; {detail}"[:400]
+        else:
+            message = str(payload)[:400]
+    if isinstance(secret, str) and secret:
+        message = message.replace(secret, "[REDACTED]")
+    return message
 
 
 @dataclass(frozen=True)
@@ -103,6 +147,7 @@ class RawMacroBatch:
                 "source_code": source_code,
                 "source_dataset": source_dataset,
                 "records": normalized_records,
+                "request_metadata": request_metadata,
             },
             ensure_ascii=True,
             separators=(",", ":"),
@@ -145,9 +190,12 @@ def load_source_credentials(
 
 
 class FredVintageAdapter:
-    """Fetch ALFRED new/revised observations with explicit real-time dates."""
+    """Fetch ALFRED snapshots by explicit vintage and derive release events."""
 
     source_kind = SourceKind.FRED_ALFRED
+    vintage_page_size = 1000
+    observation_page_size = 10000
+    default_vintage_batch_size = 100
 
     def __init__(
         self,
@@ -155,10 +203,213 @@ class FredVintageAdapter:
         api_key: str | None,
         transport: JsonTransport | None = None,
         timeout_seconds: float = 30.0,
+        vintage_batch_size: int = default_vintage_batch_size,
     ) -> None:
+        if not 1 <= vintage_batch_size < 1000:
+            raise ValueError("vintage_batch_size must be between 1 and 999")
         self._api_key = api_key
         self._transport = transport or UrlLibJsonTransport()
         self._timeout_seconds = timeout_seconds
+        self._vintage_batch_size = vintage_batch_size
+
+    def _request(
+        self,
+        url: str,
+        public_params: Mapping[str, str | int],
+    ) -> Mapping[str, Any]:
+        assert self._api_key is not None
+        return self._transport.get_json(
+            url,
+            {**public_params, "api_key": self._api_key, "file_type": "json"},
+            timeout_seconds=self._timeout_seconds,
+        )
+
+    def _validate_series(self, spec: MacroFeatureSpec) -> Mapping[str, Any]:
+        assert spec.source_code is not None
+        payload = self._request(FRED_SERIES_URL, {"series_id": spec.source_code})
+        rows = payload.get("seriess")
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            raise MacroIngestError(f"fred/series did not validate series_id={spec.source_code!r}")
+        if rows[0].get("id") != spec.source_code:
+            raise MacroIngestError(
+                f"fred/series returned a different series_id for {spec.series_id}"
+            )
+        return rows[0]
+
+    def _fetch_vintage_dates(
+        self,
+        spec: MacroFeatureSpec,
+        *,
+        realtime_start: date,
+        realtime_end: date,
+    ) -> tuple[list[str], int]:
+        assert spec.source_code is not None
+        dates: list[str] = []
+        offset = 0
+        pages = 0
+        expected_count: int | None = None
+        while True:
+            params: dict[str, str | int] = {
+                "series_id": spec.source_code,
+                "realtime_start": realtime_start.isoformat(),
+                "realtime_end": realtime_end.isoformat(),
+                "limit": self.vintage_page_size,
+                "offset": offset,
+                "sort_order": "asc",
+            }
+            payload = self._request(FRED_VINTAGE_DATES_URL, params)
+            raw_dates = payload.get("vintage_dates")
+            count = payload.get("count")
+            if (
+                not isinstance(raw_dates, list)
+                or any(not isinstance(value, str) for value in raw_dates)
+                or not isinstance(count, int)
+            ):
+                raise MacroIngestError(
+                    f"fred/series/vintagedates returned an invalid schema for {spec.series_id}"
+                )
+            pages += 1
+            expected_count = count
+            dates.extend(raw_dates)
+            if len(dates) >= count:
+                break
+            if not raw_dates:
+                raise MacroIngestError(
+                    f"fred/series/vintagedates pagination stalled for {spec.series_id}"
+                )
+            offset += len(raw_dates)
+        unique_dates = sorted(set(dates))
+        if expected_count != len(dates) or len(unique_dates) != len(dates):
+            raise MacroIngestError(
+                f"fred/series/vintagedates count or uniqueness mismatch for {spec.series_id}"
+            )
+        for value in unique_dates:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise MacroIngestError(
+                    f"invalid vintage date for {spec.series_id}: {value!r}"
+                ) from exc
+        return unique_dates, pages
+
+    def _fetch_observation_pages(
+        self,
+        spec: MacroFeatureSpec,
+        *,
+        output_type: int,
+        observation_start: date,
+        observation_end: date,
+        realtime_start: date | None = None,
+        realtime_end: date | None = None,
+        vintage_dates: Sequence[str] = (),
+    ) -> tuple[list[dict[str, Any]], int]:
+        assert spec.source_code is not None
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        pages = 0
+        while True:
+            params: dict[str, str | int] = {
+                "series_id": spec.source_code,
+                "output_type": output_type,
+                "observation_start": observation_start.isoformat(),
+                "observation_end": observation_end.isoformat(),
+                "limit": self.observation_page_size,
+                "offset": offset,
+                "sort_order": "asc",
+            }
+            if realtime_start is not None:
+                params["realtime_start"] = realtime_start.isoformat()
+            if realtime_end is not None:
+                params["realtime_end"] = realtime_end.isoformat()
+            if vintage_dates:
+                params["vintage_dates"] = ",".join(vintage_dates)
+            payload = self._request(FRED_OBSERVATIONS_URL, params)
+            parsed = parse_fred_observations(
+                payload,
+                source_code=spec.source_code,
+                output_type=output_type,
+            )
+            count = payload.get("count")
+            if not isinstance(count, int):
+                raise MacroIngestError(
+                    f"fred/series/observations lacks integer count for {spec.series_id}"
+                )
+            pages += 1
+            rows.extend(parsed)
+            response_rows = payload.get("observations")
+            assert isinstance(response_rows, list)
+            if offset + len(response_rows) >= count:
+                break
+            if not response_rows:
+                raise MacroIngestError(
+                    f"fred/series/observations pagination stalled for {spec.series_id}"
+                )
+            offset += len(response_rows)
+        return rows, pages
+
+    def _derive_release_events(
+        self,
+        snapshots: Sequence[Mapping[str, Any]],
+        initial_releases: Sequence[Mapping[str, Any]],
+    ) -> tuple[list[dict[str, Any]], int]:
+        initial_by_date = {
+            str(row["date"]): str(row["realtime_start"])
+            for row in initial_releases
+            if row.get("value") not in {None, "", "."}
+        }
+        ordered = sorted(
+            snapshots,
+            key=lambda row: (str(row["date"]), str(row["vintage_date"])),
+        )
+        seen: dict[tuple[str, str], str] = {}
+        grouped: dict[str, list[Mapping[str, Any]]] = {}
+        missing_values = 0
+        for row in ordered:
+            observation_date = str(row["date"])
+            vintage_date = str(row["vintage_date"])
+            raw_value = row.get("value")
+            if raw_value in {None, "", "."}:
+                missing_values += 1
+                continue
+            key = (observation_date, vintage_date)
+            value_text = str(raw_value)
+            previous_at_key = seen.get(key)
+            if previous_at_key is not None and previous_at_key != value_text:
+                raise MacroIngestError(f"conflicting duplicate ALFRED snapshot for {key}")
+            seen[key] = value_text
+            grouped.setdefault(observation_date, []).append(row)
+
+        events: list[dict[str, Any]] = []
+        for observation_date, rows in sorted(grouped.items()):
+            previous_decimal: Decimal | None = None
+            previous_text: str | None = None
+            for row in rows:
+                value_text = str(row["value"])
+                try:
+                    value_decimal = Decimal(value_text)
+                except InvalidOperation as exc:
+                    raise MacroIngestError(
+                        f"non-numeric ALFRED snapshot for {observation_date}: {value_text!r}"
+                    ) from exc
+                if previous_decimal is not None and value_decimal == previous_decimal:
+                    continue
+                vintage_date = str(row["vintage_date"])
+                is_initial = initial_by_date.get(observation_date) == vintage_date
+                events.append(
+                    {
+                        "date": observation_date,
+                        "vintage_date": vintage_date,
+                        "realtime_start": vintage_date,
+                        "realtime_end": vintage_date,
+                        "value": value_text,
+                        "previous_value": previous_text,
+                        "is_initial_release": is_initial,
+                        "is_revision": not is_initial,
+                    }
+                )
+                previous_decimal = value_decimal
+                previous_text = value_text
+        return events, missing_values
 
     def fetch(
         self,
@@ -173,46 +424,147 @@ class FredVintageAdapter:
         if not self._api_key:
             raise MacroIngestError("FRED_API_KEY is required for enabled ALFRED series")
         observation_start = start - timedelta(days=seed_lookback_days)
-        public_params: dict[str, str | int] = {
-            "series_id": spec.source_code,
-            "file_type": "json",
-            "output_type": 3,
-            "realtime_start": "1776-07-04",
-            "realtime_end": end.isoformat(),
-            "observation_start": observation_start.isoformat(),
-            "observation_end": end.isoformat(),
-            "limit": 100000,
-            "sort_order": "asc",
-        }
-        private_params = {**public_params, "api_key": self._api_key}
-        payload = self._transport.get_json(
-            FRED_OBSERVATIONS_URL,
-            private_params,
-            timeout_seconds=self._timeout_seconds,
+        metadata = self._validate_series(spec)
+        vintage_dates, vintage_pages = self._fetch_vintage_dates(
+            spec,
+            realtime_start=observation_start,
+            realtime_end=end,
         )
-        records = payload.get("observations")
-        if not isinstance(records, list) or any(not isinstance(row, dict) for row in records):
+        if not vintage_dates:
             raise MacroIngestError(
-                f"ALFRED response for {spec.series_id} lacks an observations list"
+                f"fred/series/vintagedates returned no history for {spec.series_id}"
             )
-        count = payload.get("count", len(records))
-        if not isinstance(count, int) or count > len(records):
+        initial_releases, initial_pages = self._fetch_observation_pages(
+            spec,
+            output_type=4,
+            observation_start=observation_start,
+            observation_end=end,
+            realtime_start=observation_start,
+            realtime_end=end,
+        )
+        snapshots: list[dict[str, Any]] = []
+        snapshot_pages = 0
+        batches = [
+            vintage_dates[index : index + self._vintage_batch_size]
+            for index in range(0, len(vintage_dates), self._vintage_batch_size)
+        ]
+        for vintage_batch in batches:
+            batch_snapshots, pages = self._fetch_observation_pages(
+                spec,
+                output_type=2,
+                observation_start=observation_start,
+                observation_end=end,
+                vintage_dates=vintage_batch,
+            )
+            snapshots.extend(batch_snapshots)
+            snapshot_pages += pages
+        records, missing_values = self._derive_release_events(
+            snapshots,
+            initial_releases,
+        )
+        if not records:
             raise MacroIngestError(
-                f"ALFRED response for {spec.series_id} is truncated: "
-                f"count={count}, received={len(records)}"
+                f"ALFRED snapshots contain no numeric release events for {spec.series_id}"
             )
         return RawMacroBatch.create(
             series_id=spec.series_id,
             source="FRED_ALFRED",
             source_code=spec.source_code,
-            source_dataset="fred/series/observations output_type=3",
+            source_dataset="fred/series/vintagedates + observations output_type=2/4",
             records=records,
             request_metadata={
-                "endpoint": FRED_OBSERVATIONS_URL,
-                "params": public_params,
-                "response_count": count,
+                "adapter": "fred_alfred_vintages_v2",
+                "series_endpoint": FRED_SERIES_URL,
+                "vintage_endpoint": FRED_VINTAGE_DATES_URL,
+                "observations_endpoint": FRED_OBSERVATIONS_URL,
+                "series_metadata": {
+                    key: metadata.get(key)
+                    for key in (
+                        "id",
+                        "title",
+                        "frequency",
+                        "units",
+                        "seasonal_adjustment",
+                        "observation_start",
+                        "observation_end",
+                    )
+                },
+                "observation_start": observation_start.isoformat(),
+                "observation_end": end.isoformat(),
+                "vintage_count": len(vintage_dates),
+                "vintage_pages": vintage_pages,
+                "vintage_first": vintage_dates[0],
+                "vintage_last": vintage_dates[-1],
+                "vintage_batch_size": self._vintage_batch_size,
+                "vintage_batches": len(batches),
+                "initial_release_pages": initial_pages,
+                "snapshot_pages": snapshot_pages,
+                "snapshot_count": len(snapshots),
+                "snapshot_missing_values": missing_values,
+                "release_event_count": len(records),
             },
         )
+
+
+def parse_fred_observations(
+    payload: Mapping[str, Any],
+    *,
+    source_code: str,
+    output_type: int,
+) -> list[dict[str, Any]]:
+    """Parse the real JSON schemas returned by FRED output types 1 through 4."""
+
+    reported_type = payload.get("output_type")
+    if reported_type is not None and reported_type != output_type:
+        raise MacroIngestError(
+            f"FRED reported output_type={reported_type!r}; expected {output_type}"
+        )
+    observations = payload.get("observations")
+    if not isinstance(observations, list) or any(not isinstance(row, dict) for row in observations):
+        raise MacroIngestError("FRED response lacks a valid observations list")
+
+    if output_type in {1, 4}:
+        required = {"date", "value", "realtime_start", "realtime_end"}
+        parsed: list[dict[str, Any]] = []
+        for row in observations:
+            missing = required.difference(row)
+            if missing:
+                raise MacroIngestError(
+                    f"FRED output_type={output_type} row lacks fields: {sorted(missing)}"
+                )
+            parsed.append({key: row[key] for key in required})
+        return parsed
+
+    if output_type not in {2, 3}:
+        raise MacroIngestError(f"unsupported FRED output_type={output_type}")
+    prefix = f"{source_code}_"
+    parsed = []
+    for row in observations:
+        observation_date = row.get("date")
+        if not isinstance(observation_date, str):
+            raise MacroIngestError(f"FRED output_type={output_type} row lacks observation date")
+        dynamic_keys = [key for key in row if key.startswith(prefix)]
+        if not dynamic_keys:
+            raise MacroIngestError(f"FRED output_type={output_type} row lacks dynamic vintage keys")
+        for key in dynamic_keys:
+            compact_date = key.removeprefix(prefix)
+            if len(compact_date) != 8 or not compact_date.isdigit():
+                raise MacroIngestError(f"invalid FRED dynamic vintage key: {key!r}")
+            vintage_date = f"{compact_date[:4]}-{compact_date[4:6]}-{compact_date[6:]}"
+            try:
+                date.fromisoformat(vintage_date)
+            except ValueError as exc:
+                raise MacroIngestError(
+                    f"invalid FRED vintage date encoded by key: {key!r}"
+                ) from exc
+            parsed.append(
+                {
+                    "date": observation_date,
+                    "vintage_date": vintage_date,
+                    "value": row[key],
+                }
+            )
+    return parsed
 
 
 class EiaV2Adapter:

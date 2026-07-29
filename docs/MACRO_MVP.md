@@ -18,17 +18,29 @@ La definición completa vive en `configs/data/macro_mvp.yaml`. El loader exige:
 
 ## Fuentes y disponibilidad
 
-Las diez series habilitadas usan la API de FRED con semántica ALFRED:
-`output_type=3`, que devuelve nuevas observaciones y revisiones junto con
-`realtime_start`. El adaptador:
+Las series FRED/ALFRED habilitadas usan exclusivamente endpoints oficiales. El
+cliente:
 
-1. pide vintages hasta el final del horizonte configurado;
-2. no guarda la respuesta raw ni la API key;
-3. usa `realtime_start` como fecha de release y vintage;
-4. por ser una fecha sin hora, hace el dato disponible al final de ese día en
+1. valida primero el código mediante `fred/series`;
+2. pagina el historial mediante `fred/series/vintagedates`;
+3. recupera snapshots con `output_type=2` en lotes inferiores al límite
+   oficial JSON;
+4. interpreta las claves dinámicas `<SERIES_ID>_YYYYMMDD`;
+5. usa `output_type=4` con real-time period explícito para identificar la
+   primera publicación;
+6. deriva eventos de revisión solo cuando cambia el valor;
+7. no guarda la respuesta raw ni la API key;
+8. usa la `vintage_date` original como fecha de disponibilidad;
+9. por ser una fecha sin hora, hace el dato disponible al final de ese día en
    `America/New_York` y lo almacena en UTC;
-5. conserva todas las revisiones y su número;
-6. contabiliza los valores ausentes de fuente (`"."`) sin imputarlos.
+10. conserva publicación inicial, revisiones, valor anterior y lineage;
+11. contabiliza los valores ausentes de fuente (`"."`) sin imputarlos.
+
+`output_type=2` y `output_type=3` no usan el esquema fila
+`date/value/realtime_start`: cada vintage aparece como una clave dinámica. El
+parser soporta ambos esquemas, pero la descarga productiva usa
+`output_type=2` porque permite reconstruir snapshots y revisiones sin
+ambigüedad.
 
 Documentación primaria:
 

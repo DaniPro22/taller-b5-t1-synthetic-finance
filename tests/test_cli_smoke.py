@@ -232,11 +232,15 @@ def test_build_macro_mvp_from_partial_fixture_writes_valid_artifacts(
     manifest = json.loads((output_dir / "macro_mvp_manifest.json").read_text(encoding="utf-8"))
     audit = json.loads((output_dir / "macro_mvp_audit.json").read_text(encoding="utf-8"))
     assert manifest["files"]["macro_observations_pit"]["rows"] == 1
-    assert manifest["files"]["macro_observations_pit"]["columns"] == 22
+    assert manifest["files"]["macro_observations_pit"]["columns"] == 27
     assert manifest["files"]["macro_daily_state_pit"]["rows"] == 366
     assert manifest["files"]["macro_daily_state_pit"]["columns"] == 13
     assert all(Path(item["path"]).name == item["path"] for item in manifest["files"].values())
     assert audit["pit_policy"]["invariant"] == "available_at_ts <= decision_timestamp"
+    assert (
+        audit["pit_policy"]["availability_source"]
+        == "ALFRED vintage_date decoded from output_type=2 dynamic keys"
+    )
 
 
 def test_build_macro_mvp_rejects_incomplete_fixture_without_opt_in(

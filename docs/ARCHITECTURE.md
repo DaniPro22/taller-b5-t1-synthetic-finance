@@ -17,7 +17,7 @@ configs/data/macro_mvp.yaml
              ├── pit.py ──► backward as-of + leakage gate
              ├── splits.py ──► train / embargo / validation / test
              ├── registry.py ──► 18 series congeladas
-             ├── macro_ingest.py ──► ALFRED/EIA read-only
+             ├── macro_ingest.py ──► validación FRED + vintages ALFRED read-only
              ├── macro_normalize.py ──► observaciones/estado diario PIT
              └── macro_pipeline.py ──► Parquet + audit + manifest
 ```

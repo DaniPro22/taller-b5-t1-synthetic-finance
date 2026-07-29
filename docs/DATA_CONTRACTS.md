@@ -30,9 +30,24 @@ Modelo `MacroObservationPIT`. Clave lógica:
 
 `available_at_ts` representa cuándo el valor podía consumirse. Ni
 `reference_start` ni `reference_end` pueden usarse para joins PIT.
-La Fase 3 usa el `realtime_start` de ALFRED. Al tener precisión de fecha, se
-normaliza al final del día en Nueva York y después a UTC. Las revisiones no se
-deduplican.
+La Fase 3 obtiene `vintage_date` mediante
+`fred/series/vintagedates` y snapshots `output_type=2`. Al tener precisión de
+fecha, se normaliza al final del día en Nueva York y después a UTC. Las
+revisiones no se deduplican.
+
+La tabla conserva además estas columnas de lineage:
+
+```text
+observation_date
+vintage_date
+is_initial_release
+previous_value
+request_lineage_json
+```
+
+`is_revision` solo se activa cuando el valor cambia respecto al vintage
+anterior. `previous_value` permanece nulo cuando ALFRED no permite reconstruir
+el valor previo.
 
 ### `macro_daily_state_pit`
 
