@@ -13,9 +13,10 @@ común debe fijar datos, disponibilidad point-in-time, máscaras, splits,
 restricciones, modelo downstream, métricas y formatos antes de repartir los
 modelos.
 
-La inspección inicial encontró datos SEC aprovechables, pero no la tabla ni el
-schema descritos literalmente en `AGENTS.md`. También encontró un DuckDB cuyas
-vistas dependen de rutas absolutas obsoletas.
+La inspección inicial eligió heurísticamente un Parquet de otro proyecto y lo
+describió incorrectamente como candidato principal. La repetición SEC de Fase 0,
+guiada por la sección 7.0, localizó y certificó la interfaz correcta sin usar
+DuckDB ni sustituir rutas.
 
 ## Decisiones ya fijadas por el contrato
 
@@ -74,20 +75,86 @@ bootstrap sencillo en Windows.
 La Fase 4 construirá un adaptador read-only. No reimplementará el descargador
 SEC ni modificará los datos del TFM.
 
-Fuente candidata:
+Raíz y scopes canónicos:
 
 ```text
-SEC_PROCESSED_ROOT=
-C:/Users/dgall/Desktop/Master_MIAX_14/TFM/data/processed
+SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
+SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 ```
 
-El Parquet `features_fundamental_by_filing.parquet` puede servir para desarrollar
-el contrato del adaptador, pero no se declara todavía fuente definitiva porque
-difiere del schema esperado.
+Fuente primaria certificada:
 
-`SEC_DUCKDB_PATH` permanecerá sin configurar como fuente válida mientras sus
-vistas contengan rutas antiguas. El comando `doctor` deberá detectarlo y
-explicarlo sin modificar la base.
+```text
+{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/model_interface/
+fundamental_features_event_pit.parquet
+```
+
+La verificación read-only confirma:
+
+```text
+shape=3533x137
+available_at_ts=2009-05-07T15:18:40Z..2026-01-23T21:01:25Z
+tickers=70
+ciks=73
+sha256=AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4
+```
+
+El contrato asociado contiene 95 `trainable_feature_columns`, todas presentes
+en el schema y sin duplicados. La granularidad contractual es:
+
+```text
+[ticker, cik, available_at_ts]
+```
+
+Quality gates:
+
+```text
+model_interface_validation_report.json:
+  status=PASS_WITH_WARNINGS
+  model_readiness=ELIGIBLE_WITH_WARNINGS
+  n_errors=0
+
+final_certification_report.json:
+  status=CERTIFIED
+  blocking_failures=[]
+```
+
+Universos:
+
+```text
+model_eligible_universe_pit.parquet: 81x19, 81 filas elegibles
+universe_membership_pit.parquet: 145x30, 133 tickers históricos
+membership_scope=sp500_energy_utilities_pit_2000
+```
+
+El adaptador futuro deberá:
+
+1. resolver rutas desde entorno/config, nunca por búsqueda heurística;
+2. abrir primero Parquet y JSON;
+3. validar hashes, shapes, contrato y quality gates;
+4. conservar `ticker`, `cik`, `available_at_ts`, membresía y lineage;
+5. no modificar, imputar ni winsorizar la capa fuente;
+6. tratar DuckDB únicamente como opcional y regenerable.
+
+El archivo previamente detectado queda clasificado y excluido:
+
+```text
+C:/Users/dgall/Desktop/Master_MIAX_14/TFM/data/processed/features/
+features_fundamental_by_filing.parquet
+shape=3181x24
+sha256=44ADB78C2AA17B21315705F9F8567BEE86F238A0E1A0F0F910B2D451598716DD
+```
+
+Es una tabla legado agregada por filing `10-K`/`10-Q`, ubicada fuera de
+`SEC_FUNDAMENTALS_ROOT`. No tiene `available_at_ts`, `event_sequence` ni el
+contrato de 95 features, y no puede utilizarse como interfaz model-ready.
+
+El archivo solicitado como `configs/data_sources/sec_fundamentals.yaml` no
+existe. El checkout contiene
+`configs/data_sources/sec_fundamentals_contract.yaml`, con
+`access_mode: read_only` y las rutas correctas. Su nombre canónico debe
+confirmarse antes de crear o renombrar configuración.
 
 ### 5. Política de datos y licencia
 
@@ -123,6 +190,9 @@ proporcionales y aprobación antes de iniciar la siguiente.
 - [ ] Aprobar esta ADR.
 - [ ] Confirmar `requirements-lock.txt` frente a `uv.lock`.
 - [ ] Confirmar Typer, Pydantic y PyYAML.
+- [ ] Confirmar si el nombre canónico será
+      `configs/data_sources/sec_fundamentals_contract.yaml` o
+      `configs/data_sources/sec_fundamentals.yaml`; no crear ambos.
 - [x] Verificar si el plan GitHub permite proteger `main` y `develop` siendo
       privado: GitHub devolvió HTTP 403 y exige GitHub Pro o visibilidad
       pública.
@@ -140,12 +210,13 @@ proporcionales y aprobación antes de iniciar la siguiente.
 
 ### Antes de Fase 4
 
-- [ ] Determinar cuál de las tres variantes SEC es canónica.
-- [ ] Resolver la discrepancia entre 3.533 × 137 esperada y 3.181 × 24
-      encontrada.
-- [ ] Decidir si se regeneran las vistas DuckDB o se usa Parquet como fuente
-      primaria.
-- [ ] Versionar o identificar de forma reproducible el código productor SEC.
+- [x] Fijar la interfaz SEC canónica por ruta exacta.
+- [x] Confirmar 3.533 × 137 y allowlist de 95 features.
+- [x] Clasificar y excluir el artefacto legado de 3.181 × 24.
+- [x] Fijar Parquet + JSON como fuente primaria y DuckDB como opcional.
+- [x] Confirmar universo elegible, membresía PIT y quality gates.
+- [ ] Implementar, cuando corresponda a la Fase 4, el adaptador read-only y sus
+      tests sin modificar los artefactos certificados.
 
 ### Antes de Fase 8
 
@@ -159,13 +230,15 @@ proporcionales y aprobación antes de iniciar la siguiente.
 
 - Los modelos se desarrollarán contra un contrato único.
 - Los datos grandes quedan fuera de GitHub.
-- Las discrepancias de datos se detectan antes de programar el adaptador.
+- La interfaz SEC queda identificada por ruta, contrato y hashes.
+- La tabla legado queda explícitamente excluida.
 - El freeze será reproducible y auditable.
 
 ### Costes
 
 - El avance es secuencial hasta `v0.1.0-common-base`.
-- Los datos SEC actuales requieren reconciliación.
+- La integración SEC dependerá de rutas externas configuradas localmente.
+- El nombre del YAML de contrato debe unificarse antes del scaffold.
 - El pipeline no puede declarar soporte causal hasta validar fuentes y
   timestamps.
 - Los integrantes no pueden comenzar todavía sus modelos.
