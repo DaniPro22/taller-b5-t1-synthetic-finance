@@ -15,7 +15,7 @@ No abras `feature/common-scaffold` hasta terminar esta corrección.
 ## 2. Raíz y scopes reales
 
 ```text
-SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
 SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 ```
@@ -33,7 +33,7 @@ La carpeta contiene espacios. Usa `pathlib.Path`, variables de entorno y argumen
 ### 3.1 Interfaz principal model-ready
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/fundamental_features_event_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
 ```
 
 Esperado:
@@ -48,7 +48,7 @@ Esperado:
 ### 3.2 Contrato de features
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/model_feature_contract.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
 ```
 
 Este JSON, no una inferencia por nombres de columnas, define `trainable_feature_columns`, roles, granularidad y reglas de join.
@@ -56,13 +56,13 @@ Este JSON, no una inferencia por nombres de columnas, define `trainable_feature_
 ### 3.3 Universo elegible PIT
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/energy_utilities_sec_fmp_validation_2000_2026/universe/model_eligible_universe_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
 ```
 
 ### 3.4 Membresía histórica PIT
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/sp500_energy_utilities_pit_2000/universe/universe_membership_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
 ```
 
 Esperado: 145 intervalos para 133 tickers históricos Energy/Utilities.
@@ -70,7 +70,7 @@ Esperado: 145 intervalos para 133 tickers históricos Energy/Utilities.
 ### 3.5 Quality gate model-ready
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/model_interface_validation_report.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
 ```
 
 Esperado: `ELIGIBLE_WITH_WARNINGS`, cero errores.
@@ -78,7 +78,7 @@ Esperado: `ELIGIBLE_WITH_WARNINGS`, cero errores.
 ### 3.6 Certificación final
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/final_certification_report.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
 ```
 
 Esperado: `CERTIFIED`.
@@ -122,15 +122,15 @@ Sus vistas pueden contener rutas absolutas antiguas. Por ello:
 Crear en la raíz del taller un `.env` no versionado:
 
 ```dotenv
-SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
 SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
-SEC_MODEL_INTERFACE_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/fundamental_features_event_pit.parquet
-SEC_MODEL_CONTRACT_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/model_feature_contract.json
-SEC_ELIGIBLE_UNIVERSE_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/energy_utilities_sec_fmp_validation_2000_2026/universe/model_eligible_universe_pit.parquet
-SEC_MEMBERSHIP_PIT_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/sp500_energy_utilities_pit_2000/universe/universe_membership_pit.parquet
-SEC_MODEL_QUALITY_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/model_interface_validation_report.json
-SEC_CERTIFICATION_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/final_certification_report.json
+SEC_MODEL_INTERFACE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
+SEC_MODEL_CONTRACT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
+SEC_ELIGIBLE_UNIVERSE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
+SEC_MEMBERSHIP_PIT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
+SEC_MODEL_QUALITY_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
+SEC_CERTIFICATION_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
 ```
 
 Añadir `.env` a `.gitignore`. Versionar solo `.env.example` con placeholders.

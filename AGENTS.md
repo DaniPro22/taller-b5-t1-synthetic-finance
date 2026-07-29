@@ -412,10 +412,10 @@ La `.gitignore` debe cubrir `data/raw/**`, `data/interim/**`, `data/processed/**
 
 La información siguiente corrige cualquier descubrimiento automático previo. **Codex no debe buscar “el primer Parquet SEC que encuentre” ni sustituir la interfaz certificada por muestras, tablas legado o archivos de otro proyecto.**
 
-La raíz local real del módulo fundamental de Daniel es:
+La raíz local del módulo fundamental se configura mediante:
 
 ```text
-C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+${SEC_FUNDAMENTALS_ROOT}
 ```
 
 Los scopes canónicos son:
@@ -434,7 +434,7 @@ configs/data_sources/sec_fundamentals.yaml
 La **fuente primaria para integración** es exactamente:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
 ```
 
 Conteo certificado esperado:
@@ -448,36 +448,36 @@ trainable_feature_columns=95
 El contrato obligatorio asociado es:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/model_interface/model_feature_contract.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
 ```
 
 El universo elegible obligatorio es:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/interim/{SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
 ```
 
 La membresía histórica PIT Energy/Utilities se encuentra en un scope distinto:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/interim/{SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
 ```
 
 Los quality gates que deben validarse antes de consumir la interfaz son:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/quality/model_interface_validation_report.json
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/quality/final_certification_report.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
 ```
 
 Los Parquet contables auxiliares autorizados son:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/fundamentals_normalized/fundamentals_quarterly_pit.parquet
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/fundamentals_normalized/fundamentals_ttm_pit.parquet
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/fundamentals_normalized/fundamental_ratios_pit.parquet
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/fundamentals_normalized/fundamental_restatements.parquet
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/features/features_fundamental_by_filing.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_quarterly_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_ttm_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_ratios_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_restatements.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/features/features_fundamental_by_filing.parquet
 ```
 
 Conteos esperados para comprobación:
@@ -499,7 +499,7 @@ El archivo que Codex describió como “3.181 filas y 24 columnas” **no es la 
 Existe:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/sec_fundamentals.duckdb
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/sec_fundamentals.duckdb
 ```
 
 pero sus vistas pueden contener rutas absolutas del entorno donde se creó. Por tanto:
@@ -515,15 +515,15 @@ pero sus vistas pueden contener rutas absolutas del entorno donde se creó. Por 
 Crear un archivo `.env` local no versionado con:
 
 ```dotenv
-SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
 SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
-SEC_MODEL_INTERFACE_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/fundamental_features_event_pit.parquet
-SEC_MODEL_CONTRACT_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/model_feature_contract.json
-SEC_ELIGIBLE_UNIVERSE_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/energy_utilities_sec_fmp_validation_2000_2026/universe/model_eligible_universe_pit.parquet
-SEC_MEMBERSHIP_PIT_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/sp500_energy_utilities_pit_2000/universe/universe_membership_pit.parquet
-SEC_MODEL_QUALITY_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/model_interface_validation_report.json
-SEC_CERTIFICATION_PATH=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/final_certification_report.json
+SEC_MODEL_INTERFACE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
+SEC_MODEL_CONTRACT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
+SEC_ELIGIBLE_UNIVERSE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
+SEC_MEMBERSHIP_PIT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
+SEC_MODEL_QUALITY_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
+SEC_CERTIFICATION_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
 ```
 
 No añadir ese `.env` a Git. El repositorio solo debe versionar `.env.example` con placeholders.

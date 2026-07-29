@@ -22,7 +22,7 @@ La verificación se repitió aplicando literalmente la sección 7.0 de
 La raíz y los scopes usados fueron exactamente:
 
 ```text
-SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
 SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 ```
@@ -70,18 +70,18 @@ El uso de Python 3.14 se limita a esta inspección read-only porque era el
 intérprete local con PyArrow disponible. La Fase 1, cuando sea autorizada,
 deberá crear un entorno reproducible con Python 3.11.
 
-## 4. Artefactos obligatorios: rutas realmente abiertas
+## 4. Artefactos obligatorios: rutas canónicas auditadas
 
 Los seis artefactos obligatorios existen:
 
-| Artefacto | Ruta absoluta abierta | Bytes | SHA-256 |
+| Artefacto | Ruta canónica auditada | Bytes | SHA-256 |
 |---|---|---:|---|
-| Interfaz model-ready | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/fundamental_features_event_pit.parquet` | 6.291.155 | `AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4` |
-| Contrato de features | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/model_interface/model_feature_contract.json` | 10.180 | `DC3F112EA440F4F2CECA27D9E7A41836FFA6253BDB0DCCCF26C83DFAAD980CE6` |
-| Universo elegible | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/energy_utilities_sec_fmp_validation_2000_2026/universe/model_eligible_universe_pit.parquet` | 16.515 | `2C71AA7E55BB85A9E3713FE96C1BE40A24BE8C1A0C7BF4A8FC25E9D0A020EFE6` |
-| Membresía histórica PIT | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/interim/sp500_energy_utilities_pit_2000/universe/universe_membership_pit.parquet` | 39.008 | `D1E0608B88F77216116DEE51F01AB4FC8BF62CD762C29230D20E4F86C7D3366E` |
-| Quality gate model-ready | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/model_interface_validation_report.json` | 1.796 | `808430DC2887928A3E748EE9609EFC43ADF40173E1D7FDD076B05ECE19AA2510` |
-| Certificación final | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/quality/final_certification_report.json` | 42.571 | `63531D66FE40A27C76791E09D42C62D1898578B21F7E6E7106BE93F4F25F7A61` |
+| Interfaz model-ready | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | 6.291.155 | `AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4` |
+| Contrato de features | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | 10.180 | `DC3F112EA440F4F2CECA27D9E7A41836FFA6253BDB0DCCCF26C83DFAAD980CE6` |
+| Universo elegible | `${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet` | 16.515 | `2C71AA7E55BB85A9E3713FE96C1BE40A24BE8C1A0C7BF4A8FC25E9D0A020EFE6` |
+| Membresía histórica PIT | `${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet` | 39.008 | `D1E0608B88F77216116DEE51F01AB4FC8BF62CD762C29230D20E4F86C7D3366E` |
+| Quality gate model-ready | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json` | 1.796 | `808430DC2887928A3E748EE9609EFC43ADF40173E1D7FDD076B05ECE19AA2510` |
+| Certificación final | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json` | 42.571 | `63531D66FE40A27C76791E09D42C62D1898578B21F7E6E7106BE93F4F25F7A61` |
 
 Resultado: **6/6 artefactos obligatorios presentes**.
 
@@ -395,24 +395,24 @@ membership_scope=sp500_energy_utilities_pit_2000
 
 ## 9. Tablas auxiliares autorizadas
 
-También se abrieron por sus rutas literales:
+Las rutas auxiliares auditadas se expresan mediante las mismas variables:
 
-| Artefacto | Ruta absoluta abierta | Shape | SHA-256 |
+| Artefacto | Ruta canónica auditada | Shape | SHA-256 |
 |---|---|---:|---|
-| `fundamentals_quarterly_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamentals_quarterly_pit.parquet` | 75.408 × 39 | `0653C67D9003F8873CA18C034A6A39FB81231D19D5C2B9F0C4D157087B5D43D4` |
-| `fundamentals_ttm_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamentals_ttm_pit.parquet` | 50.819 × 22 | `78BF801F1168029018435186ADA455B7E290557A4DB444819FA52E8EB5AFF773` |
-| `fundamental_ratios_pit.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamental_ratios_pit.parquet` | 17.666 × 61 | `1D2B03652C6FFD79C2AC8CBE5598D974DADBAF2B249EAAF396CFC9E869BCFE48` |
-| `fundamental_restatements.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/fundamentals_normalized/fundamental_restatements.parquet` | 31.640 × 26 | `DEC26181340ED7AF65BB9E4DFD17D41274E0ADC43728319A02E583572AA9C7CE` |
-| `features_fundamental_by_filing.parquet` | `C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR/data/processed/energy_utilities_sec_fmp_validation_2000_2026/features/features_fundamental_by_filing.parquet` | 4.324 × 35 | `4EEDA5680FBFF2F0444EE041337A898FEF140348B9F0C8FD5062ECA9683E0319` |
+| `fundamentals_quarterly_pit.parquet` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_quarterly_pit.parquet` | 75.408 × 39 | `0653C67D9003F8873CA18C034A6A39FB81231D19D5C2B9F0C4D157087B5D43D4` |
+| `fundamentals_ttm_pit.parquet` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_ttm_pit.parquet` | 50.819 × 22 | `78BF801F1168029018435186ADA455B7E290557A4DB444819FA52E8EB5AFF773` |
+| `fundamental_ratios_pit.parquet` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_ratios_pit.parquet` | 17.666 × 61 | `1D2B03652C6FFD79C2AC8CBE5598D974DADBAF2B249EAAF396CFC9E869BCFE48` |
+| `fundamental_restatements.parquet` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_restatements.parquet` | 31.640 × 26 | `DEC26181340ED7AF65BB9E4DFD17D41274E0ADC43728319A02E583572AA9C7CE` |
+| `features_fundamental_by_filing.parquet` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/features/features_fundamental_by_filing.parquet` | 4.324 × 35 | `4EEDA5680FBFF2F0444EE041337A898FEF140348B9F0C8FD5062ECA9683E0319` |
 
 No se abrieron como inputs predictivos las tablas de `source_validation`.
 
 ## 10. Clasificación del archivo 3.181 × 24
 
-La ruta exacta previamente abierta fue:
+La ruta del hallazgo previamente abierto se conserva anonimizada como:
 
 ```text
-C:/Users/dgall/Desktop/Master_MIAX_14/TFM/data/processed/features/features_fundamental_by_filing.parquet
+<LEGACY_SEC_ROOT>/data/processed/features/features_fundamental_by_filing.parquet
 ```
 
 Evidencia:
@@ -466,7 +466,7 @@ Get-Content -LiteralPath `
 Resolución literal y existencia de rutas:
 
 ```powershell
-$root = "C:\Users\dgall\Desktop\TFM_LOCAL\NUEVA TFM\DATA_FUNDAMENTAL_EXTRACTOR"
+$root = $env:SEC_FUNDAMENTALS_ROOT
 $scope = "energy_utilities_sec_fmp_validation_2000_2026"
 $pit = "sp500_energy_utilities_pit_2000"
 
@@ -502,11 +502,12 @@ import pyarrow.parquet as pq
 '@ | py -3.14 -
 ```
 
-La ruta legado se verificó directamente, sin volver a buscar candidatos:
+La verificación directa del artefacto legado, sin buscar candidatos, se
+documenta de forma anonimizada:
 
 ```powershell
 Get-Item -LiteralPath `
-  "C:\Users\dgall\Desktop\Master_MIAX_14\TFM\data\processed\features\features_fundamental_by_filing.parquet"
+  "<LEGACY_SEC_ROOT>/data/processed/features/features_fundamental_by_filing.parquet"
 ```
 
 ## 13. Garantía de no modificación
@@ -523,7 +524,7 @@ La auditoría utilizó exclusivamente:
 - lectura binaria para SHA-256.
 
 No se ejecutó ninguna escritura, conversión, copia, regeneración o consulta
-DuckDB sobre `TFM_LOCAL` ni sobre el proyecto legado `Master_MIAX_14/TFM`.
+DuckDB sobre la fuente certificada ni sobre la raíz legado excluida.
 Los hashes y `mtime_ns` se capturaron antes de editar esta documentación y se
 compararon de nuevo antes de publicar la PR con un script Python read-only que
 abrió por ruta literal los 12 artefactos inventariados, recalculó SHA-256 y

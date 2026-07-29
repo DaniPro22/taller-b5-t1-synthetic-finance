@@ -78,7 +78,7 @@ SEC ni modificará los datos del TFM.
 Raíz y scopes canónicos:
 
 ```text
-SEC_FUNDAMENTALS_ROOT=C:/Users/dgall/Desktop/TFM_LOCAL/NUEVA TFM/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
 SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
 SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 ```
@@ -86,8 +86,7 @@ SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
 Fuente primaria certificada:
 
 ```text
-{SEC_FUNDAMENTALS_ROOT}/data/processed/{SEC_SCOPE}/model_interface/
-fundamental_features_event_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
 ```
 
 La verificación read-only confirma:
@@ -140,8 +139,7 @@ El adaptador futuro deberá:
 El archivo previamente detectado queda clasificado y excluido:
 
 ```text
-C:/Users/dgall/Desktop/Master_MIAX_14/TFM/data/processed/features/
-features_fundamental_by_filing.parquet
+<LEGACY_SEC_ROOT>/data/processed/features/features_fundamental_by_filing.parquet
 shape=3181x24
 sha256=44ADB78C2AA17B21315705F9F8567BEE86F238A0E1A0F0F910B2D451598716DD
 ```
