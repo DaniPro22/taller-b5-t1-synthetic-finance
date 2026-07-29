@@ -22,6 +22,8 @@ colorama==0.4.6
     #   typer
 distlib==0.4.3
     # via virtualenv
+exchange-calendars==4.13.2
+    # via synthfinance (pyproject.toml)
 filelock==3.32.0
     # via
     #   python-discovery
@@ -30,17 +32,27 @@ identify==2.6.19
     # via pre-commit
 iniconfig==2.3.0
     # via pytest
+korean-lunar-calendar==0.4.0
+    # via exchange-calendars
 markdown-it-py==4.2.0
     # via rich
 mdurl==0.1.2
     # via markdown-it-py
 nodeenv==1.10.0
     # via pre-commit
+numpy==2.4.6
+    # via
+    #   exchange-calendars
+    #   pandas
 packaging==26.2
     # via
     #   build
     #   pytest
     #   wheel
+pandas==2.3.3
+    # via
+    #   exchange-calendars
+    #   synthfinance (pyproject.toml)
 pip-tools==7.6.0
     # via synthfinance (pyproject.toml)
 platformdirs==4.11.0
@@ -59,16 +71,22 @@ pygments==2.20.0
     # via
     #   pytest
     #   rich
+pyluach==2.3.0
+    # via exchange-calendars
 pyproject-hooks==1.2.0
     # via
     #   build
     #   pip-tools
 pytest==8.4.2
     # via synthfinance (pyproject.toml)
+python-dateutil==2.9.0.post0
+    # via pandas
 python-discovery==1.5.0
     # via virtualenv
 python-dotenv==1.2.2
     # via synthfinance (pyproject.toml)
+pytz==2026.3.post1
+    # via pandas
 pyyaml==6.0.3
     # via
     #   pre-commit
@@ -79,6 +97,10 @@ ruff==0.16.0
     # via synthfinance (pyproject.toml)
 shellingham==1.5.4
     # via typer
+six==1.17.0
+    # via python-dateutil
+toolz==1.1.0
+    # via exchange-calendars
 typer==0.27.0
     # via synthfinance (pyproject.toml)
 typing-extensions==4.16.0
@@ -89,7 +111,10 @@ typing-extensions==4.16.0
 typing-inspection==0.4.2
     # via pydantic
 tzdata==2026.3
-    # via synthfinance (pyproject.toml)
+    # via
+    #   exchange-calendars
+    #   pandas
+    #   synthfinance (pyproject.toml)
 virtualenv==21.7.0
     # via pre-commit
 wheel==0.47.0

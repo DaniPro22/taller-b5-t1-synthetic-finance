@@ -67,12 +67,19 @@ def _python_check() -> DiagnosticCheck:
 
 
 def _dependency_checks() -> list[DiagnosticCheck]:
-    required = ("pydantic", "python-dotenv", "PyYAML", "typer", "tzdata")
+    required = (
+        "exchange-calendars",
+        "pandas",
+        "pydantic",
+        "python-dotenv",
+        "PyYAML",
+        "typer",
+        "tzdata",
+    )
     optional = (
         "duckdb",
         "matplotlib",
         "numpy",
-        "pandas",
         "pyarrow",
         "scikit-learn",
         "torch",
@@ -125,7 +132,7 @@ def _gpu_check() -> DiagnosticCheck:
     try:
         import torch
     except ImportError:
-        return DiagnosticCheck("gpu", "warn", "PyTorch not installed in the Phase 1 core")
+        return DiagnosticCheck("gpu", "warn", "PyTorch not installed in the common-base core")
 
     if torch.cuda.is_available():
         device_count = torch.cuda.device_count()
