@@ -1,6 +1,6 @@
 # ADR 0001 — Alcance, límites y secuencia de la base común
 
-- Estado: **Propuesta**
+- Estado: **Accepted**
 - Fecha: 2026-07-29
 - Decisores: responsable de la base común y equipo B5-T1
 - Contrato de referencia: `AGENTS.md`, versión declarada `0.1.0`
