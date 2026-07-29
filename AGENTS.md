@@ -407,14 +407,158 @@ La `.gitignore` debe cubrir `data/raw/**`, `data/interim/**`, `data/processed/**
 
 ## 7. Configuración y rutas
 
+
+### 7.0 Fuente de verdad local de fundamentales SEC — obligatoria
+
+La información siguiente corrige cualquier descubrimiento automático previo. **Codex no debe buscar “el primer Parquet SEC que encuentre” ni sustituir la interfaz certificada por muestras, tablas legado o archivos de otro proyecto.**
+
+La raíz local del módulo fundamental se configura mediante:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}
+```
+
+Los scopes canónicos son:
+
+```text
+SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
+SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
+```
+
+La configuración canónica de estas rutas y contratos es:
+
+```text
+configs/data_sources/sec_fundamentals.yaml
+```
+
+La **fuente primaria para integración** es exactamente:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
+```
+
+Conteo certificado esperado:
+
+```text
+rows=3533
+columns=137
+trainable_feature_columns=95
+```
+
+El contrato obligatorio asociado es:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
+```
+
+El universo elegible obligatorio es:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
+```
+
+La membresía histórica PIT Energy/Utilities se encuentra en un scope distinto:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
+```
+
+Los quality gates que deben validarse antes de consumir la interfaz son:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
+```
+
+Los Parquet contables auxiliares autorizados son:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_quarterly_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_ttm_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_ratios_pit.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_restatements.parquet
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/features/features_fundamental_by_filing.parquet
+```
+
+Conteos esperados para comprobación:
+
+| Artefacto | Filas esperadas | Rol |
+|---|---:|---|
+| `fundamental_features_event_pit.parquet` | 3.533 | interfaz principal model-ready |
+| `fundamentals_quarterly_pit.parquet` | 75.408 | versiones trimestrales PIT |
+| `fundamentals_ttm_pit.parquet` | 50.819 | versiones TTM PIT |
+| `fundamental_ratios_pit.parquet` | 17.666 | ratios y crecimientos PIT |
+| `fundamental_restatements.parquet` | 31.640 | auditoría de revisiones |
+| `features_fundamental_by_filing.parquet` | 4.324 | features por 10-K/10-Q |
+| `universe_membership_pit.parquet` | 145 | intervalos históricos PIT |
+
+El archivo que Codex describió como “3.181 filas y 24 columnas” **no es la interfaz principal certificada**. Debe registrarse como artefacto distinto o no identificado hasta conocer su ruta exacta. No puede reemplazar a `fundamental_features_event_pit.parquet`.
+
+#### Política sobre DuckDB
+
+Existe:
+
+```text
+${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/sec_fundamentals.duckdb
+```
+
+pero sus vistas pueden contener rutas absolutas del entorno donde se creó. Por tanto:
+
+1. no usar DuckDB como dependencia primaria de la base común;
+2. leer primero los Parquet y contratos JSON por rutas configuradas;
+3. tratar DuckDB como artefacto opcional y regenerable;
+4. si se desea usarlo, regenerar sus vistas para el `SEC_FUNDAMENTALS_ROOT` actual;
+5. nunca concluir que faltan los datos porque una vista DuckDB tenga una ruta antigua.
+
+#### Variables de entorno locales
+
+Crear un archivo `.env` local no versionado con:
+
+```dotenv
+SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
+SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
+SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
+SEC_MODEL_INTERFACE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
+SEC_MODEL_CONTRACT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
+SEC_ELIGIBLE_UNIVERSE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
+SEC_MEMBERSHIP_PIT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
+SEC_MODEL_QUALITY_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
+SEC_CERTIFICATION_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
+```
+
+No añadir ese `.env` a Git. El repositorio solo debe versionar `.env.example` con placeholders.
+
+#### Regla de verificación de Fase 0
+
+Antes de aprobar la Fase 0, Codex debe:
+
+1. resolver las rutas anteriores sin usar búsqueda heurística;
+2. imprimir la ruta absoluta realmente abierta;
+3. verificar existencia de los seis artefactos obligatorios;
+4. leer metadatos del Parquet principal y confirmar `3533 × 137`;
+5. leer `model_feature_contract.json` y confirmar la allowlist entrenable;
+6. comprobar que los quality gates son `ELIGIBLE_WITH_WARNINGS` y `CERTIFIED`;
+7. confirmar que el adaptador será read-only;
+8. actualizar `docs/DISCOVERY_INVENTORY.md` y la ADR con estos datos;
+9. detenerse si la ruta exacta no existe, sin sustituirla por otro archivo.
+
+
 No hardcodear rutas locales. Usar `.env` y configuración.
 
 `.env.example` mínimo:
 
 ```dotenv
 PROJECT_DATA_ROOT=C:/ruta/al/proyecto/data
-SEC_PROCESSED_ROOT=C:/ruta/a/data/processed/sec
-SEC_DUCKDB_PATH=C:/ruta/a/sec_fundamentals.duckdb
+SEC_FUNDAMENTALS_ROOT=C:/ruta/al/DATA_FUNDAMENTAL_EXTRACTOR
+SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
+SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
+SEC_MODEL_INTERFACE_PATH=
+SEC_MODEL_CONTRACT_PATH=
+SEC_ELIGIBLE_UNIVERSE_PATH=
+SEC_MEMBERSHIP_PIT_PATH=
+SEC_MODEL_QUALITY_PATH=
+SEC_CERTIFICATION_PATH=
+SEC_DUCKDB_PATH=
 FRED_API_KEY=
 EIA_API_KEY=
 ARTIFACT_ROOT=C:/ruta/al/proyecto/artifacts
@@ -543,7 +687,7 @@ Debe poder demostrarse que `max_available_at_used <= prediction_timestamp` en mo
 
 ### 8.4 Adaptador de fundamentales SEC
 
-La base existente contiene, entre otros:
+Aplicar primero la sección **7.0 Fuente de verdad local de fundamentales SEC**. No usar discovery heurístico para elegir archivos. La base existente contiene, entre otros:
 
 - `fundamental_features_event_pit.parquet`: 3.533 eventos, 137 columnas y 95 potenciales features;
 - `fundamentals_quarterly_pit.parquet`;
@@ -1532,7 +1676,7 @@ Trabajar en fases pequeñas. Al inicio de cada fase:
 
 - Inspeccionar archivos existentes.
 - No borrar código del profesor.
-- Identificar rutas reales de SEC y formatos.
+- Resolver y verificar las rutas SEC exactas definidas en la sección 7.0; no sustituirlas por archivos descubiertos heurísticamente.
 - Crear `docs/DECISIONS/0001-project-scope.md`.
 - Proponer plan y esperar confirmación si encuentra incompatibilidades graves.
 
