@@ -1,29 +1,27 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-07-30
-- Fase actual: Fase 3 en selección final
-- Regla: una entrada `planned` o `validated_in_memory` no es un dataset
-  certificado ni autoriza su descarga.
+- Fase actual: Fase 3 certificada localmente y pendiente de PR
+- Regla: los datos y outputs permanecen locales e ignorados; Git solo conserva
+  configuración, código, tests y documentación.
 
-| Dataset | Estado | Ruta prevista o canónica | Fuente | Cobertura/shape/hash | Modo de vintage | Snapshot | Manifest | Licencia/uso | Responsable | Siguiente validación |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Interfaz fundamental SEC certificada | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR, producto certificado externo | 3.533 × 137; 2009-05-07–2026-01-23; SHA-256 `AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4` | event PIT certificado | Sí, externo; no versionado aquí | Sí, contrato y quality reports externos | filings públicos; conservar atribución y contrato | responsable de la base | Revalidar read-only al iniciar Fase 4, no antes |
-| Contrato de features SEC | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | pipeline SEC certificado | allowlist de 95 features | n/a | Sí, externo | Sí | contrato interno del producto SEC | responsable de la base | Verificar hash y allowlist al iniciar Fase 4 |
-| Validación ALFRED estricta en memoria | `TECHNICALLY_VALIDATED_NO_DATASET` | `data/processed/macro/strict_historical_vintages/` | FRED/ALFRED | seis series; 15.491 × 27 en auditoría en memoria; sin archivo | `strict_historical_vintages` | No | No | datos públicos de fuentes citadas por FRED | responsable de la base | Mantener como extensión; no usar como gate del taller |
-| Seis series FRED técnicamente válidas | `CANDIDATES_NOT_CERTIFIED` | por asignar al dataset global nativo | FRED: `ICSA`, `CPILFESL`, `INDPRO`, `TCU`, `PAYEMS`, `GDPC1` | metadata y schemas live validados; dataset no persistido | obligatorio futuro: `release_aware_latest_vintage`; strict opcional | No | No | fuente original citada por FRED | equipo B5-T1 | Aprobar cuáles forman parte de las 15 |
-| Cuatro códigos Energy usados como FRED | `REJECTED_AS_FRED_CODE` | ninguna | FRED rechazó `WCESTUS1`, `WCRFPUS2`, `WPULEUS3`, `WGTSTUS1` | HTTP 400: series inexistentes en FRED | n/a | No | No | n/a | equipo B5-T1 | Mantener el rechazo FRED; algunos códigos son facets válidos solo en EIA |
-| Candidatas EIA Energy | `LIVE_METADATA_AND_SAMPLE_VALIDATED` | dataset histórico inexistente; rutas API en `docs/MACRO_SELECTION_PROPOSAL.md` | EIA API v2: E01–E06 | metadata 200; diez filas numéricas y cero nulos por candidata; coberturas 1982/1983/1990/1990/2010/1997– | futuro `release_aware_latest_vintage` | No | No | datos públicos EIA; respetar términos y atribución | equipo B5-T1 | Aprobar E01, E02, E05, E06 y suplentes E03/E04 |
-| Candidatas EIA Utilities | `LIVE_METADATA_AND_SAMPLE_VALIDATED` | dataset histórico inexistente; rutas API en `docs/MACRO_SELECTION_PROPOSAL.md` | EIA API v2: U01, U02, U06, U07 | metadata 200; diez filas numéricas y cero nulos; U01/U02/U06 desde 2001, U07 desde 2019 | futuro `release_aware_latest_vintage` | No | No | datos públicos EIA; respetar términos y atribución | equipo B5-T1 | Aprobar U01, U02, U06; mantener U07 fuera por cobertura |
-| Macro global nativa | `PLANNED_NOT_SELECTED` | `data/processed/macro/global_native.parquet` | FRED/BEA/BLS/Federal Reserve, por aprobar | sin shape, hash ni cobertura congelada | `release_aware_latest_vintage` | No | No | por confirmar por serie | equipo B5-T1 | Aprobar variables globales |
-| Macro Energy nativa | `PLANNED_NOT_SELECTED` | `data/processed/macro/energy_native.parquet` | EIA/FRED, por aprobar | propuesta E01/E02/E05/E06/E08; sin dataset, shape ni hash | `release_aware_latest_vintage` | No | No | por confirmar por serie | equipo B5-T1 | Aprobar selección y huecos iniciales E05/E08 |
-| Macro Utilities nativa | `PLANNED_NOT_SELECTED` | `data/processed/macro/utilities_native.parquet` | EIA/FRED/BEA, por aprobar | propuesta U01/U02/U03/U05/U06; sin dataset, shape ni hash | `release_aware_latest_vintage` | No | No | por confirmar por serie | equipo B5-T1 | Aprobar sustitución U04→U06 |
+| Dataset | Estado | Ruta canónica | Fuente | Cobertura/shape/hash | Modo de vintage | Snapshot | Manifest | Responsable | Siguiente validación |
+|---|---|---|---|---|---|---|---|---|---|
+| Interfaz fundamental SEC certificada | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR, producto certificado externo | 3.533 × 137; 2009-05-07–2026-01-23; SHA-256 `AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4` | event PIT certificado | Sí, externo; no versionado aquí | Sí, externo | responsable de la base | Revalidar read-only al iniciar Fase 4, no antes |
+| Contrato de features SEC | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | pipeline SEC certificado | allowlist de 95 features | n/a | Sí, externo | Sí, externo | responsable de la base | Verificar hash y allowlist al iniciar Fase 4 |
+| Macro global nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_global_native.parquet` | FRED y fuentes oficiales subyacentes | 1.476 × 28; cinco series; SHA-256 `a75a7adb75b297e39058ce3ae34dc76b3503d9a0e178aed711006c85b7733e76` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
+| Macro Energy nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_energy_native.parquet` | EIA API v2 y FRED | 2.896 × 28; cinco series; SHA-256 `8e5836d73d4466cc49fd67e6de27019064b3e91448e7d0ab277f03aa5a572b18` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
+| Macro Utilities nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_utilities_native.parquet` | EIA API v2, FRED y fuentes oficiales subyacentes | 825 × 28; cinco series; SHA-256 `be8d9241c9fbbc55ea41f93032ef8e344feb65bacc5c27f858f618427c9c7c26` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
+| Quality macro nativo | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_native_quality.json` | pipeline común | status `CERTIFIED`; 15/15; 0 fallos, nulos, duplicados, interpolación y filas diarias | mismo registry `0.2.0` | Sí, local e ignorado | n/a | equipo B5-T1 | Revisar warnings en PR |
+| Manifest macro nativo | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_native_manifest.json` | pipeline común | cinco artefactos declarados; hashes y shapes de los tres Parquet | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, local e ignorado | equipo B5-T1 | Revisar reproducibilidad en PR |
+| Validación ALFRED estricta en memoria | `TECHNICALLY_VALIDATED_NO_DATASET` | `data/processed/macro/strict_historical_vintages/` | FRED/ALFRED | seis series; soporte preservado; sin archivo activo | `strict_historical_vintages` | No | No | responsable de la base | Extensión futura; no bloquea el taller |
+| Cuatro códigos Energy usados como FRED | `REJECTED_AS_FRED_CODE` | ninguna | FRED rechazó `WCESTUS1`, `WCRFPUS2`, `WPULEUS3`, `WGTSTUS1` | no existen como series FRED; E01/E02 son facets válidos EIA | n/a | No | No | equipo B5-T1 | Conservar lineage y no reutilizar como FRED |
 
 ## Garantías actuales
 
-- No hay snapshot macro compartible.
-- No hay manifest macro certificado.
-- No hay dataset macro versionado.
-- Las muestras EIA se procesaron solo en memoria y no constituyen snapshots.
-- La interfaz SEC no se ha abierto ni modificado durante la realineación.
-- `configs/data/macro_mvp.yaml` conserva el estado histórico y no representa
-  todavía la futura selección de 15 variables.
+- Los tres datasets conservan frecuencia semanal, mensual o trimestral.
+- No hay interpolación ni expansión diaria.
+- Los grupos global, Energy y Utilities permanecen separados.
+- No se integraron datos macro con fundamentales.
+- Los cinco outputs están ignorados por `.gitignore`.
+- `.env`, secretos, respuestas raw y datos descargados no están versionados.

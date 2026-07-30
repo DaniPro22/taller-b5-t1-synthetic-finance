@@ -1,6 +1,6 @@
 # Matriz de candidatos macro
 
-- Estado: **PROPOSAL — NOT FROZEN**
+- Estado: **SELECTION APPROVED — REGISTRY 0.2.0 FROZEN**
 - Fecha de metadata: 2026-07-30
 - Objetivo: preparar la revisión humana de exactamente 15 variables
 - Efecto operativo: ninguno; este documento no modifica configuración ni
@@ -127,16 +127,16 @@ y sin persistir respuestas.
 | R03 | FRED `WPULEUS3` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
 | R04 | FRED `WGTSTUS1` | ninguna | 400; 0 | no existe | bloqueante en FRED | rechazado como FRED |
 
-## PROPOSAL — NOT FROZEN
+## Selección aprobada y congelada
 
-Distribución preliminar para someter a revisión:
+Distribución congelada para la Fase 3:
 
 | Grupo | Cantidad | IDs propuestos |
 |---|---:|---|
 | global | 5 | G01, G02, G03, G05, G06 |
 | Energy | 5 | E01, E02, E05, E06, E08 |
 | Utilities | 5 | U01, U02, U03, U05, U06 |
-| **Total** | **15** | **pendiente de aprobación humana** |
+| **Total** | **15** | **aprobadas y operativas** |
 
 Razonamiento:
 
@@ -148,7 +148,6 @@ Razonamiento:
 - reserva EIA para magnitudes físicas y FRED/BEA/BLS para índices y actividad;
 - mantiene alternativas explícitas sin activarlas.
 
-Esta propuesta no congela la lista. Los endpoints, facets, unidades y muestras
-EIA ya están validados. Antes de congelar, el responsable debe aprobar el
-tratamiento de los huecos iniciales de E05 y E08, los lags de publicación y la
-sustitución de U04 por U06.
+La aprobación humana del 2026-07-30 congeló las 15 variables, el periodo común
+2010-01-01–2026-01-23, los lags de disponibilidad y la sustitución U04→U06.
+La ejecución completa produjo 15/15 series y quedó certificada localmente.

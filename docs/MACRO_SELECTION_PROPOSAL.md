@@ -1,6 +1,6 @@
 # Propuesta final de selección macro
 
-- Estado: **PROPOSAL — NOT FROZEN**
+- Estado: **APPROVED — FROZEN IN REGISTRY 0.2.0**
 - Fecha de auditoría: 2026-07-30
 - Alcance: exactamente 15 variables nativas para aprobación humana
 - Efecto operativo: ninguno; no modifica configuración ni descarga históricos
@@ -162,7 +162,7 @@ principal pese a estar técnicamente validada.
 | 14 | U05 | Utilities Value Added as % GDP | Utilities | FRED `VAPGDPU` | trimestral | percent/ratio | 2005– | referencia y bounds | GDP by Industry | revisiones BEA | U04 |
 | 15 | U06 | Utility-Scale Net Generation | Utilities | EIA generation, US/99/ALL | mensual | thousand MWh/flow sum | 2001– | suma mensual | Electric Power Monthly | revisiones/facets | U04 |
 
-**La propuesta sigue sin congelar.**
+**Selección aprobada y congelada en `configs/data/macro_mvp.yaml`.**
 
 ## 9. Suplentes validados
 
@@ -175,7 +175,7 @@ principal pese a estar técnicamente validada.
 | Utilities | U04 `PCU221221` | FRED 200; 2003–; índice mensual | recuperar canal de precio productor |
 | Utilities | U07 EIA-930 | EIA v2 200; 2019–; MWh diarios | solo experimentos con cobertura corta |
 
-## 10. Riesgos y decisiones humanas pendientes
+## 10. Riesgos aceptados y controles
 
 - E05 empieza el 2010-01-01 y E08 el 2009-11-01: no se propone mover el inicio
   común; deben conservarse como ausentes durante sus tramos iniciales o
@@ -187,9 +187,10 @@ principal pese a estar técnicamente validada.
   metodológica debe quedar en lineage.
 - U02 es average revenue per kWh, no una tarifa observada.
 - U06 es utility-scale y no incluye toda la generación behind-the-meter.
-- La lista y los lags no pueden entrar en configuración sin aprobación.
+- La lista y los lags fueron aprobados y están congelados en el registry
+  `0.2.0`.
 
-La decisión humana debe aceptar, corregir o rechazar:
+La aprobación humana del 2026-07-30 aceptó:
 
 1. ADR 0003 y `release_aware_latest_vintage`;
 2. distribución 5/5/5;
@@ -197,8 +198,9 @@ La decisión humana debe aceptar, corregir o rechazar:
 4. tratamiento de los huecos iniciales de E05 y E08;
 5. las quince definiciones y suplentes anteriores.
 
-## 11. Siguiente acción tras la aprobación
+## 11. Resultado de implementación y siguiente acción
 
-Solo después de la aprobación se podrá congelar el registry, modificar
-`configs/data/macro_mvp.yaml` e implementar la descarga histórica completa.
-No corresponde iniciar la Fase 4.
+La descarga histórica completa terminó con 15/15 series, grupos separados,
+frecuencia nativa, cero interpolación y cero filas diarias. El quality report
+local devuelve `CERTIFIED`. La siguiente acción es abrir la PR de la Fase 3
+contra `develop`; no corresponde iniciar la Fase 4.

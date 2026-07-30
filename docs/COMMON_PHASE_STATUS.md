@@ -2,13 +2,10 @@
 
 - Fecha de actualización: 2026-07-30
 - Rama: `feature/common-macro-mvp`
-- HEAD antes de la tarea: `0246ee4618513a10ffb8e800c5d6602229d1a166`
-- HEAD tras preservar la corrección técnica:
-  `9f0828c7b21409666e4db39a93d4e738e0ac29ca`
-- HEAD publicado antes de esta auditoría:
-  `85a62d5e5018c4ac6f7903b5b2dc28762b9d94ef`.
-- HEAD al finalizar: el commit documental de validación EIA que contiene este
-  documento. Su SHA se comunica en la entrega y no se autorreferencia aquí.
+- HEAD aprobado al iniciar la tarea:
+  `bb1bb310e11900de43c7953af04e4ad610807259`
+- Commit técnico de esta tarea:
+  `5930f7d` (`feat(macro): freeze and build 5-5-5 native datasets`)
 - PR abierta para esta rama: ninguna
 
 ## Fases
@@ -18,103 +15,77 @@
 | 0 — Descubrimiento | Terminada y fusionada en `develop` | ADR 0001 e inventario SEC |
 | 1 — Scaffold | Terminada y fusionada en `develop` | entorno, CLI, CI y configuración |
 | 2 — Contratos y calendarios | Terminada y fusionada en `develop` | schemas, calendarios, PIT, splits y tests |
-| 3 — Macro | En selección final | ADR 0003 propuesta; propuesta 5/5/5 validada y sin congelar |
+| 3 — Macro | Implementada y certificada localmente; pendiente de PR | ADR 0003 Accepted, registry 5/5/5 congelado y ejecución live completa |
 | 4 — Fundamentales | No iniciada | expresamente fuera del alcance actual |
 
 No se ha implementado ningún modelo generativo avanzado.
 
-## Publicación
+## Alcance macro congelado
 
-- La rama se publicó sin `force` en
-  `origin/feature/common-macro-mvp`.
-- El SHA remoto al iniciar esta tarea fue
-  `85a62d5e5018c4ac6f7903b5b2dc28762b9d94ef`.
-- No se abrió PR y no se realizó merge.
+- Periodo común: 2010-01-01 a 2026-01-23.
+- Política del taller: `release_aware_latest_vintage`.
+- Extensión futura conservada: `strict_historical_vintages`.
+- Distribución: 5 globales, 5 Energy y 5 Utilities.
+- Frecuencias nativas: 4 semanales, 9 mensuales y 2 trimestrales.
+- U06 sustituye a U04 en el conjunto principal.
+- No hay interpolación, expansión diaria ni integración con fundamentales.
 
-## Resultado de la validación live
+## Resultado live
 
-La clave FRED fue detectada sin mostrarla. La corrección ALFRED quedó
-preservada y validada mediante tests y consultas live controladas.
+La ejecución con Python 3.11 terminó con estado `CERTIFIED`:
 
-Series FRED técnicamente válidas:
+| Dataset local ignorado | Shape | Series | SHA-256 |
+|---|---:|---:|---|
+| `data/processed/macro/native/macro_global_native.parquet` | 1.476 × 28 | 5 | `a75a7adb75b297e39058ce3ae34dc76b3503d9a0e178aed711006c85b7733e76` |
+| `data/processed/macro/native/macro_energy_native.parquet` | 2.896 × 28 | 5 | `8e5836d73d4466cc49fd67e6de27019064b3e91448e7d0ab277f03aa5a572b18` |
+| `data/processed/macro/native/macro_utilities_native.parquet` | 825 × 28 | 5 | `be8d9241c9fbbc55ea41f93032ef8e344feb65bacc5c27f858f618427c9c7c26` |
 
-- `ICSA`;
-- `CPILFESL`;
-- `INDPRO`;
-- `TCU`;
-- `PAYEMS`;
-- `GDPC1`.
+También se generaron localmente:
 
-Códigos rechazados por `fred/series` como inexistentes:
+- `data/processed/macro/native/macro_native_quality.json`;
+- `data/processed/macro/native/macro_native_manifest.json`.
 
-- `WCESTUS1`;
-- `WCRFPUS2`;
-- `WPULEUS3`;
-- `WGTSTUS1`.
+Los cinco outputs están ignorados por Git. No se persistieron respuestas raw,
+datos diarios ni joins con fundamentales. El quality report declara:
 
-La validación completa en memoria produjo datos canónicos para seis series y
-confirmó:
+- 15 series y cero fallos de descarga;
+- 0 nulos canónicos;
+- 0 duplicados;
+- 0 filas interpoladas;
+- 0 filas de frecuencia diaria;
+- grupos separados;
+- cutoff de disponibilidad aplicado al 2026-01-23.
 
-- interpretación de claves dinámicas de `output_type=2`;
-- publicaciones iniciales mediante `output_type=4`;
-- revisiones y `previous_value`;
-- `available_at_ts` al final del día de Nueva York;
-- cero duplicados lógicos;
-- ninguna sustitución retroactiva;
-- ninguna serie bloqueada incorporada.
+Advertencias no bloqueantes:
 
-El código corregido se conserva como soporte de
-`strict_historical_vintages`. No es requisito bloqueante del taller.
+- las referencias mensuales y trimestrales empiezan al cierre de su primer
+  periodo nativo, no exactamente el 2010-01-01;
+- los últimos periodos legalmente disponibles son anteriores al cutoff;
+- Core CPI contiene un valor ausente en la respuesta fuente y, tras excluirlo,
+  un hueco mensual dentro de la cobertura observada.
 
-La clave EIA se detectó sin mostrarla. EIA API v2 validó metadata, facets,
-unidades, cobertura y una muestra de diez filas para:
+## Validación
 
-- E01–E06;
-- U01, U02, U06 y U07.
+- `python -m pytest`: 69 passed.
+- `ruff check .`: passed.
+- `pre-commit run --all-files`: passed.
+- `git diff --check`: passed.
+- Ejecución live: `CERTIFIED`, 15/15 series.
 
-Todas las muestras devolvieron HTTP 200, diez valores numéricos y cero nulos.
-Hallazgos:
+## Estado de entrega
 
-- E01 se corrige a `WCESTUS1` en EIA v2 y excluye SPR y lease stocks;
-- E02 es el facet de serie `WCRFPUS2` dentro de `petroleum/sum/sndw`;
-- E05 empieza el 2010-01-01;
-- U06 aporta generación física mensual reproducible desde 2001;
-- U07 empieza el 2019-01-01 y no cubre train.
-
-## Outputs y datos
-
-- Outputs macro persistidos: **ninguno**.
-- Snapshots macro: **ninguno**.
-- Manifests macro: **ninguno**.
-- Respuestas raw: **ninguna**.
-- Datos nuevos descargados: **ninguno**.
-- Datos SEC modificados: **ninguno**.
-
-## Decisiones pendientes
-
-1. Aprobar o rechazar la ADR 0003.
-2. Seleccionar exactamente 15 variables.
-3. Aprobar la distribución global, Energy y Utilities.
-4. Aprobar fuente, código/endpoint, frecuencia, unidad, disponibilidad y regla
-   de agregación de cada variable.
-5. Definir los tres outputs macro nativos antes de adaptar el pipeline.
-6. Aprobar el tratamiento de los huecos iniciales de E05 y E08.
-7. Aprobar la sustitución propuesta de U04 por U06.
+- ADR 0003: `Accepted`.
+- `configs/data/macro_mvp.yaml`: congelado en registry `0.2.0`.
+- Históricos completos: construidos localmente e ignorados.
+- Manifest y quality report: construidos localmente e ignorados.
+- Datos versionados: ninguno.
+- Fase 4: no iniciada.
+- Push: pendiente del commit documental final de esta tarea.
+- PR: no abierta.
+- Merge: no realizado.
 
 ## Próxima acción exacta
 
-Revisar y aprobar o corregir la ADR 0003 y la propuesta definitiva de 15
-variables macro validada con FRED y EIA. Solo después se podrá modificar
-`macro_mvp.yaml` e implementar la descarga histórica completa.
-
-## Estado de entrega de esta sesión
-
-- Working tree: debe quedar limpio tras el commit documental.
-- Push: rama publicada; la validación documental se publica al finalizar.
-- PR: no abierta.
-- Merge: pendiente y no autorizado.
-- ADR 0003: `Proposed`.
-- Propuesta de 15 variables: no congelada.
-- `configs/data/macro_mvp.yaml`: sin modificar.
-- Históricos completos: no descargados.
-- Fase 4: no iniciada.
+Abrir la PR de la Fase 3 desde `feature/common-macro-mvp` contra `develop`,
+revisar la evidencia de certificación y esperar aprobación antes de fusionar o
+iniciar la Fase 4.
