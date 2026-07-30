@@ -1,1857 +1,1806 @@
-# AGENTS.md — Base común del Taller B5-T1
+# AGENTS.md — Plan maestro definitivo del Taller B5-T1
 
-> **Uso recomendado:** copia este archivo en la raíz del repositorio y renómbralo a `AGENTS.md`. Codex debe leerlo antes de modificar el proyecto.
+> **Autoridad:** este archivo es el contrato operativo del repositorio. Codex debe leerlo completo antes de proponer o ejecutar cualquier cambio.
 >
-> **Estado del proyecto:** fase de construcción de la base común. **No implementar todavía los tres modelos generativos avanzados**. La base debe quedar cerrada, probada, documentada y etiquetada antes de que los tres integrantes comiencen sus modelos.
+> **Finalidad:** construir una única base común para que cuatro integrantes implementen después cuatro modelos generativos distintos sin duplicar datos, decisiones, pipelines, métricas ni modelos financieros.
+>
+> **Regla principal:** la base común termina antes de implementar los cuatro modelos generativos avanzados. Durante la base común solo se implementará y ejecutará el método simple compartido para demostrar que el sistema completo funciona.
+>
+> **Continuidad:** este documento debe permitir que otro integrante y otra sesión de Codex continúen el proyecto sin depender del historial del chat, del ordenador del responsable inicial ni de explicaciones verbales.
 
 ---
 
-## 1. Rol de Codex y misión
+# 0. Esquema definitivo del proyecto, de principio a fin
 
-Actúa como **arquitecto de software científico, ingeniero de datos financieros point-in-time y MLOps engineer**. Debes construir una base común, reproducible y modular para un taller universitario de generación de datos financieros sintéticos.
+El proyecto tiene cuatro bloques consecutivos.
 
-El equipo tiene tres integrantes. Cuando la base común esté congelada:
+## BLOQUE A — FASE COMÚN
 
-- Integrante A implementará un modelo **Conditional TimeGAN**.
-- Integrante B implementará un modelo **Conditional TimeVAE**.
-- Integrante C implementará un modelo **CSDI o difusión condicional para series temporales**.
-- La base común incluirá un cuarto método simple compartido: **interpolación/benchmarking + ruido calibrado**.
+La fase común construye y congela todo el sistema experimental:
 
-Los cuatro métodos deberán usar exactamente los mismos datos, máscaras, splits, interfaces, restricciones, métricas, modelo financiero downstream y formatos de salida. El objetivo de esta fase es impedir que cada integrante construya su propio pipeline incompatible.
+1. Gobierno del repositorio y entorno reproducible.
+2. Contratos temporales y calendarios.
+3. Selección y descarga de 15 variables macro.
+4. Selección y exportación de 12 empresas y 10 magnitudes fundamentales.
+5. Descarga de precios y construcción de targets.
+6. Construcción del panel original de referencia.
+7. Congelación de splits, transformaciones, ventanas y máscaras.
+8. Benchmark con series de verdad diaria.
+9. Restricciones macroeconómicas y contables.
+10. Interfaz única para modelos generativos.
+11. Método simple compartido.
+12. Downstream financiero común.
+13. Motor de mezclas real/sintético.
+14. Métricas, tablas, figuras y trazabilidad.
+15. Prueba completa con el método simple.
+16. Freeze, tag y handoff.
 
-### 1.1 Resultado que debe dejar esta fase
+La fase común **empieza** en el repositorio gobernado, antes de elegir o implementar modelos avanzados.
 
-Al terminar, el repositorio debe permitir ejecutar, sin implementar aún los tres modelos avanzados:
+La fase común **termina** cuando existe el tag:
 
-```bash
-python -m synthfinance.cli doctor
-python -m synthfinance.cli build-macro-mvp
-python -m synthfinance.cli build-fundamentals-pilot
-python -m synthfinance.cli build-benchmark
-python -m synthfinance.cli train-generator --model baseline --seed 42
-python -m synthfinance.cli generate --model baseline --seed 42
-python -m synthfinance.cli train-downstream --generator baseline --mixture 75_25 --seed 11
-python -m synthfinance.cli evaluate --model baseline
-python -m pytest
-```
+`v0.1.0-common-base`
 
-La ejecución debe generar manifests, datasets procesados, curvas de entrenamiento del baseline/downstream, tablas de métricas y figuras mínimas. Los comandos de modelos avanzados pueden existir como stubs claros, pero deben fallar con un mensaje informativo hasta que cada compañero implemente su módulo.
+y se ha generado el documento:
 
-### 1.2 Condición de parada obligatoria
+`docs/HANDOFF_MODELS.md`
 
-Cuando se cumplan todos los criterios de aceptación de la sección 23:
+A partir de ese momento quedan prohibidos cambios incompatibles en datos, splits, ventanas, targets, interfaz, downstream y métricas sin una decisión transversal aprobada.
 
-1. Crear el tag `v0.1.0-common-base`.
-2. Generar `docs/HANDOFF_MODELS.md`.
-3. Detener la implementación.
-4. No programar TimeGAN, TimeVAE ni difusión hasta recibir autorización explícita del responsable de la base común.
+## BLOQUE B — FASE INDIVIDUAL
 
----
+Cada integrante implementa únicamente su modelo:
 
-## 2. Contexto académico y objetivo experimental
+- Persona 1: generador A.
+- Persona 2: generador B.
+- Persona 3: generador C.
+- Persona 4: generador D.
 
-La práctica exige:
+Cada modelo usa exactamente la base congelada y produce:
 
-1. Definir un problema financiero que pueda beneficiarse de datos sintéticos.
-2. Entrenar tres tipos distintos de modelos generativos.
-3. Incluir un cuarto modelo simple, por ejemplo datos originales más ruido.
-4. Generar datasets con distintos porcentajes de datos reales y sintéticos.
-5. Entrenar la misma arquitectura financiera con cada dataset.
-6. Analizar cómo cambia el rendimiento según el método generativo y la proporción sintética.
-7. Incluir código, optimización, evaluación, curvas de loss, tablas, gráficas, README y presentación PDF.
+- curvas de entrenamiento;
+- checkpoints;
+- múltiples trayectorias macro diarias;
+- múltiples trayectorias fundamentales diarias;
+- outputs con el contrato común;
+- resultados de smoke tests;
+- documentación específica.
 
-### 2.1 Problema financiero común
+Esta fase no se desarrolla en detalle en este documento porque queda fuera de la base común.
 
-El problema financiero primario será:
+## BLOQUE C — FASE FINAL COMÚN
 
-> **Predecir la volatilidad realizada futura a 20 sesiones de un portfolio Energy–Utilities point-in-time usando un historial diario de mercado, macro y fundamentales.**
+Tras integrar los cuatro modelos:
 
-La etiqueta se define como:
+1. Ejecutar los cuatro generadores con los mismos datos y semillas.
+2. Generar macro diaria y fundamentales diarios.
+3. Validar propiedades estadísticas, temporales, económicas y contables.
+4. Reagregar a frecuencia original.
+5. Construir mezclas real/sintético.
+6. Entrenar el mismo downstream.
+7. Comparar frecuencia original frente a diaria sintética.
+8. Comparar cuatro generadores frente al método simple.
+9. Generar tablas, figuras y conclusiones.
 
-\[
-RV_{t,t+20}=\sqrt{252\cdot\frac{1}{20}\sum_{j=1}^{20}r_{t+j}^{2}}
-\]
+Esta fase no se desarrolla en detalle en este documento.
 
-El modelo downstream predecirá preferentemente:
+## BLOQUE D — ENTREGA
 
-\[
-y_t=\log(RV_{t,t+20}+\varepsilon)
-\]
+La entrega final contiene:
 
-con `epsilon` configurable y pequeño.
+- repositorio GitHub;
+- código reproducible;
+- curvas de entrenamiento;
+- tablas y gráficas;
+- README final;
+- PDF de presentación;
+- exposición de cinco minutos.
 
-Razones para esta elección:
-
-- existe una verdad diaria observable;
-- es más estable que predecir el signo del retorno;
-- responde a shocks macro, tipos, petróleo, gas, demanda eléctrica y riesgo de mercado;
-- permite comparar real-only frente a real+sintético sin redefinir el objetivo para cada integrante.
-
-El sistema debe quedar diseñado para añadir posteriormente una tarea secundaria de clasificación bajista/neutral/alcista, pero no debe implementarse en la base común salvo que sea trivial y no retrase el MVP.
-
----
-
-## 3. Principios no negociables
-
-### 3.1 Point-in-time y ausencia de leakage
-
-Toda unión temporal debe cumplir:
-
-```text
-source_available_at_ts <= decision_timestamp
-```
-
-Nunca usar `period_end`, `reference_date` o el cierre del trimestre como fecha de disponibilidad. Si solo se conoce una fecha y no una hora, asignar conservadoramente el final del día en `America/New_York` y documentar `availability_precision="date_only"`.
-
-### 3.2 No confundir dato sintético con observación real
-
-Una variable mensual o trimestral no tiene necesariamente una verdad diaria observable. El sistema distinguirá siempre:
-
-- `official_value`: observación publicada;
-- `last_known_value`: último valor legalmente disponible en esa fecha;
-- `synthetic_mean` o `synthetic_q50`: estimación latente diaria;
-- `synthetic_q05`, `synthetic_q95`: incertidumbre;
-- `is_official_observation`;
-- `is_synthetic`;
-- `model_id`, `model_version`, `seed` y lineage.
-
-### 3.3 Dos calendarios
-
-Mantener dos calendarios relacionados pero distintos:
-
-1. **Calendario civil diario**: incluye fines de semana y festivos. Se usa para macro, energía, clima, generación eléctrica y trayectorias latentes.
-2. **Calendario de sesiones NYSE**: se usa para precios, construcción de etiquetas y modelo downstream.
-
-Las trayectorias macro se generan en calendario civil y se unen al panel financiero con un `asof join` PIT en cada sesión.
-
-### 3.4 Splits cronológicos comunes
-
-Nunca usar `train_test_split` aleatorio en series temporales.
-
-Valores por defecto:
-
-```yaml
-train_start: 2009-05-07
-train_end: 2018-12-31
-validation_start: 2019-01-01
-validation_end: 2021-12-31
-test_start: 2022-01-01
-test_end: 2026-01-23
-embargo_sessions: 20
-```
-
-Deben estar en configuración, no hardcodeados. El test queda bloqueado para selección final y no se usa para tuning.
-
-### 3.5 Transformaciones fit solo en train
-
-Scalers, winsorización opcional, PCA, imputadores y umbrales se ajustan únicamente con el bloque de train. Guardar parámetros serializados y metadata.
-
-### 3.6 Comparabilidad total
-
-Los integrantes no pueden cambiar unilateralmente:
-
-- variables del MVP;
-- fechas de split;
-- máscaras;
-- ventana;
-- seeds oficiales;
-- número de trayectorias;
-- arquitectura downstream;
-- mixture ratios;
-- métricas;
-- reglas de restricciones;
-- formato de outputs.
-
-Cualquier cambio común requiere issue, PR y actualización de versión del contrato de datos.
+Este documento desarrolla con precisión únicamente el **BLOQUE A — FASE COMÚN**.
 
 ---
 
-## 4. Alcance de la base común
+# 1. Objetivo científico congelado
 
-### 4.1 Debe incluir
+## 1.1 Pregunta principal
 
-- estructura del repositorio;
-- entorno Python reproducible;
-- configuración centralizada;
-- logging y seeds;
-- contratos de datos;
-- ingesta/normalización de macro;
-- adaptación a los Parquet SEC ya existentes;
-- calendario civil y de mercado;
-- joins PIT;
-- feature registry;
-- máscaras semanal/mensual/trimestral;
-- benchmark con verdad diaria oculta;
-- construcción de ventanas idénticas;
-- splits cronológicos y embargo;
-- transformaciones train-only;
-- restricciones de agregación y económicas;
-- interfaz abstracta de generadores;
-- baseline simple funcional;
-- motor de generación y almacenamiento de muestras;
-- datasets de mezclas real/sintético;
-- modelo downstream común;
-- métricas comunes;
-- tablas y figuras reproducibles;
-- tests anti-leakage;
-- CI básica;
-- documentación de handoff.
+> ¿La generación de trayectorias diarias sintéticas para variables macroeconómicas y fundamentales de empresas Energy y Utilities conserva las propiedades de los datos originales y mejora la predicción financiera frente a utilizar esas variables en su frecuencia nativa?
 
-### 4.2 No debe incluir todavía
+## 1.2 Dos objetivos distintos
 
-- implementación completa de TimeGAN;
-- implementación completa de TimeVAE;
-- implementación completa de CSDI/difusión;
-- tuning específico de esos modelos;
-- comparación final entre los tres;
-- presentación final.
+### Objetivo generativo
 
-Crear únicamente carpetas, protocolos, stubs, configs de ejemplo y tests de contrato para que los compañeros puedan trabajar sin tocar el núcleo.
+Evaluar si la representación diaria sintética:
+
+- respeta las observaciones oficiales;
+- conserva distribución y dependencia temporal;
+- mantiene relaciones entre variables;
+- cumple restricciones económicas y contables;
+- produce diversidad;
+- evita copias y colapso;
+- expresa incertidumbre cuando proceda.
+
+### Objetivo financiero
+
+Evaluar si el uso de la representación diaria sintética mejora un modelo financiero frente a la representación original.
+
+Los targets serán:
+
+- principal: volatilidad realizada futura a 20 sesiones;
+- secundario: retorno acumulado futuro a 20 sesiones.
+
+Los dos targets se calcularán con la misma población, fechas y splits. Se entrenarán como tareas separadas.
 
 ---
 
-## 5. Stack tecnológico
+# 2. Decisiones arquitectónicas no negociables
 
-Priorizar claridad, Windows y reproducibilidad.
+## 2.1 Una sola base
 
-- Python 3.11.
-- `pyproject.toml` con instalación editable: `pip install -e .`.
-- PyTorch como backend principal.
-- pandas, numpy, pyarrow, duckdb.
-- scikit-learn.
-- matplotlib; seaborn opcional únicamente si ya se usa en el proyecto.
-- pydantic para schemas/configs cuando aporte valor.
-- PyYAML o OmegaConf para configuración.
-- Typer o argparse para CLI.
-- pytest.
-- ruff para lint/format.
-- mypy solo en el núcleo si no frena el desarrollo.
-- MLflow no es obligatorio; usar manifests JSON/Parquet y carpetas de runs sencillas. No añadir infraestructura pesada sin necesidad.
+Debe existir:
 
-No depender de Make para la operación principal, porque el responsable trabaja en Windows. Puede existir un `Makefile` auxiliar, pero todos los flujos deben tener comando Python equivalente.
+- una selección de variables;
+- una selección de empresas;
+- un conjunto de fechas;
+- unos splits;
+- unas transformaciones;
+- unas ventanas;
+- unas máscaras;
+- unos targets;
+- un downstream;
+- unas métricas;
+- un formato de outputs.
 
----
+Ningún integrante podrá reconstruir estas piezas por su cuenta.
 
-## 6. Estructura obligatoria del repositorio
+## 2.2 Fuentes canónicas separadas
 
-Crear exactamente esta estructura base, salvo justificación técnica documentada:
+La ingesta y validación producirán cinco datasets separados:
 
-```text
-taller-b5-t1-synthetic-finance/
-├── AGENTS.md
-├── README.md
-├── LICENSE
-├── pyproject.toml
-├── requirements-lock.txt              # o uv.lock, elegir uno
-├── .env.example
-├── .gitignore
-├── .pre-commit-config.yaml
-├── .github/
-│   ├── workflows/ci.yml
-│   ├── ISSUE_TEMPLATE/
-│   └── pull_request_template.md
-├── configs/
-│   ├── project.yaml
-│   ├── data/
-│   │   ├── macro_mvp.yaml
-│   │   ├── macro_extended.yaml
-│   │   └── fundamentals_pilot.yaml
-│   ├── splits/
-│   │   └── default.yaml
-│   ├── benchmark/
-│   │   └── masked_daily.yaml
-│   ├── models/
-│   │   ├── baseline.yaml
-│   │   ├── timegan.yaml
-│   │   ├── timevae.yaml
-│   │   └── diffusion.yaml
-│   ├── downstream/
-│   │   └── tcn_rv20.yaml
-│   └── mixtures/
-│       ├── fixed_total.yaml
-│       └── augmentation.yaml
-├── data/
-│   ├── README.md
-│   ├── raw/.gitkeep
-│   ├── interim/.gitkeep
-│   ├── processed/.gitkeep
-│   ├── sample/
-│   └── manifests/
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── DATA_CONTRACTS.md
-│   ├── PIT_AND_LEAKAGE.md
-│   ├── EXPERIMENT_PROTOCOL.md
-│   ├── CONTRIBUTING.md
-│   ├── HANDOFF_MODELS.md
-│   └── DECISIONS/
-├── notebooks/
-│   ├── 00_data_audit.ipynb
-│   ├── 01_benchmark_demo.ipynb
-│   └── 02_baseline_results.ipynb
-├── scripts/
-│   ├── bootstrap.ps1
-│   ├── bootstrap.sh
-│   ├── run_common_pipeline.ps1
-│   └── run_common_pipeline.sh
-├── src/
-│   └── synthfinance/
-│       ├── __init__.py
-│       ├── cli.py
-│       ├── settings.py
-│       ├── logging_utils.py
-│       ├── reproducibility.py
-│       ├── data/
-│       │   ├── schemas.py
-│       │   ├── registry.py
-│       │   ├── calendars.py
-│       │   ├── macro_ingest.py
-│       │   ├── macro_normalize.py
-│       │   ├── fundamentals_adapter.py
-│       │   ├── pit.py
-│       │   ├── transformations.py
-│       │   ├── masking.py
-│       │   ├── windows.py
-│       │   ├── splits.py
-│       │   ├── downstream_dataset.py
-│       │   └── validation.py
-│       ├── constraints/
-│       │   ├── base.py
-│       │   ├── aggregation.py
-│       │   ├── economic.py
-│       │   └── projection.py
-│       ├── models/
-│       │   ├── base.py
-│       │   ├── registry.py
-│       │   ├── baseline/
-│       │   │   ├── model.py
-│       │   │   ├── trainer.py
-│       │   │   └── README.md
-│       │   ├── timegan/
-│       │   │   ├── model.py
-│       │   │   ├── trainer.py
-│       │   │   └── README.md
-│       │   ├── timevae/
-│       │   │   ├── model.py
-│       │   │   ├── trainer.py
-│       │   │   └── README.md
-│       │   └── diffusion/
-│       │       ├── model.py
-│       │       ├── trainer.py
-│       │       └── README.md
-│       ├── generation/
-│       │   ├── sampler.py
-│       │   ├── lineage.py
-│       │   ├── storage.py
-│       │   └── mixtures.py
-│       ├── downstream/
-│       │   ├── target.py
-│       │   ├── portfolio.py
-│       │   ├── tcn.py
-│       │   ├── trainer.py
-│       │   └── evaluation.py
-│       ├── metrics/
-│       │   ├── reconstruction.py
-│       │   ├── temporal.py
-│       │   ├── distributional.py
-│       │   ├── uncertainty.py
-│       │   ├── constraints.py
-│       │   ├── utility.py
-│       │   └── report.py
-│       └── reporting/
-│           ├── figures.py
-│           ├── tables.py
-│           └── report_assets.py
-├── tests/
-│   ├── conftest.py
-│   ├── test_schemas.py
-│   ├── test_calendars.py
-│   ├── test_pit_join.py
-│   ├── test_no_leakage.py
-│   ├── test_masking.py
-│   ├── test_splits.py
-│   ├── test_constraints.py
-│   ├── test_model_contract.py
-│   ├── test_baseline_smoke.py
-│   └── test_cli_smoke.py
-└── artifacts/
-    ├── runs/.gitkeep
-    ├── figures/.gitkeep
-    ├── tables/.gitkeep
-    └── reports/.gitkeep
-```
+1. macro global;
+2. macro Energy;
+3. macro Utilities;
+4. fundamentales Energy;
+5. fundamentales Utilities.
 
-### 6.1 Datos grandes
+No se fusionarán durante la descarga.
 
-No subir a GitHub:
+## 2.3 Panel derivado para downstream
 
-- caché SEC de aproximadamente 25 GB;
-- documentos EDGAR;
-- Parquet completos si son grandes;
-- checkpoints pesados;
-- datasets descargables desde fuente pública.
+La combinación macro + fundamentales + mercado se hará únicamente al construir el panel de decisión.
 
-Sí subir:
+El panel será un producto derivado, no la fuente de verdad.
 
-- scripts de descarga/adaptación;
-- configs;
-- manifests con hash, filas, columnas y cobertura;
-- muestras pequeñas anonimizadas o públicas;
-- schemas;
-- tablas finales y figuras necesarias;
-- checkpoints solo si son pequeños y esenciales.
+## 2.4 Dos calendarios
 
-La `.gitignore` debe cubrir `data/raw/**`, `data/interim/**`, `data/processed/**`, `artifacts/runs/**`, secretos, entornos y notebooks temporales, manteniendo `.gitkeep`, manifests y muestras.
+- Calendario civil diario: trayectorias macro y fundamentales.
+- Calendario NYSE: precios, targets y decisiones financieras.
+
+## 2.5 Panel original antes de paneles sintéticos
+
+Durante la base se construirá primero el panel original.
+
+Los paneles sintéticos de los cuatro modelos avanzados no existen antes del freeze.
+
+La base solo construirá un panel sintético de prueba con el método simple para validar el pipeline.
+
+## 2.6 Dos usos de la generación
+
+### Reconstrucción retrospectiva
+
+Puede usar dos observaciones que delimitan un intervalo. Sirve para medir la calidad de la trayectoria. No puede usarse para simular decisiones anteriores a la segunda observación.
+
+### Generación causal
+
+En una fecha solo usa información disponible hasta esa fecha. Es la única salida sintética autorizada para el downstream financiero causal.
+
+Los dos modos tendrán datasets, manifests y carpetas separados.
 
 ---
 
-## 7. Configuración y rutas
+# 3. Estado actual y punto exacto de continuación
 
+Esta sección debe actualizarse al cerrar cada PR de la fase común.
 
-### 7.0 Fuente de verdad local de fundamentales SEC — obligatoria
+## 3.1 Estado confirmado
 
-La información siguiente corrige cualquier descubrimiento automático previo. **Codex no debe buscar “el primer Parquet SEC que encuentre” ni sustituir la interfaz certificada por muestras, tablas legado o archivos de otro proyecto.**
+- Fase 0 fusionada en `develop`.
+- Fase 1 fusionada en `develop`.
+- Fase 2 fusionada en `develop`.
+- `develop` contiene contratos, calendarios, joins temporales, splits y tests anti-leakage.
+- Rama actual de trabajo: `feature/common-macro-mvp`.
+- Checkpoint local de la Fase 3:
+  `0246ee4618513a10ffb8e800c5d6602229d1a166`
+- El working tree quedó limpio tras el checkpoint.
+- No se ha iniciado la Fase 4.
+- No se ha implementado ningún modelo generativo avanzado.
 
-La raíz local del módulo fundamental se configura mediante:
+## 3.2 Hallazgo de la validación live macro
 
-```text
-${SEC_FUNDAMENTALS_ROOT}
-```
+La implementación inicial intentó recuperar vintages completos de ALFRED como requisito central.
 
-Los scopes canónicos son:
+La ejecución live no produjo datos canónicos:
 
-```text
-SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
-SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
-```
+- cuatro series devolvieron HTTP 400;
+- seis series devolvieron grids sin valores útiles;
+- no se generaron outputs;
+- los tests offline sí pasaron.
 
-La configuración canónica de estas rutas y contratos es:
+## 3.3 Decisión de realineación
 
-```text
-configs/data_sources/sec_fundamentals.yaml
-```
+La reconstrucción completa de vintages históricos no será requisito bloqueante del taller.
 
-La **fuente primaria para integración** es exactamente:
+La fase macro obligatoria usará:
 
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
-```
+`release_aware_latest_vintage`
 
-Conteo certificado esperado:
+Esto significa:
 
-```text
-rows=3533
-columns=137
-trainable_feature_columns=95
-```
+- historia oficial actual;
+- fecha de referencia;
+- fecha de publicación cuando la fuente la proporcione;
+- lag documentado cuando no exista timestamp histórico;
+- flag de precisión;
+- advertencia explícita de que no es un panel PIT estricto de primeras publicaciones.
 
-El contrato obligatorio asociado es:
+El modo:
 
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
-```
+`strict_historical_vintages`
 
-El universo elegible obligatorio es:
+se conserva como extensión futura del TFM.
 
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
-```
+## 3.4 Próxima acción obligatoria
 
-La membresía histórica PIT Energy/Utilities se encuentra en un scope distinto:
+Antes de modificar la Fase 3:
 
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
-```
+1. crear una nueva ADR de realineación;
+2. aprobar la lista definitiva de 15 variables;
+3. aprobar fuente, frecuencia, unidad y semántica de cada una;
+4. decidir cuáles requieren FRED, EIA u otra fuente oficial;
+5. definir los outputs macro nativos;
+6. mantener el código PIT existente desacoplado y no bloqueante.
 
-Los quality gates que deben validarse antes de consumir la interfaz son:
-
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
-```
-
-Los Parquet contables auxiliares autorizados son:
-
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_quarterly_pit.parquet
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamentals_ttm_pit.parquet
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_ratios_pit.parquet
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/fundamentals_normalized/fundamental_restatements.parquet
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/features/features_fundamental_by_filing.parquet
-```
-
-Conteos esperados para comprobación:
-
-| Artefacto | Filas esperadas | Rol |
-|---|---:|---|
-| `fundamental_features_event_pit.parquet` | 3.533 | interfaz principal model-ready |
-| `fundamentals_quarterly_pit.parquet` | 75.408 | versiones trimestrales PIT |
-| `fundamentals_ttm_pit.parquet` | 50.819 | versiones TTM PIT |
-| `fundamental_ratios_pit.parquet` | 17.666 | ratios y crecimientos PIT |
-| `fundamental_restatements.parquet` | 31.640 | auditoría de revisiones |
-| `features_fundamental_by_filing.parquet` | 4.324 | features por 10-K/10-Q |
-| `universe_membership_pit.parquet` | 145 | intervalos históricos PIT |
-
-El archivo que Codex describió como “3.181 filas y 24 columnas” **no es la interfaz principal certificada**. Debe registrarse como artefacto distinto o no identificado hasta conocer su ruta exacta. No puede reemplazar a `fundamental_features_event_pit.parquet`.
-
-#### Política sobre DuckDB
-
-Existe:
-
-```text
-${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/sec_fundamentals.duckdb
-```
-
-pero sus vistas pueden contener rutas absolutas del entorno donde se creó. Por tanto:
-
-1. no usar DuckDB como dependencia primaria de la base común;
-2. leer primero los Parquet y contratos JSON por rutas configuradas;
-3. tratar DuckDB como artefacto opcional y regenerable;
-4. si se desea usarlo, regenerar sus vistas para el `SEC_FUNDAMENTALS_ROOT` actual;
-5. nunca concluir que faltan los datos porque una vista DuckDB tenga una ruta antigua.
-
-#### Variables de entorno locales
-
-Crear un archivo `.env` local no versionado con:
-
-```dotenv
-SEC_FUNDAMENTALS_ROOT=<LOCAL_SEC_FUNDAMENTALS_ROOT>
-SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
-SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
-SEC_MODEL_INTERFACE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet
-SEC_MODEL_CONTRACT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json
-SEC_ELIGIBLE_UNIVERSE_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_SCOPE}/universe/model_eligible_universe_pit.parquet
-SEC_MEMBERSHIP_PIT_PATH=${SEC_FUNDAMENTALS_ROOT}/data/interim/${SEC_PIT_SCOPE}/universe/universe_membership_pit.parquet
-SEC_MODEL_QUALITY_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/model_interface_validation_report.json
-SEC_CERTIFICATION_PATH=${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/quality/final_certification_report.json
-```
-
-No añadir ese `.env` a Git. El repositorio solo debe versionar `.env.example` con placeholders.
-
-#### Regla de verificación de Fase 0
-
-Antes de aprobar la Fase 0, Codex debe:
-
-1. resolver las rutas anteriores sin usar búsqueda heurística;
-2. imprimir la ruta absoluta realmente abierta;
-3. verificar existencia de los seis artefactos obligatorios;
-4. leer metadatos del Parquet principal y confirmar `3533 × 137`;
-5. leer `model_feature_contract.json` y confirmar la allowlist entrenable;
-6. comprobar que los quality gates son `ELIGIBLE_WITH_WARNINGS` y `CERTIFIED`;
-7. confirmar que el adaptador será read-only;
-8. actualizar `docs/DISCOVERY_INVENTORY.md` y la ADR con estos datos;
-9. detenerse si la ruta exacta no existe, sin sustituirla por otro archivo.
-
-
-No hardcodear rutas locales. Usar `.env` y configuración.
-
-`.env.example` mínimo:
-
-```dotenv
-PROJECT_DATA_ROOT=C:/ruta/al/proyecto/data
-SEC_FUNDAMENTALS_ROOT=C:/ruta/al/DATA_FUNDAMENTAL_EXTRACTOR
-SEC_SCOPE=energy_utilities_sec_fmp_validation_2000_2026
-SEC_PIT_SCOPE=sp500_energy_utilities_pit_2000
-SEC_MODEL_INTERFACE_PATH=
-SEC_MODEL_CONTRACT_PATH=
-SEC_ELIGIBLE_UNIVERSE_PATH=
-SEC_MEMBERSHIP_PIT_PATH=
-SEC_MODEL_QUALITY_PATH=
-SEC_CERTIFICATION_PATH=
-SEC_DUCKDB_PATH=
-FRED_API_KEY=
-EIA_API_KEY=
-ARTIFACT_ROOT=C:/ruta/al/proyecto/artifacts
-```
-
-`configs/project.yaml` mínimo:
-
-```yaml
-project_name: taller-b5-t1-synthetic-finance
-contract_version: 0.1.0
-seed: 42
-timezone: America/New_York
-storage_timezone: UTC
-calendar_daily: calendar_day
-calendar_market: NYSE
-float_dtype: float32
-fail_on_pit_violation: true
-fail_on_schema_violation: true
-```
-
-Implementar precedencia clara:
-
-1. argumento CLI;
-2. variable de entorno;
-3. YAML;
-4. default seguro.
-
-El comando `doctor` debe comprobar dependencias, rutas, versiones, permisos, disponibilidad de datos y GPU, sin modificar archivos.
+Codex no debe seguir corrigiendo ALFRED completo hasta aprobar esa ADR.
 
 ---
 
-## 8. Contratos de datos
+# 4. Protocolo de continuidad si cambia el responsable
 
-Usar formato largo como fuente canónica y tensores/arrays solo como derivado model-ready.
+Para que otro compañero pueda continuar sin contexto adicional, el repositorio deberá mantener siempre estos documentos:
 
-### 8.1 Tabla canónica de observaciones macro
+## 4.1 `docs/COMMON_PHASE_STATUS.md`
 
-Archivo sugerido: `data/processed/macro/macro_observations_pit.parquet`.
+Debe indicar:
 
-Columnas obligatorias:
+- fase actual;
+- rama actual;
+- último commit;
+- PR abierta;
+- tareas terminadas;
+- tareas pendientes;
+- decisiones bloqueantes;
+- comandos ya validados;
+- outputs existentes;
+- errores conocidos;
+- siguiente acción exacta.
 
-```text
-series_id                 string
-source                    string
-source_dataset            string
-geo                       string
-sector_scope              string
-native_frequency          enum[daily, weekly, monthly, quarterly]
-variable_type             enum[stock, flow_sum, flow_average, index, rate, price, ratio, count]
-reference_start           date
-reference_end             date
-release_at_ts             datetime64[ns, UTC]
-available_at_ts           datetime64[ns, UTC]
-vintage_at_ts             datetime64[ns, UTC] nullable
-value                      float64
-unit                       string
-seasonal_adjustment        string nullable
-is_revision                bool
-revision_number            int nullable
-availability_precision     enum[timestamp, date_only, inferred]
-quality_flag               string
-source_url_or_id           string
-raw_hash                   string
-run_id                     string
-```
+Debe actualizarse antes de cerrar cada sesión relevante.
 
-Claves lógicas:
+## 4.2 `docs/NEXT_ACTION.md`
 
-```text
-(series_id, reference_end, vintage_at_ts, release_at_ts)
-```
+Debe contener una única siguiente acción autorizada.
 
-No deduplicar revisiones silenciosamente.
+No debe ser una lista general. Debe decir exactamente:
 
-### 8.2 Tabla de estado macro diario PIT
+- qué fase;
+- qué objetivo;
+- qué archivos se permiten modificar;
+- qué queda fuera;
+- qué validaciones deben ejecutarse;
+- cuándo detenerse.
 
-Archivo sugerido: `data/processed/macro/macro_daily_state_pit.parquet`.
+## 4.3 `docs/DECISIONS/`
 
-Columnas:
+Toda decisión científica o de contrato se registra mediante ADR.
 
-```text
-date                       date
-series_id                  string
-last_known_value           float64 nullable
-last_release_at_ts          datetime64[ns, UTC] nullable
-days_since_release          int nullable
-is_release_day              bool
-is_official_observation     bool
-official_value              float64 nullable
-observed_mask               int8
-native_frequency            string
-variable_type               string
-transform_id                string
-split                       enum[train, validation, test]
-```
+No se reescriben decisiones aceptadas para ocultar cambios posteriores.
 
-Este archivo no contiene todavía resultados de un modelo concreto.
+## 4.4 `docs/DATASET_REGISTRY.md`
 
-### 8.3 Tabla de muestras sintéticas diarias
+Debe listar:
 
-Archivo por run, formato largo:
+- dataset;
+- estado;
+- ruta;
+- fuente;
+- cobertura;
+- shape;
+- hash;
+- licencia;
+- script de regeneración;
+- responsable;
+- última validación.
 
-```text
-run_id                     string
-model_id                   string
-model_version              string
-seed                       int
-sample_id                  int
-series_id                  string
-date                       date
-synthetic_value_raw        float64
-synthetic_value_projected  float64
-q05                        float64 nullable
-q50                        float64 nullable
-q95                        float64 nullable
-constraint_violation_raw   float64
-constraint_violation_final float64
-conditioning_start         date
-conditioning_end           date
-max_available_at_used      datetime64[ns, UTC]
-is_synthetic               bool
-lineage_json               string
-```
+## 4.5 Regla de relevo
 
-Debe poder demostrarse que `max_available_at_used <= prediction_timestamp` en modo causal.
+Un nuevo responsable debe:
 
-### 8.4 Adaptador de fundamentales SEC
+1. leer `AGENTS.md`;
+2. leer `COMMON_PHASE_STATUS.md`;
+3. leer `NEXT_ACTION.md`;
+4. leer las ADR aceptadas;
+5. ejecutar diagnóstico y tests;
+6. confirmar rama y commit;
+7. proponer el plan de la fase pendiente;
+8. esperar aprobación antes de implementar.
 
-Aplicar primero la sección **7.0 Fuente de verdad local de fundamentales SEC**. No usar discovery heurístico para elegir archivos. La base existente contiene, entre otros:
-
-- `fundamental_features_event_pit.parquet`: 3.533 eventos, 137 columnas y 95 potenciales features;
-- `fundamentals_quarterly_pit.parquet`;
-- `fundamentals_ttm_pit.parquet`;
-- `fundamental_ratios_pit.parquet`;
-- `fundamental_restatements.parquet`;
-- `features_fundamental_by_filing.parquet`;
-- DuckDB con vistas sobre Parquet.
-
-No reimplementar el descargador SEC. Construir un adaptador read-only que:
-
-1. localice el archivo o vista configurada;
-2. valide columnas requeridas;
-3. filtre `is_reliable == True` cuando exista;
-4. conserve `ticker`, `cik`, `available_at_ts`, `accession_number`, `period_end`, `form`, flags y lineage;
-5. normalice nombres a un contrato interno sin destruir columnas originales;
-6. genere un manifest de cobertura y nulos;
-7. no impute ni winsorice en la capa canónica.
-
-### 8.5 Tabla fundamental canónica larga
-
-Archivo sugerido: `data/processed/fundamentals/fundamental_observations_pit.parquet`.
-
-```text
-ticker                     string
-cik                        string
-sector                     enum[Energy, Utilities]
-feature_id                 string
-variable_type              enum[stock, flow_sum, flow_average, ratio]
-period_start               date nullable
-period_end                 date
-available_at_ts            datetime64[ns, UTC]
-accession_number           string
-form                       string
-value                      float64
-unit                       string
-is_reliable                bool
-is_restatement             bool
-availability_precision     string
-source_table               string
-lineage_json               string
-```
-
-### 8.6 Contrato de ventanas para todos los generadores
-
-Definir dataclasses o estructuras tipadas:
-
-```python
-@dataclass(frozen=True)
-class WindowBatch:
-    values: Tensor              # [batch, time, variables]
-    observed_mask: Tensor       # 1 donde el valor se entrega al modelo
-    target_mask: Tensor         # 1 donde debe reconstruir/generar
-    time_delta: Tensor          # días desde última observación
-    dynamic_covariates: Tensor  # anchors/calendario disponibles
-    static_covariates: Tensor   # tipo variable, frecuencia, ticker/sector
-    dates: list[list[date]]
-    series_ids: list[str]
-    split: str
-    constraint_spec: list[dict]
-    metadata: list[dict]
-```
-
-Salida común:
-
-```python
-@dataclass(frozen=True)
-class GeneratedBatch:
-    samples: Tensor             # [n_samples, batch, time, variables]
-    mean: Tensor                # [batch, time, variables]
-    quantiles: dict[float, Tensor]
-    raw_samples: Tensor | None
-    lineage: list[dict]
-```
-
-No permitir que un modelo cambie dimensiones, orden de variables o semántica de máscaras.
+No debe asumir que el historial del chat está disponible.
 
 ---
 
-## 9. Feature registry común
+# 5. Inicio formal de la fase común
 
-Crear `configs/data/macro_mvp.yaml` y un loader validado. El registry debe incluir:
+La fase común empieza con estas condiciones:
 
-```yaml
-- series_id
-- display_name
-- source
-- source_code
-- native_frequency
-- variable_type
-- sector_scope
-- unit
-- transform
-- inverse_transform
-- aggregation_constraint
-- bounds
-- release_lag_policy
-- tier
-- enabled
-```
+- repositorio único creado;
+- `main` y `develop` definidos;
+- CI disponible;
+- secretos ignorados;
+- rutas locales fuera de Git;
+- Fases 0–2 integradas;
+- ningún modelo avanzado implementado.
 
-### 9.1 MVP macro de baja frecuencia congelado
+En el estado actual estas condiciones ya se cumplen.
 
-Usar estas 18 variables como punto de partida común:
+La continuación comienza en la Fase 3.
 
-#### Semanales — 7
+---
 
-1. Initial Jobless Claims (`ICSA` o equivalente PIT).
-2. Commercial crude stocks excluyendo SPR.
-3. U.S. crude field production.
-4. Refinery utilization.
-5. Gasoline stocks.
-6. Working natural gas in storage.
-7. Oil and gas rig count.
+# 6. FASE 3 — Selección, descarga y normalización macro
 
-#### Mensuales — 9
+## 6.1 Objetivo
 
-1. Core CPI.
-2. Energy PPI.
-3. Industrial Production.
-4. Capacity Utilization.
-5. Nonfarm Payrolls.
-6. Retail Sales.
-7. EIA natural gas production.
-8. Retail electricity sales.
-9. Average retail electricity price.
+Crear tres datasets macro canónicos en frecuencia nativa:
 
-#### Trimestrales — 2
+- global;
+- Energy;
+- Utilities.
 
-1. Real GDP.
-2. BEA value added de Energy/Utilities o el mejor proxy sectorial oficial disponible, documentando exactamente la serie usada.
+La fase no genera todavía datos diarios sintéticos y no mezcla macro con fundamentales.
 
-Si una serie no puede descargarse de forma PIT o no dispone de metadata suficiente, no reemplazarla silenciosamente. Marcarla `blocked`, documentar motivo y proponer un proxy en una ADR dentro de `docs/DECISIONS/`.
+## 6.2 Por qué se hace ahora
 
-### 9.2 Anchors diarios comunes — 10 a 12
+Los cuatro generadores deben recibir exactamente:
 
-Mínimo:
+- las mismas 15 variables;
+- la misma cobertura;
+- los mismos valores;
+- las mismas unidades;
+- las mismas reglas de agregación.
 
-- WTI;
-- Brent;
-- Henry Hub;
+Si cada integrante descarga sus propias series, la comparación deja de ser válida.
+
+## 6.3 Subfase 3.0 — ADR de realineación
+
+### Qué se hará
+
+Crear una ADR que:
+
+- explique por qué ALFRED PIT completo deja de ser bloqueante;
+- defina `release_aware_latest_vintage`;
+- conserve `strict_historical_vintages` como extensión;
+- separe claramente taller y TFM;
+- confirme que macro y fundamentales siguen separados;
+- confirme que la generación diaria ocurre después del freeze.
+
+### Por qué
+
+La implementación actual responde a un objetivo más amplio que el taller y bloqueó la descarga.
+
+### Output
+
+Una ADR en estado propuesto, revisada y posteriormente aceptada.
+
+### Criterio de aceptación
+
+No se modifica el pipeline hasta que la ADR esté aceptada.
+
+## 6.4 Subfase 3.1 — Congelar las 15 variables
+
+### Qué se hará
+
+Aprobar exactamente 15 variables repartidas entre:
+
+- globales;
+- Energy;
+- Utilities.
+
+### Cómo se elegirá
+
+Cada candidata se evaluará por:
+
+- relevancia económica;
+- frecuencia semanal, mensual o trimestral;
+- cobertura desde aproximadamente 2009;
+- fuente oficial o defendible;
+- estabilidad de definición;
+- disponibilidad reproducible;
+- unidad clara;
+- semántica de agregación;
+- baja redundancia;
+- utilidad potencial para Energy y Utilities.
+
+### Regla de equilibrio
+
+La selección debe contener:
+
+- globales de más de una frecuencia;
+- Energy semanal y mensual;
+- Utilities mensual y, si es viable, otra frecuencia;
+- al menos una variable de cada grupo en todos los splits.
+
+### Documento de decisión
+
+Antes de congelar, Codex deberá producir una tabla de candidatos con:
+
+- nombre;
+- código;
+- fuente;
+- frecuencia;
+- grupo;
+- cobertura;
+- unidad;
+- publicación;
+- agregación;
+- nulos;
+- limitaciones;
+- decisión propuesta.
+
+El responsable aprueba la lista final.
+
+### Criterio de aceptación
+
+No se permite continuar con una lista parcial o implícita.
+
+## 6.5 Subfase 3.2 — Contrato del registry macro
+
+### Qué se hará
+
+Crear un registro único con una fila por variable.
+
+### Campos obligatorios
+
+- identificador interno;
+- nombre;
+- grupo;
+- fuente;
+- código;
+- frecuencia;
+- tipo económico;
+- referencia temporal;
+- unidad;
+- ajuste estacional;
+- transformación;
+- transformación inversa;
+- regla de agregación;
+- bounds;
+- política de publicación;
+- precisión;
+- cobertura;
+- estado;
+- justificación.
+
+### Por qué
+
+El registry controlará descarga, ventanas, constraints, evaluación y reporting.
+
+### Criterio de aceptación
+
+Las 15 filas deben validar el contrato y no tener decisiones ambiguas.
+
+## 6.6 Subfase 3.3 — Diseño de fuentes
+
+### Qué se hará
+
+Asignar una fuente principal y, opcionalmente, una fuente de auditoría a cada variable.
+
+### Reglas
+
+- preferir fuentes oficiales;
+- no sustituir silenciosamente;
+- no mezclar series con definiciones diferentes;
+- no usar una serie solo porque el código sea fácil;
+- documentar cambios metodológicos;
+- cargar claves desde `.env`;
+- no registrar secretos.
+
+### EIA
+
+Para datos EIA se debe:
+
+- descubrir metadata del endpoint;
+- fijar ruta, frecuencia, facets y columnas;
+- paginar;
+- validar unidades;
+- guardar la consulta sin API key;
+- no asumir timestamps de release inexistentes.
+
+### FRED
+
+Para el modo obligatorio se debe:
+
+- usar observaciones históricas actuales;
+- validar metadata;
+- tratar `"."` como missing;
+- comprobar frecuencia y unidad;
+- no exigir output types de vintages completos.
+
+### Criterio de aceptación
+
+Cada variable debe poder descargarse mediante un proceso repetible.
+
+## 6.7 Subfase 3.4 — Ingesta raw
+
+### Qué se hará
+
+Descargar los datos dentro del intervalo aprobado.
+
+### Qué se guardará
+
+- respuesta raw o snapshot equivalente;
+- metadata;
+- timestamp de descarga;
+- parámetros sin secretos;
+- hash;
+- estado;
+- errores.
+
+### Por qué
+
+Permite reproducir y auditar la normalización.
+
+### Criterio de aceptación
+
+Las 15 series deben quedar descargadas o formalmente bloqueadas antes de cerrar la fase.
+
+Una variable bloqueada no puede formar parte del conjunto congelado sin una sustitución aprobada.
+
+## 6.8 Subfase 3.5 — Normalización canónica
+
+### Qué se hará
+
+Convertir las respuestas heterogéneas a un contrato común.
+
+### Cada observación conservará
+
+- serie;
+- grupo;
+- fuente;
+- frecuencia;
+- tipo;
+- referencia inicial y final;
+- publicación o lag aplicado;
+- valor;
+- unidad;
+- ajuste estacional;
+- política de vintage;
+- precisión;
+- quality flag;
+- run;
+- lineage.
+
+### Qué no se hará
+
+- no interpolar;
+- no rellenar a diario;
+- no imputar silenciosamente;
+- no winsorizar;
+- no eliminar outliers automáticamente;
+- no mezclar grupos.
+
+### Criterio de aceptación
+
+Todos los valores deben poder volver a su observación raw mediante lineage.
+
+## 6.9 Subfase 3.6 — Disponibilidad release-aware
+
+### Qué se hará
+
+Definir la fecha desde la que cada observación puede entrar en el panel original.
+
+### Jerarquía
+
+1. timestamp oficial;
+2. fecha oficial;
+3. calendario oficial;
+4. lag conservador aprobado;
+5. si no es defendible, bloquear.
+
+### Flags obligatorios
+
+- precisión de disponibilidad;
+- método;
+- vintage policy;
+- limitación.
+
+### Por qué
+
+Evita usar una observación antes de su publicación, aunque no resuelva revisiones históricas completas.
+
+### Criterio de aceptación
+
+No habrá fechas inferidas sin documentación.
+
+## 6.10 Subfase 3.7 — Productos de salida
+
+La fase generará:
+
+- macro global nativa;
+- macro Energy nativa;
+- macro Utilities nativa;
+- registry;
+- quality report;
+- manifest;
+- snapshot compartible;
+- muestra legible.
+
+No generará panel diario sintético.
+
+## 6.11 Subfase 3.8 — QA macro
+
+Para cada serie:
+
+- filas;
+- cobertura;
+- nulos;
+- duplicados;
+- frecuencia observada;
+- unidad;
+- huecos;
+- outliers visibles;
+- cambios metodológicos;
+- primera y última referencia;
+- primera y última disponibilidad;
+- cobertura por split;
+- restricciones de uso.
+
+## 6.12 Definition of Done de Fase 3
+
+- ADR aceptada.
+- 15 variables aprobadas.
+- Tres datasets nativos.
+- Registry validado.
+- QA y manifest.
+- Descarga reproducible.
+- Secrets protegidos.
+- Tests y CI verdes.
+- PR fusionada en `develop`.
+- `COMMON_PHASE_STATUS.md` actualizado.
+- No se inició Fase 4 antes del merge.
+
+---
+
+# 7. FASE 4 — Selección y exportación de fundamentales
+
+## 7.1 Objetivo
+
+Crear un dataset pequeño, trazable y compartible de:
+
+- 12 empresas;
+- 10 magnitudes;
+- Energy y Utilities;
+- frecuencia de filing.
+
+## 7.2 Por qué no copiar el pipeline completo
+
+El módulo SEC original es demasiado grande para el taller.
+
+Los compañeros necesitan:
+
+- el subconjunto;
+- el script de exportación;
+- el manifest;
+- no los 25 GB.
+
+## 7.3 Fuente de verdad
+
+La interfaz certificada se encuentra bajo:
+
+`${SEC_FUNDAMENTALS_ROOT}`
+
+La tabla principal es la interfaz model-ready configurada.
+
+Antes de consumirla se validarán:
+
+- shape certificado;
+- contrato;
+- allowlist;
+- quality gate;
+- certificación;
+- modo read-only.
+
+## 7.4 Subfase 4.1 — Auditoría de cobertura
+
+### Qué se hará
+
+Calcular por empresa y magnitud:
+
+- eventos;
+- fecha inicial y final;
+- nulos;
+- fiabilidad;
+- restatements;
+- continuidad de CIK;
+- cobertura por split;
+- sector.
+
+### Por qué
+
+La selección debe maximizar un panel común, no elegir empresas por notoriedad.
+
+## 7.5 Subfase 4.2 — Selección de 12 empresas
+
+### Regla inicial
+
+- seis Energy;
+- seis Utilities.
+
+Solo se desviará si una ADR demuestra insuficiencia de cobertura.
+
+### Criterios
+
+- cobertura extensa;
+- eventos fiables;
+- ausencia de conflicto sectorial;
+- continuidad;
+- disponibilidad de las 10 magnitudes;
+- diversidad sectorial.
+
+### Output
+
+Manifest con seleccionadas y descartadas cercanas.
+
+### Aprobación
+
+Codex propone. El responsable congela.
+
+## 7.6 Subfase 4.3 — Selección de 10 magnitudes
+
+### Criterios
+
+- cobertura;
+- interpretación económica;
+- utilidad sectorial;
+- capacidad de imponer restricciones;
+- combinación de stocks y flujos;
+- baja redundancia;
+- comparabilidad.
+
+### Lista candidata prioritaria
+
+- activos;
+- pasivos;
+- patrimonio;
+- efectivo;
+- deuda a largo plazo;
+- activos corrientes;
+- pasivos corrientes;
+- ingresos;
+- beneficio neto;
+- flujo de caja operativo.
+
+Podrán sustituirse por capex, FCF, resultado operativo o inventarios mediante decisión explícita.
+
+### Reglas
+
+- ratios derivados no se generan independientemente;
+- identifiers y flags no son magnitudes;
+- conservar `is_reliable`;
+- no imputar;
+- no winsorizar.
+
+## 7.7 Subfase 4.4 — Contrato canónico largo
+
+Cada fila conservará:
+
+- ticker;
+- CIK;
+- sector;
+- feature;
+- stock o flujo;
+- periodo;
+- disponibilidad;
+- accession;
+- formulario;
+- valor;
+- unidad;
+- fiabilidad;
+- restatement;
+- fuente;
+- lineage.
+
+## 7.8 Subfase 4.5 — Exportación compartible
+
+La fase generará:
+
+- dataset seleccionado;
+- script de regeneración;
+- manifest;
+- hash;
+- muestra;
+- quality report;
+- documentación.
+
+Si el archivo es pequeño y la licencia lo permite, se versionará.
+
+Si no, se publicará como release o almacenamiento acordado con verificación de hash.
+
+## 7.9 Definition of Done de Fase 4
+
+- 12 empresas aprobadas.
+- 10 magnitudes aprobadas.
+- Dataset canónico generado.
+- Script reproducible.
+- Manifest y QA.
+- Datos SEC originales intactos.
+- Los cuatro compañeros pueden acceder al subconjunto.
+- Tests y CI verdes.
+- PR fusionada.
+- Estado y siguiente acción actualizados.
+
+---
+
+# 8. FASE 5 — Mercado, targets y calendario de decisión
+
+## 8.1 Objetivo
+
+Crear la verdad financiera que utilizará el downstream.
+
+## 8.2 Universo
+
+Descargar datos para:
+
+- 12 empresas;
+- XLE;
+- XLU;
+- SPY.
+
+## 8.3 Calidad de mercado
+
+Validar:
+
+- calendario;
+- precios ajustados;
+- splits y dividendos;
+- duplicados;
+- huecos;
+- cobertura;
+- retornos extremos;
+- alineación de tickers históricos.
+
+## 8.4 Unidad del panel
+
+La unidad recomendada será:
+
+`decision_date × ticker`
+
+La macro será común a todos los tickers.
+
+Los fundamentales serán específicos de ticker.
+
+Las variables de mercado incluirán:
+
+- retorno del ticker;
+- volatilidad reciente;
 - XLE;
 - XLU;
 - SPY;
-- Treasury 2y;
-- Treasury 10y;
-- VIX;
-- broad dollar index;
-- EIA-930 load/generation si la cobertura lo permite;
-- temperatura/HDD/CDD diario.
+- covariables aprobadas.
 
-Los anchors diarios sirven como covariables condicionantes y como series con verdad conocida para el benchmark enmascarado. No deben sintetizarse en el experimento principal si ya son observables diariamente.
+## 8.5 Target principal
 
-### 9.3 Transformaciones iniciales
+Volatilidad realizada de las siguientes 20 sesiones.
 
-- Precios/ETFs/índices de commodities: log-retorno o diferencia logarítmica.
-- Yields y spreads: diferencia diaria; nivel opcional como canal separado.
-- Tasas acotadas: nivel y cambio, con bounds.
-- Stocks físicos: nivel, cambio y desviación estacional, pero mantener nivel para restricciones.
-- Flujos: crecimiento o diferencia, conservando escala original para proyección.
-- Índices mensuales: MoM/YoY derivados solo con vintages disponibles.
-- Calendario: sin/cos de día de año, día de semana, mes, festivo, estación.
+Debe conservar:
 
-Todo transform debe tener `fit`, `transform`, `inverse_transform`, persistencia y test de round-trip.
+- escala original;
+- transformación usada;
+- inicio y fin;
+- número de sesiones;
+- flag de horizonte válido.
 
----
+## 8.6 Target secundario
 
-## 10. Piloto común de fundamentales
+Retorno acumulado de las siguientes 20 sesiones.
 
-El objetivo no es usar las 95 features ni los 70 tickers en la primera fase. Construir un piloto que demuestre que la arquitectura común soporta fundamentales.
+Debe conservar:
 
-### 10.1 Selección de empresas
+- convención;
+- horizonte;
+- fechas;
+- flag válido.
 
-Seleccionar automáticamente 8–12 empresas, equilibradas entre Energy y Utilities, usando criterios reproducibles:
+## 8.7 Reglas anti-leakage
 
-- `is_reliable == True`;
-- cobertura desde 2012 o antes, si es posible;
-- número suficiente de 10-Q/10-K;
-- pocas discontinuidades de CIK;
-- sin conflictos sectoriales;
-- no usar BR;
-- evitar identidades sin eventos fiables;
-- maximizar cobertura conjunta de features.
+- solo usar precios futuros para construir el target;
+- el target nunca entra en inputs;
+- eliminar fechas sin horizonte completo;
+- misma definición para todos los experimentos.
 
-Crear `data/manifests/fundamentals_pilot_universe.csv` con scores y motivo de selección. Congelar la lista al cerrar la base.
+## 8.8 Definition of Done de Fase 5
 
-Candidatos orientativos, únicamente si pasan los filtros: XOM, CVX, COP, EOG, NEE, DUK, SO, AEP. No asumir que deben entrar.
-
-### 10.2 Variables fundamentales piloto
-
-Prioridad:
-
-#### Stocks
-
-- assets;
-- liabilities;
-- equity;
-- cash;
-- long_term_debt;
-- current_assets;
-- current_liabilities.
-
-#### Flujos
-
-- revenue;
-- net_income;
-- operating_income;
-- operating_cash_flow;
-- capex;
-- free_cash_flow.
-
-Para el MVP usar como máximo 10–12 magnitudes con mejor cobertura. No generar ratios de manera independiente cuando pueden recalcularse desde componentes. Ratios y crecimientos se usan como covariables o se recalculan después de proyectar constraints.
-
-### 10.3 Dos modos fundamentales
-
-Implementar el contrato, no necesariamente resultados completos de modelos avanzados:
-
-#### `bridge_reconstruction`
-
-Reconstruye una trayectoria entre dos filings conocidos. Puede usar ambos endpoints y se utiliza para validar coherencia y reconstrucción. Debe marcarse como retrospectivo y no puede entrar en un backtest causal.
-
-#### `causal_nowcast`
-
-En cada fecha solo puede usar filings y covariables disponibles hasta ese instante. No puede usar el siguiente filing como condición. La futura observación se usa únicamente como etiqueta de evaluación cuando finalmente se publica.
-
-Los modos deben tener datasets, flags y carpetas de resultados distintas. Un test debe impedir mezclar outputs de `bridge_reconstruction` con el downstream causal.
-
-### 10.4 Semántica stock/flujo
-
-- Stocks: generar niveles o incrementos cuya proyección respete endpoints conocidos.
-- Flujos trimestrales: preferir incrementos diarios no negativos cuando la semántica lo exija; la suma/agrupación del periodo debe coincidir con el total publicado en modo bridge.
-- Flujos que pueden ser negativos: no imponer positividad.
-- Ratios: recalcular desde componentes proyectados.
+- mercado validado;
+- targets reproducibles;
+- calendario de decisión;
+- cobertura por empresa;
+- manifest;
+- tests;
+- PR fusionada.
 
 ---
 
-## 11. Benchmark con verdad diaria conocida
+# 9. FASE 6 — Panel original de referencia
 
-Esta es la pieza científica central de la base común.
+## 9.1 Objetivo
 
-### 11.1 Objetivo
+Construir el benchmark sin generación diaria.
 
-Como no existe verdad diaria para CPI o GDP, evaluar primero los generadores sobre series realmente diarias a las que se aplica una máscara artificial semanal, mensual o trimestral.
+## 9.2 Macro
 
-### 11.2 Procedimiento
+En cada fecha de decisión:
 
-1. Tomar anchors diarios transformados.
-2. Construir ventanas comunes de 90 días, stride 5 por defecto.
-3. Aplicar tres escenarios de máscara:
-   - `pseudo_weekly`;
-   - `pseudo_monthly`;
-   - `pseudo_quarterly`.
-4. Mantener algunos puntos observados según calendario de frecuencia.
-5. Ocultar el resto mediante `target_mask`.
-6. Dar al modelo:
-   - valores observados;
-   - máscara;
-   - delta temporal;
-   - calendario;
-   - anchors no enmascarados permitidos;
-   - tipo/frecuencia de serie;
-   - régimen calculado solo con pasado.
-7. Generar K trayectorias.
-8. Comparar contra la trayectoria real oculta.
+- seleccionar la última publicación disponible;
+- mantener el valor hasta la siguiente;
+- añadir staleness;
+- añadir release flag;
+- añadir frecuencia;
+- añadir precisión;
+- conservar missing mask.
 
-Formalmente:
+## 9.3 Fundamentales
 
-\[
-x_{miss}\sim p_\theta(x_{miss}\mid x_{obs},M,C)
-\]
+En cada fecha y ticker:
 
-### 11.3 Máscaras deterministas y auditables
+- seleccionar el último filing disponible;
+- mantener valores hasta el siguiente;
+- añadir staleness;
+- añadir filing flag;
+- añadir form;
+- conservar fiabilidad;
+- conservar missing mask.
 
-La máscara debe ser reproducible con seed y guardar:
+## 9.4 Importante
 
-- escenario;
-- regla;
+Este panel tiene frecuencia diaria porque está indexado por sesiones, pero no afirma tener observaciones macro o contables diarias.
+
+Es un panel de estado conocido:
+
+- step functions;
+- masks;
+- antigüedad;
+- eventos.
+
+## 9.5 Outputs
+
+- panel original;
+- diccionario de columnas;
+- manifest;
+- QA;
+- cobertura;
+- lineage.
+
+## 9.6 Criterios
+
+- ninguna unión usa futuro;
+- no hay duplicados por fecha y ticker;
+- targets alineados;
+- macro y fundamentales trazables;
+- missingness explícita.
+
+## 9.7 Definition of Done de Fase 6
+
+- panel original reproducible;
+- controles de disponibilidad;
+- cobertura suficiente;
+- tests anti-leakage;
+- PR fusionada.
+
+---
+
+# 10. FASE 7 — Splits, transformaciones, ventanas y benchmark
+
+## 10.1 Orden obligatorio
+
+1. Congelar splits.
+2. Ajustar transformaciones con train.
+3. Construir ventanas.
+4. Construir máscaras.
+5. Congelar benchmark de test.
+
+## 10.2 Splits
+
+Configuración inicial:
+
+- train hasta 2018;
+- validation 2019–2021;
+- test 2022–2026;
+- embargo de 20 sesiones.
+
+Solo se cambiarán mediante ADR si la cobertura conjunta lo exige.
+
+## 10.3 Transformaciones macro
+
+Por variable y según semántica:
+
+- log o diferencias;
+- crecimiento;
+- estacionalidad;
+- escala robusta;
+- inversión.
+
+Todo se ajusta solo con train.
+
+## 10.4 Transformaciones fundamentales
+
+Para comparar empresas:
+
+- transformación según signo;
+- escalado por ticker y feature;
+- ajuste con train;
+- inversión exacta;
+- conservación de unidades originales para constraints.
+
+## 10.5 Ventanas generativas
+
+La base fijará:
+
+- longitud;
+- stride;
+- observaciones mínimas;
+- orden;
+- masks;
+- padding;
+- covariables;
+- static metadata.
+
+## 10.6 Ventanas downstream
+
+Configuración inicial:
+
+- 60 sesiones de lookback;
+- 20 sesiones de horizonte.
+
+## 10.7 Benchmark con verdad diaria
+
+### Por qué
+
+No existe verdad diaria para CPI o activos.
+
+### Qué se hará
+
+Seleccionar series realmente diarias y ocultarlas como:
+
+- pseudo-semanales;
+- pseudo-mensuales;
+- pseudo-trimestrales.
+
+### Qué se congela
+
+- series;
+- ventanas;
 - fechas observadas;
 - fechas ocultas;
 - seed;
-- hash de la ventana;
+- hash;
 - split.
 
-Las máscaras de test se congelan en un manifest y no se regeneran durante tuning.
+## 10.8 Definition of Done de Fase 7
 
-### 11.4 Ventanas
-
-Configuración por defecto:
-
-```yaml
-window_length_days: 90
-stride_days: 5
-minimum_observed_points: 2
-mask_scenarios: [pseudo_weekly, pseudo_monthly, pseudo_quarterly]
-n_samples_validation: 50
-n_samples_test: 100
-```
-
-No permitir que un modelo cambie la ventana sin crear un experimento separado y claramente etiquetado.
+- splits congelados;
+- scalers train-only;
+- ventanas reproducibles;
+- masks comunes;
+- test manifest congelado;
+- benchmark creado;
+- fixtures pequeños;
+- tests verdes;
+- PR fusionada.
 
 ---
 
-## 12. Restricciones económicas y de agregación
+# 11. FASE 8 — Restricciones económicas y contables
 
-Cada serie tiene un operador de agregación `A` y una observación oficial `y`. La salida proyectada debe respetar:
+## 11.1 Objetivo
 
-\[
-Ax=y
-\]
+Definir cómo se juzgarán y corregirán las trayectorias.
 
-Una proyección lineal básica puede expresarse como:
+## 11.2 Macro
 
-\[
-x^*=\hat{x}+A^T(AA^T)^{-1}(y-A\hat{x})
-\]
+Cada variable tendrá una regla:
 
-Implementar una API común con tolerancias y casos especiales.
+- endpoint;
+- suma;
+- promedio;
+- índice;
+- tasa;
+- positividad;
+- bounds.
 
-### 12.1 Tipos
+## 11.3 Fundamentales
 
-| Tipo | Ejemplos | Restricción |
-|---|---|---|
-| Stock | inventarios, efectivo, deuda, gas almacenado | endpoint o fecha de referencia exacta |
-| Flow sum | ingresos, ventas, generación, producción total | suma diaria igual al total de periodo |
-| Flow average | producción Mb/d, utilization media | promedio diario igual al valor oficial |
-| Index/rate | CPI, IP, capacity utilization, unemployment | escala, bounds y regla de referencia |
-| Price | electricidad, commodity index | positividad y promedio/endpoint según metadata |
-| Ratio | margen, current ratio | recalcular desde componentes cuando sea posible |
-| Shares | mix de generación | cada componente ≥0 y suma = 1 |
+Distinguir:
 
-### 12.2 Pipeline de proyección
+- stocks;
+- flujos acumulados;
+- flujos con signo;
+- relaciones contables.
 
-1. sample raw;
-2. inverse transform;
-3. aplicar bounds físicos;
-4. aplicar restricciones de agregación;
-5. recalcular derivados;
-6. medir residual de constraint;
-7. rechazar o marcar si excede tolerancia;
-8. guardar raw y projected para auditoría.
+## 11.4 Restricciones mínimas
 
-No ocultar violaciones mediante clipping silencioso.
+- activos ≈ pasivos + patrimonio;
+- no negatividad cuando proceda;
+- consistencia de activos corrientes;
+- coincidencia con filing en modo bridge;
+- agregación de flujos;
+- ratios recalculados.
 
----
+## 11.5 Raw y projected
 
-## 13. Interfaz obligatoria de modelos generativos
+Guardar siempre:
 
-Definir en `src/synthfinance/models/base.py` una interfaz abstracta estable:
+- salida raw;
+- salida proyectada;
+- violación raw;
+- violación final;
+- coste;
+- tolerancia.
 
-```python
-class BaseSyntheticGenerator(ABC):
-    model_id: str
-    contract_version: str
+## 11.6 Definition of Done de Fase 8
 
-    @abstractmethod
-    def fit(
-        self,
-        train_data: WindowDataset,
-        validation_data: WindowDataset,
-        run_context: RunContext,
-    ) -> TrainingResult:
-        ...
-
-    @abstractmethod
-    def sample(
-        self,
-        batch: WindowBatch,
-        n_samples: int,
-        seed: int,
-    ) -> GeneratedBatch:
-        ...
-
-    @abstractmethod
-    def save(self, path: Path) -> None:
-        ...
-
-    @classmethod
-    @abstractmethod
-    def load(cls, path: Path) -> "BaseSyntheticGenerator":
-        ...
-
-    @abstractmethod
-    def training_curves(self) -> pd.DataFrame:
-        ...
-```
-
-### 13.1 TrainingResult mínimo
-
-```text
-run_id
-model_id
-best_epoch
-best_validation_metric
-history_path
-checkpoint_path
-config_hash
-data_manifest_hash
-git_commit
-started_at
-finished_at
-status
-warnings
-```
-
-### 13.2 Registro de modelos
-
-`models/registry.py` debe mapear:
-
-```text
-baseline -> BaselineNoiseGenerator
-timegan -> stub o implementación futura
-timevae -> stub o implementación futura
-diffusion -> stub o implementación futura
-```
-
-Los stubs deben lanzar `NotImplementedError` con instrucciones exactas de carpeta, contrato y tests a completar, no errores de importación confusos.
-
-### 13.3 Prohibiciones para módulos de compañeros
-
-Un módulo de modelo no puede:
-
-- descargar datos;
-- redefinir splits;
-- recalcular masks;
-- cambiar scaler;
-- editar el downstream;
-- escribir fuera de su run directory;
-- usar datos de test durante fit;
-- saltarse la proyección de constraints;
-- devolver un formato propio.
+- todas las variables registradas;
+- constraints probados;
+- tolerancias aprobadas;
+- proyección auditable;
+- tests verdes;
+- PR fusionada.
 
 ---
 
-## 14. Baseline simple compartido
+# 12. FASE 9 — Interfaz generativa común
 
-Implementar un baseline válido para el enunciado y útil como control.
+## 12.1 Objetivo
 
-### 14.1 Comportamiento
+Crear la única frontera que los cuatro integrantes podrán implementar.
 
-Combinar, según variable:
+## 12.2 Entrada común
 
-1. interpolación causal o bridge según modo;
-2. patrón estacional calculado en train;
-3. residuos bootstrap o ruido gaussiano/multivariante calibrado con train;
-4. correlación opcional mediante covarianza shrinkage;
-5. proyección a constraints.
+Debe incluir:
 
-No usar el futuro en `causal_nowcast`.
+- valores;
+- observed mask;
+- target mask;
+- deltas;
+- fechas;
+- dynamic covariates;
+- static covariates;
+- sector;
+- ticker;
+- frecuencia;
+- tipo económico;
+- split;
+- constraints;
+- metadata.
 
-### 14.2 Variantes configurables
+## 12.3 Salida común
 
-```yaml
-method: interpolation_plus_noise
-interpolation: linear               # bridge only
-causal_state: last_observation      # causal mode
-noise_distribution: gaussian
-noise_scale: residual_std_train
-preserve_cross_correlation: true
-covariance_estimator: ledoit_wolf
-seasonality: day_of_year
-n_samples: 100
-```
+Debe incluir:
 
-### 14.3 Curvas de entrenamiento
+- múltiples muestras;
+- media;
+- cuantiles;
+- raw;
+- projected;
+- historial de entrenamiento;
+- checkpoint;
+- warnings;
+- lineage.
 
-Como el baseline puede no tener epochs, generar una curva de calibración o log de optimización con:
+## 12.4 Operaciones obligatorias
 
-- estimación de escala;
-- validation reconstruction error por candidato de `noise_scale`;
-- mejor hiperparámetro;
-- convergencia de búsqueda.
+- entrenar;
+- generar;
+- guardar;
+- cargar;
+- exportar curvas;
+- smoke test;
+- evaluar.
 
-Debe producir una figura comparable y explicar en README que no es una loss neuronal.
+## 12.5 Stubs
 
----
+Crear cuatro módulos vacíos contractuales:
 
-## 15. Modelo downstream común
+- generator A;
+- generator B;
+- generator C;
+- generator D.
 
-Usar una arquitectura compacta y fija: **Temporal Convolutional Network pequeña** o 1D CNN causal, configurada en `tcn_rv20.yaml`.
+No implementar arquitecturas.
 
-### 15.1 Input
+## 12.6 Tests de contrato
 
-Ventana de 60 sesiones con:
+El mismo test se aplicará a todos:
 
-- retornos/volatilidad de XLE, XLU, SPY o portfolio común;
-- anchors de mercado;
-- estado macro PIT;
-- canales sintéticos seleccionados;
-- `days_since_release`;
-- máscaras real/sintético;
-- incertidumbre q05/q50/q95 o width;
-- fundamentales PIT y staleness, si el experimento fundamental está activo.
+- shapes;
+- seed;
+- save/load;
+- quantiles;
+- lineage;
+- run directory;
+- prohibición de test durante fit.
 
-No mezclar la mediana sintética con dato observado sin flag.
+## 12.7 Definition of Done de Fase 9
 
-### 15.2 Arquitectura fija
-
-Configuración orientativa:
-
-```yaml
-lookback_sessions: 60
-horizon_sessions: 20
-target: log_realized_volatility
-architecture: tcn
-channels: [32, 32]
-kernel_size: 3
-dropout: 0.15
-head_hidden: 32
-loss: huber
-optimizer: adamw
-learning_rate: 0.001
-weight_decay: 0.0001
-batch_size: 128
-max_epochs: 100
-early_stopping_patience: 12
-seeds: [11, 22, 33, 44, 55]
-```
-
-La base puede ajustar dimensiones automáticamente al número de features, pero no la arquitectura por generador.
-
-### 15.3 Portfolio y universo
-
-Preferencia:
-
-- portfolio sectorial igual ponderado Energy–Utilities con membresía PIT;
-- si los precios/membresía no están listos, dos proxies transparentes XLE y XLU y un target agregado definido por configuración.
-
-Guardar el método exacto en manifest. No usar constituyentes actuales para fechas históricas si se construye un portfolio de acciones.
-
-### 15.4 Real-only baseline
-
-Antes de usar datos sintéticos, entrenar una versión `real_only` que establece la referencia. Ningún modelo generativo puede considerarse útil si solo mejora train y empeora test.
+- interfaz congelada;
+- cuatro stubs;
+- contract tests;
+- documentación;
+- PR fusionada.
 
 ---
 
-## 16. Mezclas real/sintético
+# 13. FASE 10 — Método simple compartido
 
-Implementar dos protocolos, con uno primario.
+## 13.1 Objetivo
 
-### 16.1 Primario: tamaño total fijo
+Cumplir el método simple y demostrar end-to-end el contrato antes de repartir modelos.
 
-Mantener constante el número total de muestras para aislar calidad de composición:
+## 13.2 Modo bridge
 
-```yaml
-mixtures:
-  - id: 100_0
-    real_pct: 100
-    synthetic_pct: 0
-  - id: 75_25
-    real_pct: 75
-    synthetic_pct: 25
-  - id: 50_50
-    real_pct: 50
-    synthetic_pct: 50
-  - id: 25_75
-    real_pct: 25
-    synthetic_pct: 75
-  - id: 10_90
-    real_pct: 10
-    synthetic_pct: 90
-```
+- interpolación entre puntos;
+- patrón train;
+- ruido train;
+- constraints.
 
-### 16.2 Secundario: augmentación
+## 13.3 Modo causal
 
-Mantener todos los reales y añadir sintéticos:
+- último valor conocido;
+- dinámica calibrada solo con pasado;
+- ruido train;
+- constraints.
 
-```yaml
-augmentation_ratios: [0.25, 0.50, 1.00]
-```
+## 13.4 Evidencia
 
-### 16.3 Reglas
+El método simple deberá producir:
 
-- Solo mezclar train.
-- Validation y test siempre reales y congelados.
-- No duplicar sintéticos idénticos.
-- Guardar `source_sample_id`, `generator_run_id`, `sample_id` y peso.
-- Sampling reproducible por seed.
-- Mismo número de epochs/early stopping y arquitectura downstream.
+- calibración;
+- curva de selección de ruido;
+- outputs macro;
+- outputs fundamentales;
+- muestras múltiples;
+- manifests;
+- figuras.
+
+## 13.5 Panel sintético simple
+
+Este es el único panel sintético creado antes del freeze.
+
+Sirve para probar:
+
+- almacenamiento;
+- constraints;
+- downstream;
+- mixtures;
+- métricas.
+
+No representa los cuatro modelos avanzados.
+
+## 13.6 Definition of Done de Fase 10
+
+- simple funciona en macro;
+- simple funciona en fundamentales;
+- bridge y causal separados;
+- curvas generadas;
+- contract tests;
+- PR fusionada.
 
 ---
 
-## 17. Métricas comunes
+# 14. FASE 11 — Downstream financiero común
 
-### 17.1 Reconstrucción
+## 14.1 Objetivo
+
+Congelar una arquitectura válida antes de ver resultados de los modelos avanzados.
+
+## 14.2 Selección de arquitectura
+
+La selección se hará únicamente con:
+
+- datos reales;
+- train;
+- validation;
+- target principal.
+
+Puede compararse un conjunto pequeño y predefinido de candidatos.
+
+La decisión se tomará por:
+
+- media de validation entre seeds;
+- estabilidad;
+- simplicidad;
+- tiempo de ejecución.
+
+Después se congela una arquitectura.
+
+## 14.3 Targets
+
+Se entrenarán dos tareas separadas:
+
+- RV20;
+- retorno 20.
+
+## 14.4 Experimento original
+
+Usa:
+
+- panel original;
+- masks;
+- staleness;
+- mercado;
+- target.
+
+## 14.5 Experimento sintético
+
+Usa:
+
+- panel sintético;
+- mismos market features;
+- mismas fechas;
+- misma arquitectura;
+- mismos targets;
+- flags real/sintético;
+- incertidumbre.
+
+## 14.6 Igualdad experimental
+
+No cambia entre modelos:
+
+- arquitectura;
+- loss;
+- optimizer;
+- seeds;
+- early stopping;
+- splits;
+- target;
+- métricas.
+
+## 14.7 Definition of Done de Fase 11
+
+- arquitectura congelada;
+- real-only ejecutado;
+- resultados por target;
+- manifests;
+- curvas;
+- tests;
+- PR fusionada.
+
+---
+
+# 15. FASE 12 — Motor de mezclas
+
+## 15.1 Unidad
+
+La mezcla se hace sobre ventanas de train.
+
+## 15.2 Ratios
+
+- 100/0;
+- 75/25;
+- 50/50;
+- 25/75;
+- 10/90.
+
+## 15.3 Regla principal
+
+El tamaño total permanece constante.
+
+## 15.4 Validation y test
+
+Siempre reales.
+
+## 15.5 Lineage
+
+Cada ventana sintética conservará:
+
+- real de origen;
+- run;
+- modelo;
+- sample;
+- seed;
+- target;
+- fechas;
+- hash.
+
+## 15.6 Prueba en base común
+
+La fase común ejecutará mixtures únicamente con el método simple.
+
+## 15.7 Definition of Done de Fase 12
+
+- builder reproducible;
+- ratios exactos;
+- validation/test reales;
+- simple end-to-end;
+- tests;
+- PR fusionada.
+
+---
+
+# 16. FASE 13 — Métricas, reporting y runs
+
+## 16.1 Calidad diaria
 
 - MAE;
 - RMSE;
-- sMAPE cuando tenga sentido;
-- error normalizado por IQR de train;
-- endpoint/aggregate error antes y después de proyección.
+- error normalizado;
+- ACF;
+- cross-correlation;
+- distribución;
+- Wasserstein;
+- cuantiles;
+- incertidumbre;
+- diversidad;
+- duplicados;
+- mode collapse.
+
+## 16.2 Conservación de frecuencia original
+
+- error de endpoint;
+- error de suma;
+- error de promedio;
+- error de agregación;
+- restricciones.
+
+## 16.3 Fundamentales
+
+- identidad contable;
+- stocks y flujos;
+- no negatividad;
+- coherencia por empresa;
+- cobertura.
+
+## 16.4 Downstream
+
+- MAE;
+- RMSE;
+- R²;
+- Spearman;
+- dirección para retorno;
+- resultados por sector;
+- resultados por seed.
+
+## 16.5 Runs
+
+Cada run incluye:
 
-### 17.2 Temporal
-
-- error de ACF por lags 1–20;
-- error de volatilidad/variación;
-- error de cross-correlation;
-- error de espectro o periodograma opcional;
-- preservación de estacionalidad.
-
-### 17.3 Distribucional
-
-- Wasserstein 1D por variable;
-- KS como diagnóstico, no como único criterio;
-- media, desviación, skew, kurtosis y cuantiles;
-- cobertura de colas.
-
-### 17.4 Incertidumbre
-
-- cobertura empírica de q05–q95;
-- anchura media del intervalo;
-- calibration error;
-- CRPS opcional si se implementa correctamente.
-
-### 17.5 Diversidad
-
-- distancia media entre muestras;
-- effective sample size aproximado;
-- duplicate rate;
-- mode collapse diagnostics.
-
-### 17.6 Constraints
-
-- porcentaje de trayectorias con violación raw;
-- magnitud media y máxima;
-- porcentaje de violación final;
-- coste de proyección.
-
-### 17.7 Utilidad downstream
-
-- MAE/RMSE en log-vol;
-- MAE/RMSE tras volver a escala de volatilidad;
-- R² out-of-sample;
-- Spearman entre predicción y verdad;
-- performance por régimen;
-- media y desviación sobre 5 seeds;
-- bootstrap CI de la diferencia frente a real-only.
-
-### 17.8 TSTR/TRTS
-
-Soportar:
-
-- Train Synthetic, Test Real;
-- Train Real, Test Synthetic;
-
-como diagnóstico adicional. No reemplazan el test real del downstream.
-
----
-
-## 18. XAI y auditabilidad en la base
-
-XAI es core, no un gráfico final.
-
-### 18.1 Lineage de cada valor sintético
-
-Guardar:
-
-- modelo y versión;
-- seed y sample;
-- ventana de condicionamiento;
-- fechas observadas usadas;
-- máximo `available_at_ts` usado;
-- staleness;
-- transformación;
-- proyección aplicada;
-- violación raw/final;
-- hash de config/datos/código.
-
-### 18.2 Explicabilidad del downstream
-
-La base debe incluir hooks, aunque el análisis final se haga después:
-
-- permutation importance sobre test;
-- Integrated Gradients para TCN;
-- sensibilidad por grupos: market, macro, Energy, Utilities, fundamentals, uncertainty;
-- comparación de importancias real-only vs real+sintético;
-- ablation de features sintéticas;
-- counterfactuals controlados, por ejemplo shock de WTI, yield, gas storage o load.
-
-No calcular SHAP sobre miles de features sin una pregunta. Mantener grupos y muestras reproducibles.
-
----
-
-## 19. Outputs y convención de runs
-
-Cada run debe vivir en:
-
-```text
-artifacts/runs/{stage}/{model_id}/{run_id}/
-```
-
-Ejemplo:
-
-```text
-artifacts/runs/generator/baseline/20260729T120000Z_ab12cd34/
-├── config_resolved.yaml
-├── data_manifest.json
-├── environment.json
-├── git.json
-├── run_summary.json
-├── history.parquet
-├── checkpoint/
-├── samples/
-├── metrics/
-├── figures/
-└── logs/
-```
-
-`run_id` debe ser determinista o trazable y no depender solo del timestamp. Incluir hash corto de config+data.
-
-### 19.1 Tablas maestras
-
-Generar:
-
-- `artifacts/tables/data_quality.csv`;
-- `artifacts/tables/generator_metrics.csv`;
-- `artifacts/tables/downstream_metrics.csv`;
-- `artifacts/tables/constraint_metrics.csv`;
-- `artifacts/tables/run_registry.parquet`.
-
-### 19.2 Figuras mínimas
-
-- cobertura temporal por variable;
-- calendario de releases;
-- ejemplo de máscara;
-- real vs observado vs sintético con intervalos;
-- loss/calibration curve;
-- ACF real vs sintética;
-- distribution comparison;
-- constraint violation before/after;
-- downstream loss;
-- downstream performance por mixture.
-
-Todas deben generarse desde código, sin edición manual.
-
----
-
-## 20. CLI común
-
-Diseñar subcomandos claros:
-
-```text
-doctor
-validate-config
-build-calendars
-build-macro-mvp
-build-fundamentals-pilot
-build-benchmark
-train-generator
-sample-generator
-generate
-build-mixtures
-build-downstream-dataset
-train-downstream
-evaluate
-make-figures
-make-tables
-reproduce-common
-```
-
-Ejemplos:
-
-```bash
-python -m synthfinance.cli build-benchmark \
-  --config configs/benchmark/masked_daily.yaml
-
-python -m synthfinance.cli train-generator \
-  --model baseline \
-  --config configs/models/baseline.yaml \
-  --seed 42
-
-python -m synthfinance.cli train-generator --model timegan --seed 42
-# Antes del handoff debe responder que el modelo aún no está implementado.
-```
-
-Cada comando debe tener `--help`, logging, exit code correcto, dry-run cuando sea útil y un manifest de salida.
-
----
-
-## 21. Tests obligatorios
-
-### 21.1 PIT y leakage
-
-- ningún `available_at_ts` posterior a decision time;
-- scaler fit solo en train;
-- masks de test no usadas durante fit;
-- embargo de 20 sesiones entre samples solapados;
-- ningún futuro en `causal_nowcast`;
-- bridge outputs no admitidos en downstream causal;
-- no join por `period_end`.
-
-### 21.2 Datos
-
-- schemas y dtypes;
-- claves únicas;
-- timezone UTC;
-- orden cronológico;
-- transform/inverse round-trip;
-- stock/flow registry completo;
-- no inf/NaN inesperados tras model-ready;
-- nulos documentados, no borrados silenciosamente.
-
-### 21.3 Model contract
-
-Crear un dataset sintético pequeño en fixtures. El mismo test debe ejecutarse sobre cada modelo registrado:
-
-- `fit` devuelve TrainingResult;
-- `sample` devuelve shape correcta;
-- reproducibilidad con seed;
-- save/load conserva output dentro de tolerancia;
-- no escribe fuera de run dir;
-- cuantiles ordenados;
-- lineage presente.
-
-Los stubs de modelos avanzados pueden estar excluidos hasta que su branch los implemente, pero el test debe quedar listo.
-
-### 21.4 Constraints
-
-- stock endpoint exacto;
-- flow sum exacta;
-- flow average exacta;
-- shares suman 1;
-- bounds;
-- proyección idempotente dentro de tolerancia.
-
-### 21.5 Smoke tests
-
-Con datos toy, todo el pipeline común debe terminar en pocos minutos en CPU.
-
----
-
-## 22. GitHub y coordinación de los tres integrantes
-
-### 22.1 Branches
-
-- `main`: siempre estable, protegida.
-- `develop`: integración.
-- `feature/common-*`: solo durante creación de base.
-- `model/timegan`.
-- `model/timevae`.
-- `model/diffusion`.
-- `analysis/final-report`.
-
-### 22.2 Freeze
-
-Antes de repartir modelos:
-
-1. merge de base a `main`;
-2. CI verde;
-3. tag `v0.1.0-common-base`;
-4. publicar data contract version `0.1.0`;
-5. cada compañero crea su branch desde ese tag;
-6. prohibir cambios incompatibles en `src/synthfinance/data`, `constraints`, `downstream` y `metrics` sin PR transversal.
-
-### 22.3 Ownership
-
-Crear `CODEOWNERS` orientativo:
-
-```text
-/src/synthfinance/data/            @responsable-base
-/src/synthfinance/constraints/     @responsable-base
-/src/synthfinance/downstream/      @responsable-base
-/src/synthfinance/metrics/         @responsable-base
-/src/synthfinance/models/timegan/  @integrante-timegan
-/src/synthfinance/models/timevae/  @integrante-timevae
-/src/synthfinance/models/diffusion/ @integrante-diffusion
-```
-
-Sustituir placeholders por usuarios reales antes del handoff.
-
-### 22.4 Reglas de PR
-
-Toda PR de modelo debe incluir:
-
-- test de contrato;
 - config;
-- README específico;
-- smoke run;
-- loss curves;
-- checkpoint policy;
-- ejemplos de generación;
-- no cambios de datos comunes;
-- lista de seeds;
-- límites conocidos.
+- manifest;
+- commit;
+- entorno;
+- seed;
+- historial;
+- checkpoint;
+- muestras;
+- métricas;
+- figuras;
+- logs.
 
-### 22.5 Commits sugeridos para la base
+## 16.6 Figuras base
 
-1. `chore: initialize reproducible project scaffold`
-2. `feat: add common data contracts and configuration`
-3. `feat: add PIT calendars and temporal joins`
-4. `feat: add macro registry and MVP adapters`
-5. `feat: add SEC fundamentals adapter and pilot selector`
-6. `feat: add masking benchmark and chronological splits`
-7. `feat: add constraints and projection engine`
-8. `feat: add generator protocol and baseline model`
-9. `feat: add downstream TCN and mixture builder`
-10. `feat: add shared metrics reporting and figures`
-11. `test: add leakage and end-to-end smoke suite`
-12. `docs: add model handoff and freeze common base`
+- calidad de datos;
+- masks;
+- real frente a simple;
+- agregación;
+- ACF;
+- distribución;
+- constraints;
+- loss;
+- downstream;
+- mixtures.
 
----
+## 16.7 Definition of Done de Fase 13
 
-## 23. Definition of Done de la base común
-
-No declarar terminada la fase hasta cumplir todo:
-
-### Repositorio
-
-- [ ] Estructura creada y documentada.
-- [ ] Instalación limpia en Windows con `pip install -e .`.
-- [ ] CI ejecuta lint y pytest.
-- [ ] `.env.example`, `.gitignore`, licencia y contributing.
-
-### Datos
-
-- [ ] Calendario civil y NYSE.
-- [ ] Contrato macro PIT validado.
-- [ ] Registry MVP congelado o variables bloqueadas justificadas.
-- [ ] Adaptador SEC read-only funcionando.
-- [ ] Universo fundamental piloto generado por reglas.
-- [ ] Manifests con cobertura, hash y calidad.
-
-### Benchmark
-
-- [ ] Ventanas 90/stride 5.
-- [ ] Máscaras W/M/Q reproducibles.
-- [ ] Splits cronológicos y embargo.
-- [ ] Scalers train-only.
-- [ ] Dataset toy y sample GitHub-friendly.
-
-### Modelos
-
-- [ ] Interfaz abstracta estable.
-- [ ] Baseline simple funcional.
-- [ ] Stubs claros de TimeGAN, TimeVAE y difusión.
-- [ ] Contract tests preparados.
-
-### Constraints
-
-- [ ] Stock, flow sum, flow average, bounds y shares.
-- [ ] Métricas raw/final.
-- [ ] Tests de proyección.
-
-### Downstream
-
-- [ ] Target RV20.
-- [ ] Dataset real-only.
-- [ ] TCN común.
-- [ ] Mixtures fixed-total.
-- [ ] Validation/test siempre reales.
-
-### Resultados comunes
-
-- [ ] Baseline genera trayectorias y quantiles.
-- [ ] Downstream real-only y baseline+synthetic se ejecutan.
-- [ ] Curvas y tablas se generan desde código.
-- [ ] Run registry y lineage completos.
-
-### Seguridad científica
-
-- [ ] Todos los tests anti-leakage pasan.
-- [ ] Bridge y causal separados.
-- [ ] Dato oficial y sintético nunca se confunden.
-- [ ] No se usa test para tuning.
-
-### Handoff
-
-- [ ] `docs/HANDOFF_MODELS.md` explica exactamente cómo implementar un modelo.
-- [ ] Cada modelo tiene carpeta y config.
-- [ ] Tag `v0.1.0-common-base` creado.
-- [ ] Codex se detiene y solicita autorización antes de implementar modelos avanzados.
+- tablas maestras;
+- figuras reproducibles;
+- run registry;
+- simple reportado;
+- tests;
+- PR fusionada.
 
 ---
 
-## 24. Plan de ejecución para Codex
+# 17. FASE 14 — Validación end-to-end de la base
 
-Trabajar en fases pequeñas. Al inicio de cada fase:
+## 17.1 Objetivo
 
-1. inspeccionar el repo;
-2. describir brevemente qué se modificará;
-3. listar riesgos;
-4. implementar;
-5. ejecutar tests;
-6. resumir archivos cambiados y comandos.
+Demostrar que el sistema funciona antes de entregar ramas individuales.
 
-### Fase 0 — Descubrimiento
+## 17.2 Recorrido obligatorio
 
-- Inspeccionar archivos existentes.
-- No borrar código del profesor.
-- Resolver y verificar las rutas SEC exactas definidas en la sección 7.0; no sustituirlas por archivos descubiertos heurísticamente.
-- Crear `docs/DECISIONS/0001-project-scope.md`.
-- Proponer plan y esperar confirmación si encuentra incompatibilidades graves.
+1. Descargar macro.
+2. Exportar fundamentales.
+3. Descargar mercado.
+4. Crear targets.
+5. Crear panel original.
+6. Crear splits y ventanas.
+7. Crear benchmark.
+8. Aplicar constraints.
+9. Entrenar método simple.
+10. Generar muestras.
+11. Crear panel sintético simple.
+12. Crear mixtures.
+13. Entrenar downstream.
+14. Evaluar.
+15. Generar tablas y figuras.
 
-### Fase 1 — Scaffold y entorno
+## 17.3 Dos niveles
 
-- Crear package, config, CLI, logging, seeds, CI y tests mínimos.
-- `doctor` y `validate-config`.
+### Smoke
 
-### Fase 2 — Contratos y calendarios
+- pocos datos;
+- CPU;
+- minutos;
+- CI.
 
-- Schemas, calendars, PIT join, splits, tests de leakage.
+### MVP
 
-### Fase 3 — Macro MVP
+- 15 macro;
+- 12 empresas;
+- 10 magnitudes;
+- periodo completo;
+- seeds congelados.
 
-- Registry, adapters, normalización, manifest y auditoría.
-- No descargar 50 variables si el MVP no pasa.
+## 17.4 Criterios
 
-### Fase 4 — Fundamentales
-
-- Adaptador a outputs SEC existentes.
-- Selector de universo y tabla larga canónica.
-- No modificar datos SEC originales.
-
-### Fase 5 — Benchmark
-
-- Transformaciones, ventanas, máscaras, frozen test manifest.
-
-### Fase 6 — Constraints
-
-- API, proyección, tests.
-
-### Fase 7 — Model protocol y baseline
-
-- Interfaz, registry, stubs y baseline.
-
-### Fase 8 — Downstream y mixtures
-
-- Target, portfolio/proxy, TCN, real-only y mixtures.
-
-### Fase 9 — Métricas y reporting
-
-- Tabla maestra, figuras, run registry.
-
-### Fase 10 — Reproducibilidad y handoff
-
-- Pipeline end-to-end toy y MVP.
-- Documentación.
-- Tag de freeze.
-- Detenerse.
+- cero secretos;
+- cero datos masivos;
+- cero futuros en causal;
+- outputs reproducibles;
+- comandos documentados;
+- CI Linux y Windows;
+- tests verdes;
+- resultados trazables.
 
 ---
 
-## 25. Documento de handoff que debe generar Codex
+# 18. FASE 15 — Freeze y handoff
 
-`docs/HANDOFF_MODELS.md` debe contener para cada compañero:
+## 18.1 Inicio de freeze
 
-1. checkout desde `v0.1.0-common-base`;
-2. branch que debe crear;
-3. carpeta que puede modificar;
-4. interfaz exacta;
-5. comando de smoke test;
-6. comando de entrenamiento;
-7. outputs esperados;
-8. tests obligatorios;
-9. reglas de PR;
-10. cosas que no puede cambiar;
-11. cómo ejecutar macro y fundamentales con el mismo modelo;
-12. cómo registrar hiperparámetros y loss curves.
+Solo se inicia cuando Fases 3–14 están fusionadas.
 
-Ejemplo de flujo:
+## 18.2 Elementos congelados
 
-```bash
-git checkout v0.1.0-common-base
-git checkout -b model/timegan
-pip install -e .
-python -m pytest tests/test_model_contract.py -k timegan
-python -m synthfinance.cli train-generator --model timegan --seed 42 --smoke
-```
+- 15 macro;
+- 12 empresas;
+- 10 magnitudes;
+- datos de mercado;
+- targets;
+- calendarios;
+- splits;
+- transformaciones;
+- ventanas;
+- masks;
+- benchmark;
+- constraints;
+- interfaz;
+- downstream;
+- mixtures;
+- métricas;
+- formato de runs.
 
----
+## 18.3 Artefactos
 
-## 26. Criterios de calidad de código
+- `docs/HANDOFF_MODELS.md`;
+- `docs/COMMON_PHASE_STATUS.md`;
+- `docs/DATASET_REGISTRY.md`;
+- manifests;
+- snapshot compartible;
+- release si procede;
+- tag `v0.1.0-common-base`.
 
-- funciones pequeñas y tipadas en núcleo;
-- docstrings donde la semántica financiera no sea obvia;
-- no duplicar lógica entre modelos;
-- no dejar lógica crítica solo en notebooks;
-- no usar variables globales mutables;
-- no guardar secrets;
-- errores accionables;
-- logging estructurado;
-- paths con `pathlib`;
-- timestamps timezone-aware;
-- operaciones deterministas cuando sea posible;
-- seeds de Python, NumPy y PyTorch;
-- guardar versión de Python y paquetes por run;
-- README con comandos copiables.
+## 18.4 Handoff por modelo
 
----
+Para cada integrante se documentará:
 
-## 27. Decisiones científicas que no debe tomar Codex en silencio
+- rama;
+- carpeta editable;
+- carpeta prohibida;
+- modelo asignado;
+- contrato;
+- smoke test;
+- entrenamiento;
+- outputs;
+- tests;
+- PR;
+- seeds;
+- curvas.
 
-Si aparece cualquiera de estas situaciones, crear una ADR y pedir decisión:
+## 18.5 Final formal de la fase común
 
-- una variable no tiene release timestamp/vintage defendible;
-- una serie cambió metodología o código;
-- una frecuencia/semántica de agregación es ambigua;
-- el calendario de publicación no puede reconstruirse;
-- el piloto fundamental tiene cobertura insuficiente;
-- los precios PIT del universo no están disponibles;
-- se propone cambiar target, splits o window;
-- una librería impone licencia problemática;
-- el pipeline requiere datos privados no reproducibles;
-- una decisión cambia el contrato común.
+La fase común termina cuando:
 
-No inventar timestamps, CIK, periodos, unidades o reglas contables.
+- CI está verde;
+- end-to-end simple funciona;
+- tag existe;
+- datos están accesibles;
+- handoff está completo;
+- cuatro stubs están preparados;
+- no hay modelo avanzado implementado.
 
----
+La última salida de Codex será:
 
-## 28. Salida final que debe mostrar Codex al responsable
+> **Base común preparada. Esperando autorización para abrir las cuatro ramas de modelos generativos.**
 
-Al completar la base común, entregar un resumen con:
-
-1. árbol final;
-2. comandos exactos desde cero;
-3. tests y resultados;
-4. variables disponibles/bloqueadas;
-5. cobertura macro y fundamental;
-6. hashes de manifests;
-7. ejemplo de output baseline;
-8. ejemplo de downstream real-only y mixture;
-9. problemas pendientes;
-10. enlace/tag de freeze;
-11. instrucciones para los compañeros;
-12. confirmación explícita de que no se han implementado los modelos avanzados.
-
-La última línea debe ser:
-
-> **Base común preparada. Esperando autorización para abrir las ramas de TimeGAN, TimeVAE y difusión.**
+Después de esa frase, Codex debe detenerse.
 
 ---
 
-## 29. Primer prompt que debe recibir Codex después de añadir este archivo
+# 19. Resumen de las fases posteriores, sin desarrollo
 
-Usar este mensaje en VS Code:
+## Fase individual
 
-```text
-Lee AGENTS.md completo y trata sus decisiones como requisitos del proyecto. Inspecciona el repositorio y los archivos disponibles, pero no implementes todavía TimeGAN, TimeVAE ni difusión. Empieza por la Fase 0: inventario del repositorio, riesgos, propuesta de árbol final y ADR 0001. No borres notebooks ni datos existentes. Después, dame un plan de implementación por commits y espera mi aprobación antes de comenzar la Fase 1.
-```
+Cada persona implementará su generador usando la base congelada.
 
-Cuando se apruebe la Fase 1:
+No podrá modificar el núcleo.
 
-```text
-Ejecuta únicamente la Fase 1 de AGENTS.md. Crea el scaffold reproducible, configuración, CLI mínima, logging, seeds, doctor, validate-config, CI y tests básicos. No avances a la Fase 2. Al terminar, ejecuta los tests y resume cada archivo creado o modificado.
-```
+## Fase final común
 
-Repetir fase a fase. No pedir a Codex que implemente toda la base en una única ejecución larga.
+Se integrarán los cuatro modelos, se ejecutarán mixtures, se entrenará el downstream y se compararán resultados.
+
+## Entrega
+
+Se cerrarán README, gráficas, tablas, PDF y exposición.
 
 ---
 
-## 30. Resumen ejecutivo
+# 20. Matriz de cumplimiento del taller
 
-La base común no es un notebook compartido. Es un **contrato experimental versionado** que fija:
+| Requisito | Dónde se cumple |
+|---|---|
+| Problema financiero | Fase común |
+| Datos comunes | Fase común |
+| Método simple | Fase común |
+| Arquitectura financiera real-only | Fase común |
+| Cuatro generadores | Fase individual |
+| Curvas de loss | Fase individual |
+| Datos sintéticos | Fase individual |
+| Mezclas real/sintético | Motor en base; ejecución final |
+| Misma arquitectura | Fase común |
+| Versiones por dataset | Fase final |
+| Comparación | Fase final |
+| GitHub reproducible | Todas |
+| Tablas y gráficas | Base prepara; final completa |
+| README final | Fase final |
+| PDF | Fase final |
 
-- qué datos entran;
-- cuándo estaban disponibles;
-- cómo se transforman;
-- cómo se ocultan para el benchmark;
-- qué ve cada generador;
-- qué debe devolver;
-- cómo se proyectan restricciones;
-- cómo se generan mixtures;
-- qué arquitectura financiera se usa;
-- qué métricas se reportan;
-- dónde se guardan outputs;
-- y qué puede modificar cada compañero.
+---
 
-El trabajo de los tres empieza solo después de que este contrato pase tests y quede congelado. Así, al integrar las tres ramas, la comparación será directa y no habrá que reconstruir tres pipelines incompatibles.
+# 21. Regla de trabajo para Codex
+
+Para cada fase común:
+
+1. leer este archivo;
+2. leer estado y siguiente acción;
+3. inspeccionar repo;
+4. proponer plan;
+5. listar decisiones;
+6. listar archivos;
+7. indicar exclusiones;
+8. esperar aprobación;
+9. implementar;
+10. probar;
+11. crear PR;
+12. esperar revisión;
+13. fusionar;
+14. actualizar estado;
+15. detenerse.
+
+Nunca avanzar automáticamente a la siguiente fase.
+
+---
+
+# 22. Prompt de continuidad para otro compañero
+
+El compañero que retome el proyecto debe abrir Codex y usar este mensaje:
+
+> Lee `AGENTS.md`, `docs/COMMON_PHASE_STATUS.md`, `docs/NEXT_ACTION.md`, `docs/DATASET_REGISTRY.md` y todas las ADR aceptadas. No implementes ningún modelo generativo avanzado. Confirma rama, commit, PR, tests, outputs y fase actual. Resume qué parte de la fase común está terminada, qué falta y cuál es la siguiente acción autorizada. No modifiques archivos hasta que el responsable apruebe tu plan.
+
+---
+
+# 23. Prohibiciones finales
+
+Durante la fase común, Codex no debe:
+
+- implementar los cuatro modelos avanzados;
+- elegir variables sin aprobación;
+- elegir empresas sin aprobación;
+- cambiar targets;
+- cambiar splits;
+- usar test para tuning;
+- mezclar bridge con causal;
+- llamar PIT estricto a latest-vintage;
+- copiar 25 GB de SEC;
+- versionar secretos;
+- crear pipelines por integrante;
+- avanzar sin PR;
+- ocultar warnings;
+- continuar basándose solo en el chat.
+
+---
+
+# 24. Definition of Done global de la fase común
+
+## Gobierno
+
+- [ ] Repositorio único.
+- [ ] CI Linux/Windows.
+- [ ] Dependencias bloqueadas.
+- [ ] Secrets protegidos.
+- [ ] Estado y continuidad.
+
+## Datos
+
+- [ ] 15 macro.
+- [ ] Tres grupos macro.
+- [ ] 12 empresas.
+- [ ] 10 magnitudes.
+- [ ] Mercado.
+- [ ] Targets.
+- [ ] Manifests.
+- [ ] Snapshots compartibles.
+
+## Panel y tiempo
+
+- [ ] Calendario civil.
+- [ ] Calendario NYSE.
+- [ ] Panel original.
+- [ ] Staleness.
+- [ ] Masks.
+- [ ] Splits.
+- [ ] Embargo.
+- [ ] Ventanas.
+
+## Generación
+
+- [ ] Benchmark diario.
+- [ ] Constraints.
+- [ ] Interfaz.
+- [ ] Cuatro stubs.
+- [ ] Método simple.
+- [ ] Panel sintético simple.
+
+## Downstream
+
+- [ ] Arquitectura congelada.
+- [ ] RV20.
+- [ ] Retorno 20.
+- [ ] Real-only.
+- [ ] Simple sintético.
+- [ ] Mixtures.
+
+## Resultados
+
+- [ ] Métricas.
+- [ ] Tablas.
+- [ ] Figuras.
+- [ ] Run registry.
+- [ ] End-to-end smoke.
+- [ ] End-to-end MVP.
+
+## Handoff
+
+- [ ] Documentación.
+- [ ] Datos accesibles.
+- [ ] Tag.
+- [ ] Cuatro ramas preparadas.
+- [ ] Codex detenido.

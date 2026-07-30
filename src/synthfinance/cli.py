@@ -13,11 +13,26 @@ from pydantic import ValidationError
 
 from synthfinance import __version__
 from synthfinance.data.calendars import build_civil_calendar, build_nyse_calendar
+from synthfinance.data.macro_ingest import (
+    MacroIngestError,
+    fetch_enabled_batches,
+    load_fixture_batches,
+    load_source_credentials,
+)
+from synthfinance.data.macro_normalize import MacroNormalizationError
+from synthfinance.data.macro_pipeline import MacroBuildError, build_macro_mvp_artifacts
+from synthfinance.data.registry import (
+    DEFAULT_MACRO_REGISTRY_PATH,
+    RegistryError,
+    load_macro_registry,
+    macro_registry_hash,
+)
 from synthfinance.data.splits import (
     DEFAULT_SPLIT_CONFIG_PATH,
     SplitConfigError,
     load_split_config,
 )
+from synthfinance.data.validation import DataContractError
 from synthfinance.diagnostics import run_doctor
 from synthfinance.logging_utils import configure_logging
 from synthfinance.reproducibility import seed_everything
@@ -271,6 +286,172 @@ def build_calendars(
             encoding="utf-8",
         )
 
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        typer.echo(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip())
+
+
+@app.command("build-macro-mvp")
+def build_macro_mvp(
+    config: Annotated[
+        Path,
+        typer.Option(
+            "--config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Project YAML configuration.",
+        ),
+    ] = DEFAULT_CONFIG_PATH,
+    registry_path: Annotated[
+        Path,
+        typer.Option(
+            "--registry",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Frozen Macro MVP registry YAML.",
+        ),
+    ] = DEFAULT_MACRO_REGISTRY_PATH,
+    split_config: Annotated[
+        Path,
+        typer.Option(
+            "--split-config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Frozen chronological split YAML.",
+        ),
+    ] = DEFAULT_SPLIT_CONFIG_PATH,
+    fixture: Annotated[
+        Path | None,
+        typer.Option(
+            "--fixture",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Offline raw fixture JSON; disables network access.",
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+            help="Destination; defaults to PROJECT_DATA_ROOT/processed/macro.",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run", help="Validate registry and credentials without fetching/writing."
+        ),
+    ] = False,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json-output", help="Emit machine-readable JSON."),
+    ] = False,
+) -> None:
+    """Build the frozen global, Energy and Utilities native macro datasets."""
+
+    settings = _load_or_exit(config)
+    try:
+        registry = load_macro_registry(registry_path)
+        splits = load_split_config(split_config)
+        credentials = load_source_credentials()
+    except (RegistryError, SplitConfigError, ValidationError) as exc:
+        typer.echo(f"Macro MVP configuration error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    preview: dict[str, Any] = {
+        "status": "validated" if dry_run else "building",
+        "contract_version": settings.contract_version,
+        "registry_version": registry.registry_version,
+        "registry_hash": macro_registry_hash(registry),
+        "series": {
+            "frozen_total": len(registry.entries),
+            "enabled": len(registry.enabled_entries),
+            "blocked": len(registry.blocked_entries),
+            "blocked_ids": [entry.series_id for entry in registry.blocked_entries],
+        },
+        "credentials": {
+            "fred_api_key_configured": credentials.fred_api_key is not None,
+            "eia_api_key_configured": credentials.eia_api_key is not None,
+        },
+        "source_mode": "fixture" if fixture is not None else "live",
+        "dry_run": dry_run,
+    }
+    if dry_run:
+        if json_output:
+            typer.echo(json.dumps(preview, indent=2, sort_keys=True))
+        else:
+            typer.echo(yaml.safe_dump(preview, sort_keys=False, allow_unicode=True).rstrip())
+        return
+
+    try:
+        if fixture is not None:
+            batches = load_fixture_batches(fixture, registry)
+            missing = sorted(
+                {entry.series_id for entry in registry.enabled_entries}.difference(batches)
+            )
+            failures = {
+                series_id: "enabled series is absent from the offline fixture"
+                for series_id in missing
+            }
+            if failures:
+                rendered = ", ".join(missing)
+                raise MacroIngestError(
+                    f"offline fixture omits enabled Macro MVP series: {rendered}"
+                )
+        else:
+            batches, failures = fetch_enabled_batches(
+                registry,
+                credentials=credentials,
+                start=registry.period_start,
+                end=registry.period_end,
+                allow_partial=False,
+            )
+        if not batches:
+            raise MacroIngestError("no enabled Macro MVP series could be loaded")
+        data_root = settings.paths.project_data_root or PROJECT_ROOT / "data"
+        selected_output_dir = output_dir or data_root / "processed" / "macro" / "native"
+        result = build_macro_mvp_artifacts(
+            registry=registry,
+            split_config=splits,
+            batches=batches,
+            failures=failures,
+            output_dir=selected_output_dir,
+            contract_version=settings.contract_version,
+            project_config_hash=settings_hash(settings),
+        )
+    except (
+        MacroIngestError,
+        MacroNormalizationError,
+        MacroBuildError,
+        DataContractError,
+    ) as exc:
+        typer.echo(f"Macro MVP build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    payload = {
+        **preview,
+        "status": result.manifest["status"],
+        "run_id": result.manifest["run_id"],
+        "files": result.manifest["files"],
+        "series": result.quality["series_summary"],
+        "dry_run": False,
+    }
     if json_output:
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
     else:

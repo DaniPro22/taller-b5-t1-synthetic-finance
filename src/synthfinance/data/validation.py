@@ -97,7 +97,16 @@ def _validate_utc_column(frame: pd.DataFrame, column: str) -> list[str]:
 
 def _records_for_model(frame: pd.DataFrame, model: type[BaseModel]) -> list[dict[str, Any]]:
     columns = list(model.model_fields)
-    return frame.loc[:, columns].to_dict(orient="records")
+    records = frame.loc[:, columns].to_dict(orient="records")
+    return [
+        {
+            key: None
+            if value is not None and not isinstance(value, (str, bytes)) and pd.isna(value)
+            else value
+            for key, value in record.items()
+        }
+        for record in records
+    ]
 
 
 def _validate_dtype_kind(frame: pd.DataFrame, column: str, kind: str) -> list[str]:

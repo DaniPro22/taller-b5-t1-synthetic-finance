@@ -20,7 +20,40 @@ La versión vigente del contrato es `0.1.0`, definida en
 
 ## Tablas
 
+### Datasets macro nativos de Fase 3
+
+Los outputs obligatorios son:
+
+```text
+macro_global_native.parquet
+macro_energy_native.parquet
+macro_utilities_native.parquet
+```
+
+Cada uno contiene exactamente cinco `series_id` de un único grupo y conserva
+el contrato largo de `MacroObservationPIT`, más
+`is_interpolated=false`. Solo admite frecuencias `weekly`, `monthly` y
+`quarterly`.
+
+En `release_aware_latest_vintage`:
+
+- `vintage_at_ts` es nulo;
+- `is_revision=false`;
+- `availability_precision=inferred`;
+- `available_at_ts` se deriva del final del periodo más el lag congelado;
+- `request_lineage_json` conserva endpoint, campo, facets, fuente, hash,
+  política y lag sin secretos;
+- no se crean observaciones entre periodos oficiales.
+
+`macro_native_quality.json` y `macro_native_manifest.json` completan el
+contrato con QA, shapes, hashes y lineage de configuración.
+
 ### `macro_observations_pit`
+
+Esta interfaz corresponde al soporte opcional
+`strict_historical_vintages` ya validado técnicamente. Se conserva para el TFM
+y para análisis futuros, pero no constituye el output obligatorio de la Fase 3
+realineada.
 
 Modelo `MacroObservationPIT`. Clave lógica:
 
@@ -30,8 +63,30 @@ Modelo `MacroObservationPIT`. Clave lógica:
 
 `available_at_ts` representa cuándo el valor podía consumirse. Ni
 `reference_start` ni `reference_end` pueden usarse para joins PIT.
+La Fase 3 obtiene `vintage_date` mediante
+`fred/series/vintagedates` y snapshots `output_type=2`. Al tener precisión de
+fecha, se normaliza al final del día en Nueva York y después a UTC. Las
+revisiones no se deduplican.
+
+La tabla conserva además estas columnas de lineage:
+
+```text
+observation_date
+vintage_date
+is_initial_release
+previous_value
+request_lineage_json
+```
+
+`is_revision` solo se activa cuando el valor cambia respecto al vintage
+anterior. `previous_value` permanece nulo cuando ALFRED no permite reconstruir
+el valor previo.
 
 ### `macro_daily_state_pit`
+
+Esta tabla está implementada y probada para el flujo ALFRED anterior. La Fase 3
+realineada no la generará. El estado diario se construirá en una fase posterior
+del panel original o por los métodos generativos, según corresponda.
 
 Modelo `MacroDailyStatePIT`. Clave lógica:
 
@@ -42,6 +97,9 @@ Modelo `MacroDailyStatePIT`. Clave lógica:
 `official_value` solo puede estar presente cuando
 `is_official_observation=true`. `last_known_value` no se interpreta como una
 observación diaria nueva.
+El estado se construye en calendario civil y conserva el último valor
+disponible mediante join PIT hacia atrás. El split refleja la fecha nominal;
+el embargo se aplicará posteriormente a muestras y ventanas de sesiones.
 
 ### `synthetic_daily_samples`
 
@@ -75,5 +133,7 @@ record = MacroObservationPIT.model_validate(payload)
 validate_table(frame, "macro_observations_pit")
 ```
 
-Esta fase no lee ni transforma datasets SEC o macro. Los adaptadores de fases
-posteriores deberán producir estas interfaces sin modificar los datos fuente.
+La ADR 0003 y las 15 variables están aprobadas. La Fase 3 produce los tres
+datasets separados sin interpolación, relleno diario ni integración con
+fundamentales. La Fase 4 deberá producir la interfaz fundamental sin modificar
+los datos SEC fuente.

@@ -1,0 +1,356 @@
+registry_version: 0.2.0
+description: Frozen 5/5/5 native-frequency Macro MVP approved for the common Energy-Utilities experiment.
+period_start: 2010-01-01
+period_end: 2026-01-23
+vintage_policy: release_aware_latest_vintage
+entries:
+  - series_id: initial_jobless_claims
+    display_name: Initial Claims
+    source: fred_alfred
+    source_code: ICSA
+    native_frequency: weekly
+    variable_type: count
+    sector_scope: global
+    unit: number
+    seasonal_adjustment: seasonally_adjusted
+    transform: log1p_level
+    inverse_transform: expm1
+    aggregation_constraint: flow_sum
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 5
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/ICSA
+
+  - series_id: core_cpi
+    display_name: Consumer Price Index Less Food and Energy
+    source: fred_alfred
+    source_code: CPILFESL
+    native_frequency: monthly
+    variable_type: index
+    sector_scope: global
+    unit: index_1982_1984_100
+    seasonal_adjustment: seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 16
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/CPILFESL
+
+  - series_id: industrial_production
+    display_name: Industrial Production Total Index
+    source: fred_alfred
+    source_code: INDPRO
+    native_frequency: monthly
+    variable_type: index
+    sector_scope: global
+    unit: index_2017_100
+    seasonal_adjustment: seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 18
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/INDPRO
+
+  - series_id: nonfarm_payrolls
+    display_name: All Employees Total Nonfarm
+    source: fred_alfred
+    source_code: PAYEMS
+    native_frequency: monthly
+    variable_type: count
+    sector_scope: global
+    unit: thousands_of_persons
+    seasonal_adjustment: seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 10
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/PAYEMS
+
+  - series_id: real_gdp
+    display_name: Real Gross Domestic Product
+    source: fred_alfred
+    source_code: GDPC1
+    native_frequency: quarterly
+    variable_type: flow_average
+    sector_scope: global
+    unit: billions_chained_2017_dollars_saar
+    seasonal_adjustment: seasonally_adjusted_annual_rate
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: flow_average
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 31
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/GDPC1
+
+  - series_id: commercial_crude_stocks_ex_spr_lease
+    display_name: U.S. Commercial Crude Oil Stocks Excluding SPR and Lease Stocks
+    source: eia
+    source_code: WCESTUS1
+    source_endpoint: petroleum/stoc/wstk
+    source_data_field: value
+    source_facets: {duoarea: NUS, product: EPC0, process: SAX, series: WCESTUS1}
+    native_frequency: weekly
+    variable_type: stock
+    sector_scope: Energy
+    unit: thousand_barrels
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log1p_level
+    inverse_transform: expm1
+    aggregation_constraint: stock_endpoint
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 5
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/dnav/pet/pet_stoc_wstk_a_epc0_sax_mbbl_w.htm
+
+  - series_id: crude_field_production
+    display_name: U.S. Field Production of Crude Oil
+    source: eia
+    source_code: WCRFPUS2
+    source_endpoint: petroleum/sum/sndw
+    source_data_field: value
+    source_facets: {duoarea: NUS, product: EPC0, process: FPF, series: WCRFPUS2}
+    native_frequency: weekly
+    variable_type: flow_average
+    sector_scope: Energy
+    unit: thousand_barrels_per_day
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log1p_level
+    inverse_transform: expm1
+    aggregation_constraint: flow_average
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 5
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=WCRFPUS2
+
+  - series_id: working_natural_gas_storage
+    display_name: Lower 48 Working Natural Gas in Underground Storage
+    source: eia
+    source_code: NW2_EPG0_SWO_R48_BCF
+    source_endpoint: natural-gas/stor/wkly
+    source_data_field: value
+    source_facets: {duoarea: R48, product: EPG0, process: SWO, series: NW2_EPG0_SWO_R48_BCF}
+    native_frequency: weekly
+    variable_type: stock
+    sector_scope: Energy
+    unit: billion_cubic_feet
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log1p_level
+    inverse_transform: expm1
+    aggregation_constraint: stock_endpoint
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 6
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/naturalgas/storage/
+
+  - series_id: dry_natural_gas_production
+    display_name: U.S. Dry Natural Gas Production
+    source: eia
+    source_code: N9070US2
+    source_endpoint: natural-gas/prod/sum
+    source_data_field: value
+    source_facets: {duoarea: NUS, product: EPG0, process: FPD, series: N9070US2}
+    native_frequency: monthly
+    variable_type: flow_sum
+    sector_scope: Energy
+    unit: million_cubic_feet
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: flow_sum
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 60
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/naturalgas/monthly/
+
+  - series_id: final_demand_energy_ppi
+    display_name: Producer Price Index Final Demand Energy
+    source: fred_alfred
+    source_code: PPIDES
+    native_frequency: monthly
+    variable_type: index
+    sector_scope: Energy
+    unit: index_november_2009_100
+    seasonal_adjustment: seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 16
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/PPIDES
+
+  - series_id: retail_electricity_sales
+    display_name: U.S. Retail Electricity Sales All Sectors
+    source: eia
+    source_code: US_ALL_sales
+    source_endpoint: electricity/retail-sales
+    source_data_field: sales
+    source_facets: {stateid: US, sectorid: ALL}
+    native_frequency: monthly
+    variable_type: flow_sum
+    sector_scope: Utilities
+    unit: million_kilowatt_hours
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: flow_sum
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 60
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/electricity/monthly/
+
+  - series_id: average_retail_electricity_price
+    display_name: U.S. Average Retail Electricity Price All Sectors
+    source: eia
+    source_code: US_ALL_price
+    source_endpoint: electricity/retail-sales
+    source_data_field: price
+    source_facets: {stateid: US, sectorid: ALL}
+    native_frequency: monthly
+    variable_type: price
+    sector_scope: Utilities
+    unit: cents_per_kilowatthour
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: flow_average
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 60
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/electricity/monthly/
+
+  - series_id: industrial_production_utilities
+    display_name: Industrial Production Electric and Gas Utilities
+    source: fred_alfred
+    source_code: IPUTIL
+    native_frequency: monthly
+    variable_type: index
+    sector_scope: Utilities
+    unit: index_2017_100
+    seasonal_adjustment: seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 18
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/IPUTIL
+
+  - series_id: utilities_value_added_share_gdp
+    display_name: Utilities Value Added as a Percentage of GDP
+    source: fred_alfred
+    source_code: VAPGDPU
+    native_frequency: quarterly
+    variable_type: ratio
+    sector_scope: Utilities
+    unit: percent
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: level_and_change
+    inverse_transform: identity
+    aggregation_constraint: reference_value
+    bounds: {lower: 0.0, upper: 100.0}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 90
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://fred.stlouisfed.org/series/VAPGDPU
+
+  - series_id: utility_scale_net_generation
+    display_name: U.S. Utility-Scale Net Generation All Sectors and Fuels
+    source: eia
+    source_code: US_99_ALL_generation
+    source_endpoint: electricity/electric-power-operational-data
+    source_data_field: generation
+    source_facets: {location: US, sectorid: "99", fueltypeid: ALL}
+    native_frequency: monthly
+    variable_type: flow_sum
+    sector_scope: Utilities
+    unit: thousand_megawatthours
+    seasonal_adjustment: not_seasonally_adjusted
+    transform: log_difference
+    inverse_transform: cumulative_exp
+    aggregation_constraint: flow_sum
+    bounds: {lower: 0.0, upper: null}
+    release_lag_policy: fixed_calendar_days_after_reference_end
+    release_lag_days: 60
+    availability_precision: inferred
+    vintage_policy: release_aware_latest_vintage
+    tier: mvp
+    enabled: true
+    blocked_reason: null
+    source_url: https://www.eia.gov/electricity/monthly/

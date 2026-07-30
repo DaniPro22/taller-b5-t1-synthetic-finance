@@ -25,6 +25,10 @@ Los empates de una misma clave y timestamp se consideran ambiguos. El
 adaptador debe resolverlos mediante una regla de revisión explícita antes del
 join; nunca mediante el orden accidental de las filas.
 
+En el estado macro diario, una fecha de release puede revisar varios periodos.
+La tabla larga conserva todas esas filas; para el estado `last_known_value` se
+elige explícitamente el periodo de referencia más reciente de ese release.
+
 ## Precisión `date_only`
 
 Cuando una fuente solo ofrece fecha, `conservative_date_available_at` asigna

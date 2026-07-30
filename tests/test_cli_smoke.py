@@ -1,13 +1,15 @@
-"""Smoke tests for commands implemented through Phase 2."""
+"""Smoke tests for commands implemented through Phase 3."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+import pandas as pd
 from typer.testing import CliRunner
 
 from synthfinance.cli import app
+from synthfinance.data.registry import SourceKind, load_macro_registry
 
 runner = CliRunner()
 
@@ -140,11 +142,159 @@ def test_build_calendars_honors_configured_project_data_root(
     assert manifest["files"]["calendar_daily"]["path"] == "calendar_daily.csv"
 
 
-def test_help_lists_commands_through_phase_2() -> None:
+def _write_macro_fixture(path: Path) -> None:
+    series: dict[str, object] = {}
+    for spec in load_macro_registry().entries:
+        if spec.native_frequency.value == "weekly":
+            period = "2020-01-03"
+        elif spec.native_frequency.value == "monthly":
+            period = "2020-01"
+        else:
+            period = "2020-01-01"
+        period_field = "period" if spec.source is SourceKind.EIA else "date"
+        value_field = spec.source_data_field if spec.source is SourceKind.EIA else "value"
+        series[spec.series_id] = {
+            "source_dataset": "offline_fixture",
+            "records": [{period_field: period, value_field: "100"}],
+        }
+    path.write_text(
+        json.dumps({"series": series}),
+        encoding="utf-8",
+    )
+
+
+def test_build_macro_mvp_dry_run_is_read_only(
+    minimal_config: Path,
+    minimal_split_config: Path,
+    tmp_path: Path,
+) -> None:
+    output_dir = tmp_path / "macro"
+    result = runner.invoke(
+        app,
+        [
+            "build-macro-mvp",
+            "--config",
+            str(minimal_config),
+            "--split-config",
+            str(minimal_split_config),
+            "--output-dir",
+            str(output_dir),
+            "--dry-run",
+            "--json-output",
+        ],
+        env={"FRED_API_KEY": ""},
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "validated"
+    assert payload["series"]["frozen_total"] == 15
+    assert payload["series"]["enabled"] == 15
+    assert payload["series"]["blocked"] == 0
+    assert not output_dir.exists()
+
+
+def test_build_macro_mvp_from_complete_fixture_writes_only_native_artifacts(
+    minimal_config: Path,
+    minimal_split_config: Path,
+    tmp_path: Path,
+) -> None:
+    fixture = tmp_path / "macro-fixture.json"
+    output_dir = tmp_path / "macro"
+    _write_macro_fixture(fixture)
+
+    result = runner.invoke(
+        app,
+        [
+            "build-macro-mvp",
+            "--config",
+            str(minimal_config),
+            "--split-config",
+            str(minimal_split_config),
+            "--fixture",
+            str(fixture),
+            "--output-dir",
+            str(output_dir),
+            "--json-output",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "CERTIFIED"
+    assert payload["series"] == {
+        "total": 15,
+        "global": 5,
+        "Energy": 5,
+        "Utilities": 5,
+        "fetch_failed": 0,
+    }
+    expected_files = {
+        "macro_global_native.parquet",
+        "macro_energy_native.parquet",
+        "macro_utilities_native.parquet",
+        "macro_native_quality.json",
+        "macro_native_manifest.json",
+    }
+    assert {item.name for item in output_dir.iterdir()} == expected_files
+    manifest = json.loads((output_dir / "macro_native_manifest.json").read_text(encoding="utf-8"))
+    quality = json.loads((output_dir / "macro_native_quality.json").read_text(encoding="utf-8"))
+    assert all(Path(item["path"]).name == item["path"] for item in manifest["files"].values())
+    assert quality["invariants"]["daily_rows"] == 0
+    assert quality["invariants"]["interpolation"] is False
+    assert quality["invariants"]["groups_are_separate"] is True
+    for filename in (
+        "macro_global_native.parquet",
+        "macro_energy_native.parquet",
+        "macro_utilities_native.parquet",
+    ):
+        frame = pd.read_parquet(output_dir / filename)
+        assert frame["series_id"].nunique() == 5
+        assert "daily" not in set(frame["native_frequency"])
+        assert not frame["is_interpolated"].any()
+        assert frame["reference_end"].min().isoformat() >= "2010-01-01"
+        assert frame["reference_end"].max().isoformat() <= "2026-01-23"
+
+
+def test_build_macro_mvp_rejects_incomplete_fixture_without_opt_in(
+    minimal_config: Path,
+    minimal_split_config: Path,
+    tmp_path: Path,
+) -> None:
+    fixture = tmp_path / "macro-fixture.json"
+    output_dir = tmp_path / "macro"
+    _write_macro_fixture(fixture)
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    del payload["series"]["initial_jobless_claims"]
+    fixture.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "build-macro-mvp",
+            "--config",
+            str(minimal_config),
+            "--split-config",
+            str(minimal_split_config),
+            "--fixture",
+            str(fixture),
+            "--output-dir",
+            str(output_dir),
+            "--json-output",
+        ],
+    )
+
+    assert result.exit_code == 2
+    assert "fixture omits enabled" in result.output
+    assert not output_dir.exists()
+
+
+def test_help_lists_commands_through_phase_3() -> None:
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
     assert "doctor" in result.output
     assert "validate-config" in result.output
     assert "build-calendars" in result.output
+    assert "build-macro-mvp" in result.output
     assert "train-generator" not in result.output
