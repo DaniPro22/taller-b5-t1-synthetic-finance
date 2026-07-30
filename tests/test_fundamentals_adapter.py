@@ -140,15 +140,11 @@ def test_adapter_resolves_only_exact_configured_paths(tmp_path: Path) -> None:
 def test_certification_is_read_only_and_preserves_cik_and_utc(tmp_path: Path) -> None:
     config_path, environment, expected = _certified_fixture(tmp_path)
     paths = resolve_sec_source_paths(config_path, environment=environment)
-    before = {
-        name: (path.stat().st_mtime_ns, _sha256(path)) for name, path in expected.items()
-    }
+    before = {name: (path.stat().st_mtime_ns, _sha256(path)) for name, path in expected.items()}
 
     bundle = validate_certified_sec_source(paths, config_path)
 
-    after = {
-        name: (path.stat().st_mtime_ns, _sha256(path)) for name, path in expected.items()
-    }
+    after = {name: (path.stat().st_mtime_ns, _sha256(path)) for name, path in expected.items()}
     assert before == after
     assert str(bundle.interface["cik"].dtype) == "string"
     assert str(bundle.interface["available_at_ts"].dtype) == "datetime64[ns, UTC]"

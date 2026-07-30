@@ -100,9 +100,7 @@ def _configured_environment(
     selected_dotenv = dotenv_path if dotenv_path is not None else PROJECT_ROOT / ".env"
     if selected_dotenv.is_file():
         dotenv_values_map = {
-            key: value
-            for key, value in dotenv_values(selected_dotenv).items()
-            if value is not None
+            key: value for key, value in dotenv_values(selected_dotenv).items() if value is not None
         }
     process_environment = dict(os.environ if environment is None else environment)
     return {**dotenv_values_map, **process_environment}

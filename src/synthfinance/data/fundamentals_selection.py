@@ -408,8 +408,10 @@ def audit_companies(
     membership["valid_to"] = pd.to_datetime(membership["valid_to"])
 
     train_start_ts = pd.Timestamp(split.train_start, tz="UTC")
-    train_end_ts = pd.Timestamp(split.train_end, tz="UTC") + pd.Timedelta(days=1) - pd.Timedelta(
-        microseconds=1
+    train_end_ts = (
+        pd.Timestamp(split.train_end, tz="UTC")
+        + pd.Timedelta(days=1)
+        - pd.Timedelta(microseconds=1)
     )
     full_train_days = max(1, (split.train_end - split.train_start).days)
     rows: list[dict[str, Any]] = []
@@ -420,13 +422,9 @@ def audit_companies(
         if train.empty:
             continue
         validation = group.loc[
-            group["available_at_ts"].dt.date.between(
-                split.validation_start, split.validation_end
-            )
+            group["available_at_ts"].dt.date.between(split.validation_start, split.validation_end)
         ]
-        test = group.loc[
-            group["available_at_ts"].dt.date.between(split.test_start, split.test_end)
-        ]
+        test = group.loc[group["available_at_ts"].dt.date.between(split.test_start, split.test_end)]
         feature_coverages = {
             feature_id: float(train[CANDIDATES_BY_ID[feature_id].interface_column].notna().mean())
             for feature_id in selected_feature_ids
@@ -476,9 +474,7 @@ def audit_companies(
             "train_mean_feature_coverage": mean_coverage,
             "train_reliable_pct": reliable_pct,
             "train_restatements": int(train_event_cells["is_restatement"].sum()),
-            "train_amendment_components": int(
-                train_event_cells["is_amendment_component"].sum()
-            ),
+            "train_amendment_components": int(train_event_cells["is_amendment_component"].sum()),
             "ticker_has_multiple_ciks": int(ticker_cik_counts.loc[ticker] > 1),
             "cik_has_multiple_tickers": int(cik_ticker_counts.loc[str(cik)] > 1),
             "historical_train_member": bool(historical_train_member),
@@ -527,9 +523,7 @@ def build_fundamentals_audit(
             raise FundamentalsSourceError(f"cannot propose six continuous {sector} identities")
     proposed_pairs = set((*proposed["Energy"], *proposed["Utilities"]))
     matrix = company_audit.loc[
-        company_audit[["ticker", "cik"]]
-        .apply(tuple, axis=1)
-        .isin(proposed_pairs),
+        company_audit[["ticker", "cik"]].apply(tuple, axis=1).isin(proposed_pairs),
         [
             "ticker",
             "cik",
