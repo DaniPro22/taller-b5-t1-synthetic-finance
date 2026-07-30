@@ -1,25 +1,27 @@
 # Siguiente acción autorizada
 
-> Abrir la PR de la Fase 3 desde `feature/common-macro-mvp` contra `develop`,
-> revisar la evidencia de certificación y esperar aprobación.
+> Revisar y aprobar o corregir la propuesta exacta de 12 empresas y
+> 10 magnitudes fundamentales. Solo después se podrá congelar la configuración
+> y exportar los datasets nativos Energy y Utilities.
 
 ## Alcance permitido
 
-- abrir la PR de la Fase 3;
-- revisar el registry congelado, el código, los tests y la documentación;
-- comunicar las shapes, hashes y advertencias de los outputs locales ignorados;
-- ejecutar de nuevo controles read-only si la revisión lo requiere.
+- revisar la auditoría SEC read-only;
+- revisar el mapping de conceptos a columnas;
+- revisar el ranking train-only y la matriz empresa × magnitud;
+- aprobar o corregir empresas, magnitudes y suplentes.
 
 ## No autorizado
 
-- fusionar la PR;
-- iniciar la Fase 4;
-- integrar macro con fundamentales;
-- generar el panel diario;
-- implementar modelos generativos avanzados;
-- versionar datos, outputs, manifests generados o secretos.
+- crear `fundamentals_pilot.yaml` definitivo;
+- exportar los datasets fundamentales finales;
+- imputar, winsorizar o transformar;
+- generar frecuencia diaria;
+- integrar macro y fundamentales;
+- iniciar la Fase 5;
+- abrir PR o hacer merge.
 
 ## Condición de parada
 
-Detenerse tras abrir y revisar la PR. La publicación de la rama no autoriza el
-merge ni el inicio de la Fase 4.
+Detenerse después de presentar la propuesta no congelada. La publicación de la
+rama no autoriza la exportación definitiva.
