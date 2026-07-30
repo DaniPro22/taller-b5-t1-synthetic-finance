@@ -190,9 +190,7 @@ def _registry_with_fixture_hashes(
     payload = registry.model_dump(mode="json")
     actual = fingerprint_sec_assets(bundle.paths)
     payload["source"]["interface_sha256"] = actual["model_interface"].sha256
-    payload["source"]["feature_contract_sha256"] = actual[
-        "model_feature_contract"
-    ].sha256
+    payload["source"]["feature_contract_sha256"] = actual["model_feature_contract"].sha256
     return FundamentalsRegistry.model_validate(payload)
 
 
@@ -203,16 +201,12 @@ def test_registry_freezes_exact_approved_selection() -> None:
     assert {(item.ticker, item.cik, item.sector) for item in registry.companies} == (
         APPROVED_COMPANIES
     )
-    assert [item.source_column for item in registry.features] == list(
-        APPROVED_FEATURE_COLUMNS
-    )
+    assert [item.source_column for item in registry.features] == list(APPROVED_FEATURE_COLUMNS)
     assert sum(item.sector == "Energy" for item in registry.companies) == 6
     assert sum(item.sector == "Utilities" for item in registry.companies) == 6
     assert {"OKE", "HAL", "AEP"}.issubset({item.ticker for item in registry.companies})
     assert not {"NOV", "HP", "PCG"} & {item.ticker for item in registry.companies}
-    assert not {"liabilities", "free_cash_flow"} & {
-        item.feature_id for item in registry.features
-    }
+    assert not {"liabilities", "free_cash_flow"} & {item.feature_id for item in registry.features}
     assert len(fundamentals_registry_hash(registry)) == 64
 
 
@@ -221,15 +215,11 @@ def test_registry_freezes_exact_approved_selection() -> None:
     [
         (lambda payload: payload["companies"].pop(), "exact 12"),
         (
-            lambda payload: payload["companies"][0].update(
-                {"sector": "Utilities"}
-            ),
+            lambda payload: payload["companies"][0].update({"sector": "Utilities"}),
             "exact 12",
         ),
         (
-            lambda payload: payload["companies"][0].update(
-                {"ticker": "NOV", "cik": "0001021860"}
-            ),
+            lambda payload: payload["companies"][0].update({"ticker": "NOV", "cik": "0001021860"}),
             "exact 12",
         ),
         (lambda payload: payload["features"].pop(), "exact ten"),
@@ -302,23 +292,28 @@ def test_native_pipeline_preserves_sign_missing_policy_and_versions(
     assert (
         result.observations.loc[result.observations["feature_id"] == "capex", "value"] < 0
     ).any()
-    assert result.observations["period_start"].isna().equals(
-        result.observations["feature_type"].eq("stock")
+    assert (
+        result.observations["period_start"]
+        .isna()
+        .equals(result.observations["feature_type"].eq("stock"))
     )
     assert not result.observations.duplicated(list(LOGICAL_KEY)).any()
     assert result.observations["is_amendment"].any()
     assert result.observations["is_restatement"].any()
     assert result.quality["status"] == "CERTIFIED"
-    assert all(result.quality["invariants"][name] for name in (
-        "exactly_12_companies",
-        "exactly_10_features",
-        "sector_distribution_6_6",
-        "cik_is_text",
-        "timestamps_are_utc",
-        "groups_are_separate",
-        "source_unchanged",
-        "outputs_ignored_by_git",
-    ))
+    assert all(
+        result.quality["invariants"][name]
+        for name in (
+            "exactly_12_companies",
+            "exactly_10_features",
+            "sector_distribution_6_6",
+            "cik_is_text",
+            "timestamps_are_utc",
+            "groups_are_separate",
+            "source_unchanged",
+            "outputs_ignored_by_git",
+        )
+    )
     assert result.quality["invariants"]["logical_key_duplicates"] == 0
     hal_debt = next(
         item

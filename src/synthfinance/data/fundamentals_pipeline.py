@@ -162,9 +162,7 @@ def _build_long_observations(
             raise FundamentalsBuildError(
                 f"{ticker}/{cik}: not model-eligible in certified universe"
             )
-        if membership.loc[
-            (membership["ticker"] == ticker) & (membership["cik"] == cik)
-        ].empty:
+        if membership.loc[(membership["ticker"] == ticker) & (membership["cik"] == cik)].empty:
             raise FundamentalsBuildError(f"{ticker}/{cik}: absent from certified PIT membership")
 
     accession_form = (
@@ -186,9 +184,7 @@ def _build_long_observations(
     records: list[dict[str, Any]] = []
     for row in source.itertuples(index=False):
         all_lineage = _lineage_items(row.quarterly_feature_lineage_json)
-        lineage_by_feature = {
-            str(item.get("feature_name")): item for item in all_lineage
-        }
+        lineage_by_feature = {str(item.get("feature_name")): item for item in all_lineage}
         identity = selected[(str(row.ticker), str(row.cik))]
         current_accession = str(row.fundamental_filing_accession_number)
         for feature in registry.features:
@@ -242,8 +238,7 @@ def _build_long_observations(
                     "accession_number": accession,
                     "form": form,
                     "source_forms": "|".join(source_forms) or form,
-                    "is_amendment": form.endswith("/A")
-                    or "amendment_component" in flags.lower(),
+                    "is_amendment": form.endswith("/A") or "amendment_component" in flags.lower(),
                     "is_reliable": reliable,
                     "availability_precision": str(row.availability_precision),
                     "source": registry.source.source_name,
@@ -300,9 +295,7 @@ def _build_long_observations(
         "value"
     ].ne(observations["previous_value"])
     observations["cik"] = observations["cik"].astype("string")
-    observations["available_at_ts"] = pd.to_datetime(
-        observations["available_at_ts"], utc=True
-    )
+    observations["available_at_ts"] = pd.to_datetime(observations["available_at_ts"], utc=True)
     if observations.duplicated(list(LOGICAL_KEY)).any():
         raise FundamentalsBuildError("logical event keys remain duplicated")
     return observations, repeated_states_collapsed
@@ -330,8 +323,7 @@ def _source_coverage(
     source["available_at_ts"] = pd.to_datetime(source["available_at_ts"], utc=True)
     source = source.loc[(source["ticker"] == ticker) & (source["cik"] == cik)].copy()
     source = source.loc[
-        source["available_at_ts"]
-        <= conservative_date_available_at(registry.period_end)
+        source["available_at_ts"] <= conservative_date_available_at(registry.period_end)
     ]
     result: dict[str, float] = {}
     masks = {
@@ -378,9 +370,7 @@ def _quality_entries(
                 company.cik,
                 feature.source_column,
             )
-            periods = pd.DatetimeIndex(
-                group["period_end"].drop_duplicates().sort_values()
-            )
+            periods = pd.DatetimeIndex(group["period_end"].drop_duplicates().sort_values())
             if len(periods):
                 gaps = len(
                     _expected_quarters(periods.min(), periods.max()).difference(
@@ -495,9 +485,7 @@ Private, local handoff bundle for the common B5-T1 base.
         "fundamentals_pilot.yaml",
         "README.md",
     ]
-    hashes = [
-        f"{_file_sha256(bundle_dir / filename)}  {filename}" for filename in hash_files
-    ]
+    hashes = [f"{_file_sha256(bundle_dir / filename)}  {filename}" for filename in hash_files]
     (bundle_dir / "SHA256SUMS.txt").write_text("\n".join(hashes) + "\n", encoding="utf-8")
 
 
@@ -522,17 +510,11 @@ def build_fundamentals_pilot_artifacts(
     for name, expected in expected_hashes.items():
         actual = bundle.fingerprints[name].sha256
         if actual != expected:
-            raise FundamentalsBuildError(
-                f"{name} hash differs from the frozen registry contract"
-            )
+            raise FundamentalsBuildError(f"{name} hash differs from the frozen registry contract")
     source_before = fingerprint_sec_assets(bundle.paths)
-    observations, repeated_states = _build_long_observations(
-        bundle, registry, split_config
-    )
+    observations, repeated_states = _build_long_observations(bundle, registry, split_config)
     company_split_rows = (
-        observations.groupby(["ticker", "cik", "split"], dropna=False)
-        .size()
-        .unstack(fill_value=0)
+        observations.groupby(["ticker", "cik", "split"], dropna=False).size().unstack(fill_value=0)
     )
     for company in registry.companies:
         counts = company_split_rows.loc[(company.ticker, company.cik)]
@@ -544,9 +526,7 @@ def build_fundamentals_pilot_artifacts(
                 f"{company.ticker}/{company.cik}: no usable company observations in "
                 f"{', '.join(missing_splits)}"
             )
-    quality_entries = _quality_entries(
-        observations, bundle, registry, split_config
-    )
+    quality_entries = _quality_entries(observations, bundle, registry, split_config)
     datasets = {
         "fundamentals_energy_native.parquet": observations.loc[
             observations["sector"] == "Energy"
@@ -607,9 +587,7 @@ def build_fundamentals_pilot_artifacts(
             "cik_is_text": str(observations["cik"].dtype) == "string",
             "timestamps_are_utc": str(observations["available_at_ts"].dtype)
             == "datetime64[ns, UTC]",
-            "logical_key_duplicates": int(
-                observations.duplicated(list(LOGICAL_KEY)).sum()
-            ),
+            "logical_key_duplicates": int(observations.duplicated(list(LOGICAL_KEY)).sum()),
             "groups_are_separate": not (
                 set(datasets["fundamentals_energy_native.parquet"]["ticker"])
                 & set(datasets["fundamentals_utilities_native.parquet"]["ticker"])
@@ -718,9 +696,7 @@ def build_fundamentals_pilot_artifacts(
             for filename in OUTPUT_FILENAMES:
                 os.replace(temporary_dir / filename, output_dir / filename)
     except (OSError, ImportError, ValueError) as exc:
-        raise FundamentalsBuildError(
-            f"cannot write native fundamentals artifacts: {exc}"
-        ) from exc
+        raise FundamentalsBuildError(f"cannot write native fundamentals artifacts: {exc}") from exc
 
     sample = (
         observations.loc[observations["is_initial_publication"]]

@@ -14,9 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from synthfinance.settings import PROJECT_ROOT
 
-DEFAULT_FUNDAMENTALS_REGISTRY_PATH = (
-    PROJECT_ROOT / "configs" / "data" / "fundamentals_pilot.yaml"
-)
+DEFAULT_FUNDAMENTALS_REGISTRY_PATH = PROJECT_ROOT / "configs" / "data" / "fundamentals_pilot.yaml"
 
 APPROVED_COMPANIES = {
     ("CVX", "0000093410", "Energy"),
