@@ -2,7 +2,7 @@
 
 - Estado: `VALIDATED_READ_ONLY`
 - Fecha: 2026-07-30
-- Selección: no congelada
+- Selección derivada: superada por la decisión humana documentada al final
 - Fuente primaria: Parquet y JSON certificados
 - Scoring: exclusivamente train, 2009-05-07–2018-12-31
 
@@ -180,3 +180,17 @@ El futuro exportador deberá conservar `version_number`,
 - NOV y HP no cubren test; PCG no cubre validation.
 - La propuesta es un universo de investigación fijo, no una cartera
   históricamente representativa del sector.
+
+## 8. Decisión humana posterior
+
+La auditoría y el ranking train-only permanecen como evidencia histórica. El
+responsable aplicó después un gate de viabilidad empresarial por splits, sin
+recalcular el score:
+
+- OKE y HAL sustituyen a NOV y HP por ausencia de eventos de estas últimas en
+  test;
+- AEP sustituye a PCG por ausencia de eventos de esta última en validation.
+
+La selección definitiva se congela en
+`configs/data/fundamentals_pilot.yaml`. Los resultados del exportador se
+documentan en `docs/FUNDAMENTALS_PILOT.md`.

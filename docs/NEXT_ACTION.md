@@ -1,27 +1,20 @@
 # Siguiente acción autorizada
 
-> Revisar y aprobar o corregir la propuesta exacta de 12 empresas y
-> 10 magnitudes fundamentales. Solo después se podrá congelar la configuración
-> y exportar los datasets nativos Energy y Utilities.
+> Abrir y revisar la PR de Fase 4 contra develop. Tras CI verde y merge,
+> iniciar la Fase 5 de precios de mercado y targets.
 
-## Alcance permitido
+## Alcance inmediato
 
-- revisar la auditoría SEC read-only;
-- revisar el mapping de conceptos a columnas;
-- revisar el ranking train-only y la matriz empresa × magnitud;
-- aprobar o corregir empresas, magnitudes y suplentes.
+- abrir la PR de `feature/common-fundamentals` contra `develop`;
+- revisar registry, exportador, quality, manifest, muestra y documentación;
+- comprobar CI Linux y Windows;
+- fusionar únicamente tras aprobación humana.
 
-## No autorizado
+## No autorizado antes del merge
 
-- crear `fundamentals_pilot.yaml` definitivo;
-- exportar los datasets fundamentales finales;
-- imputar, winsorizar o transformar;
-- generar frecuencia diaria;
-- integrar macro y fundamentales;
 - iniciar la Fase 5;
-- abrir PR o hacer merge.
-
-## Condición de parada
-
-Detenerse después de presentar la propuesta no congelada. La publicación de la
-rama no autoriza la exportación definitiva.
+- descargar precios o construir targets;
+- generar frecuencia diaria o panel as-of;
+- integrar macro y fundamentales;
+- implementar modelos generativos;
+- modificar los datos SEC originales.

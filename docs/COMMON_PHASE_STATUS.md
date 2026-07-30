@@ -2,84 +2,58 @@
 
 - Fecha de actualización: 2026-07-30
 - Rama: `feature/common-fundamentals`
-- Base de la rama: `d6daace35e49e320163f9be90e33bc32e9fe183a`
-- PR abierta para esta rama: ninguna
+- Base: `d6daace35e49e320163f9be90e33bc32e9fe183a`
+- PR de Fase 4: pendiente de apertura
 
 ## Fases
 
-| Fase | Estado | Evidencia |
-|---|---|---|
-| 0 — Descubrimiento | Terminada y fusionada | ADR 0001 e inventario SEC |
-| 1 — Scaffold | Terminada y fusionada | entorno, CLI, CI y configuración |
-| 2 — Contratos y calendarios | Terminada y fusionada | schemas, calendarios, PIT, splits y tests |
-| 3 — Macro | Cerrada y fusionada | PR #5, merge `d6daace`; ADR 0003 Accepted; 15/15 series certificadas |
-| 4 — Fundamentales | Activa: propuesta pendiente de aprobación | validación SEC read-only y auditoría train-only terminadas; selección no congelada |
-| 5 — Mercado y targets | No iniciada | fuera del alcance actual |
+| Fase | Estado |
+|---|---|
+| 0–2 | Terminadas y fusionadas |
+| 3 — Macro | Cerrada y fusionada mediante PR #5 |
+| 4 — Fundamentales | Técnicamente certificada; pendiente de PR, CI y merge |
+| 5 — Mercado y targets | No iniciada |
 
 No se ha implementado ningún modelo generativo avanzado.
 
-## Fase 3 cerrada
+## Fase 4 certificada
 
-- PR #5 fusionada en `develop` el 2026-07-30.
-- CI Linux y Windows finalizó correctamente.
-- Registry macro `0.2.0`: 5 globales, 5 Energy y 5 Utilities.
-- Política: `release_aware_latest_vintage`.
-- Outputs macro locales ignorados:
-  - global: 1.476 × 28;
-  - Energy: 2.896 × 28;
-  - Utilities: 825 × 28.
-- No hay datos macro, respuestas raw ni secretos versionados.
+- Registry fundamental `1.0.0` congelado.
+- 6 Energy: CVX, DVN, OXY, CTRA, OKE y HAL.
+- 6 Utilities: CNP, D, PEG, AEE, EIX y AEP.
+- NOV y HP excluidas por ausencia de test; PCG por ausencia de validation.
+- Ranking original exclusivamente train; splits posteriores usados solo como
+  gate de viabilidad empresarial.
+- Diez columnas quarterly aprobadas; liabilities y free cash flow excluidas.
+- Fuente SEC: 3.533 × 137, allowlist 95, `ELIGIBLE_WITH_WARNINGS` sin errores
+  y `CERTIFIED`.
+- Energy: 3.456 × 30.
+- Utilities: 3.531 × 30.
+- Quality: `CERTIFIED`; 36 amendments, 1 restatement, 0 unreliable, 0
+  duplicados, 0 imputaciones, 0 interpolaciones y 0 filas diarias.
+- Muestra: 120 filas públicas.
+- Bundle local ignorado preparado con hashes.
+- Fuente SEC intacta.
 
-## Fase 4 activa
+## Limitaciones declaradas
 
-Completado en esta subfase:
+- Universo fijo de investigación; posible sesgo de supervivencia.
+- Missing de long-term debt y otras combinaciones se conserva como gaps y
+  futura máscara.
+- Capex conserva el signo fuente, incluidos cuatro valores negativos en el
+  subconjunto.
+- Los datos permanecen en frecuencia de filing.
+- No existe panel diario ni panel as-of.
+- No se integró macro, mercado ni targets.
 
-- seis artefactos SEC revalidados por rutas exactas;
-- 3.533 × 137, 95 features, 70 tickers y 73 CIK confirmados;
-- quality gate `ELIGIBLE_WITH_WARNINGS`, cero errores y `CERTIFIED`;
-- hashes y mtimes sin cambios;
-- 14 magnitudes auditadas;
-- 43.614 eventos-feature con cero duplicados lógicos;
-- ranking calculado exclusivamente con train;
-- propuesta no congelada de 6 Energy, 6 Utilities y 10 magnitudes;
-- fixtures read-only, train-only y de versiones/restatements.
+## Validación
 
-Warnings principales:
-
-- liabilities total solo cubre 42,9% de eventos train;
-- la propuesta sustituye liabilities por capex;
-- NOV y HP no tienen eventos en test;
-- PCG no tiene eventos en validation;
-- validation/test no modificaron el ranking.
-
-Propuesta no congelada:
-
-- Energy: CVX, DVN, OXY, CTRA, NOV y HP;
-- Utilities: CNP, D, PCG, PEG, AEE y EIX;
-- magnitudes: assets, equity, cash, long-term debt, current assets, current
-  liabilities, revenue, net income, operating cash flow y capex.
-
-## Validación local
-
-- `python -m pytest`: 74 passed.
+- `python -m pytest`: 84 passed.
 - `ruff check .`: passed.
-- `pre-commit run --all-files`: passed.
-- `git diff --check`: passed.
-- Datos SEC modificados: ninguno; hashes y mtimes sin cambios.
-- Outputs fundamentales persistidos: ninguno.
-- Configuración fundamental congelada: ninguna.
+- `python -m synthfinance.cli build-fundamentals-pilot`: `CERTIFIED`.
+- Controles finales y SHA de commits: se completan antes del push.
 
-Continúa sin estar autorizado:
+## Próxima acción
 
-- congelar empresas o magnitudes;
-- crear `fundamentals_pilot.yaml` definitivo;
-- exportar datasets fundamentales Energy/Utilities;
-- imputar, winsorizar o transformar;
-- construir paneles diarios o joins con macro;
-- iniciar la Fase 5.
-
-## Próxima acción exacta
-
-Revisar y aprobar o corregir la propuesta exacta de 12 empresas y 10
-magnitudes fundamentales. Solo después se podrá congelar la configuración y
-exportar los datasets nativos Energy y Utilities.
+Abrir y revisar la PR de Fase 4 contra develop. Tras CI verde y merge, iniciar
+la Fase 5 de precios de mercado y targets.

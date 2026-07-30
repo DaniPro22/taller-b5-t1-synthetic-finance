@@ -2,13 +2,14 @@
 
 ## Estado actual
 
-Las Fases 0–3 están fusionadas en `develop`. La Fase 4 está en su subfase de
-auditoría y propuesta no congelada.
+Las Fases 0–3 están fusionadas en `develop`. La Fase 4 está técnicamente
+certificada en su rama y pendiente de PR, CI y merge.
 
 ```text
 configs/project.yaml
 configs/splits/default.yaml
 configs/data/macro_mvp.yaml
+configs/data/fundamentals_pilot.yaml
 configs/data_sources/sec_fundamentals.yaml
         │
         ├──► settings.py ──► validate-config / doctor
@@ -22,7 +23,9 @@ configs/data_sources/sec_fundamentals.yaml
              ├── macro_normalize.py
              ├── macro_pipeline.py ──► tres datasets macro nativos
              ├── fundamentals_adapter.py ──► seis artefactos SEC read-only
-             └── fundamentals_selection.py ──► auditoría y ranking train-only
+             ├── fundamentals_selection.py ──► auditoría train-only
+             ├── fundamentals_registry.py ──► selección 6/6 × 10
+             └── fundamentals_pipeline.py ──► dos datasets filing-event
 ```
 
 ## Flujo SEC autorizado
@@ -31,34 +34,37 @@ configs/data_sources/sec_fundamentals.yaml
 .env local + sec_fundamentals.yaml
         │
         ├── resolver siete rutas exactas, sin discovery
-        ├── validar Parquet/JSON, shapes, contrato y quality gates
-        ├── comparar hash + mtime antes/después
-        ├── expandir quarterly_feature_lineage_json en memoria
-        ├── calcular cobertura y ranking solo con train
-        └── documentar propuesta 12 × 10, sin exportar datasets
+        ├── validar Parquet/JSON, shapes, contrato, hashes y quality gates
+        ├── cargar únicamente 12 ticker/CIK y 10 columnas allowlisted
+        ├── resolver periodo, disponibilidad y accessions desde lineage
+        ├── preservar versiones, amendments y restatements
+        ├── separar Energy y Utilities
+        └── escribir Parquet + quality + manifest + muestra + bundle
 ```
 
 Parquet y JSON son la fuente primaria. DuckDB, el legado 3.181 × 24, tablas de
-auditoría y Parquet auxiliares están fuera de este flujo.
+auditoría y Parquet auxiliares permanecen fuera del flujo.
 
-La interfaz contiene estados por evento. La auditoría no construye un panel
-as-of y no confunde una versión posterior con la publicación inicial.
+La interfaz SEC es un estado PIT por evento. El exportador usa el lineage
+específico de cada feature para reconstruir observaciones nativas y colapsa
+solo estados repetidos con clave completa y valor idéntico. Los accessions
+múltiples de un flujo normalizado se conservan unidos por `|`.
 
 ## Límites
 
-- Las rutas locales solo existen en `.env`; la documentación usa placeholders.
-- El adaptador no escribe en la raíz SEC.
-- No hay búsquedas heurísticas ni sustituciones de artefactos.
-- No se imputan, winsorizan o transforman valores.
-- No se mezclan quarterly, annual, YTD o TTM.
-- Validation/test son warnings y no participan en el score.
-- No existe todavía `fundamentals_pilot.yaml` ni selección congelada.
-- No se exportan fundamentales Energy/Utilities en esta subfase.
-- No se generan datos diarios ni joins macro–fundamentales.
-- La Fase 5 y los modelos avanzados siguen fuera de alcance.
+- Las rutas locales solo existen en `.env`; documentación y manifests usan
+  rutas relativas o placeholders.
+- El adaptador no escribe en la raíz SEC y verifica hashes antes y después.
+- No hay búsqueda heurística ni sustitución de artefactos.
+- No se imputa, forward-fill, interpola, winsoriza ni corrige el signo.
+- No se mezclan quarterly, annual, YTD, TTM o ratios.
+- El ranking es train-only; validation/test son únicamente gate de viabilidad.
+- Los outputs completos y el bundle son locales e ignorados.
+- Solo la muestra SEC pública de 120 filas se versiona.
+- No se generan datos diarios, panel as-of ni joins macro–fundamentales.
+- Mercado, targets, Fase 5 y modelos avanzados siguen fuera de alcance.
 
 ## Próxima frontera
 
-Después de aprobación humana, otra subfase congelará 12 empresas y 10
-magnitudes e implementará la exportación reproducible de dos datasets nativos
-separados. Ese trabajo no forma parte de la auditoría actual.
+Abrir y revisar la PR de Fase 4 contra `develop`. Solo después de CI verde y
+merge puede comenzar la Fase 5 de precios de mercado y targets.
