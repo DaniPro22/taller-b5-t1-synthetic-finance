@@ -1,13 +1,13 @@
 # Estado de la fase común
 
-- Fecha de actualización: 2026-07-29
+- Fecha de actualización: 2026-07-30
 - Rama: `feature/common-macro-mvp`
 - HEAD antes de la tarea: `0246ee4618513a10ffb8e800c5d6602229d1a166`
 - HEAD tras preservar la corrección técnica:
   `9f0828c7b21409666e4db39a93d4e738e0ac29ca`
 - HEAD publicado antes de esta auditoría:
-  `ce678f9e54e5ec88ebeecc0aca3d22e748a3f389`.
-- HEAD al finalizar: el commit documental de selección que contiene este
+  `85a62d5e5018c4ac6f7903b5b2dc28762b9d94ef`.
+- HEAD al finalizar: el commit documental de validación EIA que contiene este
   documento. Su SHA se comunica en la entrega y no se autorreferencia aquí.
 - PR abierta para esta rama: ninguna
 
@@ -18,7 +18,7 @@
 | 0 — Descubrimiento | Terminada y fusionada en `develop` | ADR 0001 e inventario SEC |
 | 1 — Scaffold | Terminada y fusionada en `develop` | entorno, CLI, CI y configuración |
 | 2 — Contratos y calendarios | Terminada y fusionada en `develop` | schemas, calendarios, PIT, splits y tests |
-| 3 — Macro | En selección | ADR 0003 propuesta; propuesta 5/5/5 sin congelar |
+| 3 — Macro | En selección final | ADR 0003 propuesta; propuesta 5/5/5 validada y sin congelar |
 | 4 — Fundamentales | No iniciada | expresamente fuera del alcance actual |
 
 No se ha implementado ningún modelo generativo avanzado.
@@ -27,8 +27,8 @@ No se ha implementado ningún modelo generativo avanzado.
 
 - La rama se publicó sin `force` en
   `origin/feature/common-macro-mvp`.
-- El primer SHA remoto de esta tarea fue
-  `ce678f9e54e5ec88ebeecc0aca3d22e748a3f389`.
+- El SHA remoto al iniciar esta tarea fue
+  `85a62d5e5018c4ac6f7903b5b2dc28762b9d94ef`.
 - No se abrió PR y no se realizó merge.
 
 ## Resultado de la validación live
@@ -66,6 +66,21 @@ confirmó:
 El código corregido se conserva como soporte de
 `strict_historical_vintages`. No es requisito bloqueante del taller.
 
+La clave EIA se detectó sin mostrarla. EIA API v2 validó metadata, facets,
+unidades, cobertura y una muestra de diez filas para:
+
+- E01–E06;
+- U01, U02, U06 y U07.
+
+Todas las muestras devolvieron HTTP 200, diez valores numéricos y cero nulos.
+Hallazgos:
+
+- E01 se corrige a `WCESTUS1` en EIA v2 y excluye SPR y lease stocks;
+- E02 es el facet de serie `WCRFPUS2` dentro de `petroleum/sum/sndw`;
+- E05 empieza el 2010-01-01;
+- U06 aporta generación física mensual reproducible desde 2001;
+- U07 empieza el 2019-01-01 y no cubre train.
+
 ## Outputs y datos
 
 - Outputs macro persistidos: **ninguno**.
@@ -83,19 +98,19 @@ El código corregido se conserva como soporte de
 4. Aprobar fuente, código/endpoint, frecuencia, unidad, disponibilidad y regla
    de agregación de cada variable.
 5. Definir los tres outputs macro nativos antes de adaptar el pipeline.
-6. Proporcionar una `EIA_API_KEY` por el mecanismo de secretos del proyecto
-   para validar seis endpoints finalistas; no se modificó `.env`.
+6. Aprobar el tratamiento de los huecos iniciales de E05 y E08.
+7. Aprobar la sustitución propuesta de U04 por U06.
 
 ## Próxima acción exacta
 
-Revisar y aprobar, corregir o rechazar la ADR 0003 y la propuesta exacta de 15
-variables macro. Solo después se podrá congelar el registry y modificar
-`configs/data/macro_mvp.yaml`.
+Revisar y aprobar o corregir la ADR 0003 y la propuesta definitiva de 15
+variables macro validada con FRED y EIA. Solo después se podrá modificar
+`macro_mvp.yaml` e implementar la descarga histórica completa.
 
 ## Estado de entrega de esta sesión
 
 - Working tree: debe quedar limpio tras el commit documental.
-- Push: rama publicada; commit documental se publica al finalizar.
+- Push: rama publicada; la validación documental se publica al finalizar.
 - PR: no abierta.
 - Merge: pendiente y no autorizado.
 - ADR 0003: `Proposed`.

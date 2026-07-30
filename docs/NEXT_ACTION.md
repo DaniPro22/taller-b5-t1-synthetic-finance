@@ -1,15 +1,15 @@
 # Siguiente acción autorizada
 
-> Revisar y aprobar, corregir o rechazar la ADR 0003 y la propuesta exacta de
-> 15 variables macro. Solo después se podrá congelar el registry y modificar
-> `configs/data/macro_mvp.yaml`.
+> Revisar y aprobar o corregir la ADR 0003 y la propuesta definitiva de
+> 15 variables macro validada con FRED y EIA. Solo después se podrá modificar
+> `macro_mvp.yaml` e implementar la descarga histórica completa.
 
 ## Alcance permitido
 
 - revisar `docs/DECISIONS/0003-macro-scope-realignment.md`;
 - revisar `docs/MACRO_SELECTION_PROPOSAL.md` y
   `docs/MACRO_VARIABLE_CANDIDATES.md`;
-- aprobar, rechazar o solicitar cambios documentales;
+- aprobar o solicitar cambios documentales;
 - congelar únicamente después de aprobación humana la fuente, código,
   frecuencia, unidad, disponibilidad y agregación de las 15 variables.
 
