@@ -20,6 +20,34 @@ La versión vigente del contrato es `0.1.0`, definida en
 
 ## Tablas
 
+### Datasets macro nativos de Fase 3
+
+Los outputs obligatorios son:
+
+```text
+macro_global_native.parquet
+macro_energy_native.parquet
+macro_utilities_native.parquet
+```
+
+Cada uno contiene exactamente cinco `series_id` de un único grupo y conserva
+el contrato largo de `MacroObservationPIT`, más
+`is_interpolated=false`. Solo admite frecuencias `weekly`, `monthly` y
+`quarterly`.
+
+En `release_aware_latest_vintage`:
+
+- `vintage_at_ts` es nulo;
+- `is_revision=false`;
+- `availability_precision=inferred`;
+- `available_at_ts` se deriva del final del periodo más el lag congelado;
+- `request_lineage_json` conserva endpoint, campo, facets, fuente, hash,
+  política y lag sin secretos;
+- no se crean observaciones entre periodos oficiales.
+
+`macro_native_quality.json` y `macro_native_manifest.json` completan el
+contrato con QA, shapes, hashes y lineage de configuración.
+
 ### `macro_observations_pit`
 
 Esta interfaz corresponde al soporte opcional
@@ -105,8 +133,7 @@ record = MacroObservationPIT.model_validate(payload)
 validate_table(frame, "macro_observations_pit")
 ```
 
-Tras aprobar la ADR 0003 y exactamente 15 variables, la Fase 3 deberá definir
-el contrato nativo común y producir tres datasets separados: global, Energy y
-Utilities. No habrá interpolación, relleno diario ni integración con
-fundamentales en esa fase. La Fase 4 deberá producir la interfaz fundamental
-sin modificar los datos SEC fuente.
+La ADR 0003 y las 15 variables están aprobadas. La Fase 3 produce los tres
+datasets separados sin interpolación, relleno diario ni integración con
+fundamentales. La Fase 4 deberá producir la interfaz fundamental sin modificar
+los datos SEC fuente.

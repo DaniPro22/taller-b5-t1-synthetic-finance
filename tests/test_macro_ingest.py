@@ -21,11 +21,10 @@ from synthfinance.data.macro_ingest import (
     FredVintageAdapter,
     MacroIngestError,
     UrlLibJsonTransport,
-    load_fixture_batches,
     load_source_credentials,
     parse_fred_observations,
 )
-from synthfinance.data.registry import SourceKind, load_macro_registry
+from synthfinance.data.registry import load_macro_registry
 
 
 class ScriptedTransport:
@@ -352,46 +351,102 @@ def test_transport_retries_transient_network_error(
     assert calls == 2
 
 
-def test_eia_adapter_rejects_rows_without_release_timestamp() -> None:
-    blocked = load_macro_registry().by_id()["working_natural_gas_storage"]
-    spec = blocked.model_copy(
-        update={
-            "enabled": True,
-            "source": SourceKind.EIA,
-            "source_code": "natural-gas/stor/wkly/data",
-            "blocked_reason": None,
-            "release_lag_policy": "explicit_release_at_ts",
-        }
-    )
-    transport = ScriptedTransport(
-        lambda url, params: {"response": {"data": [{"period": "2024-01-05", "value": 100}]}}
-    )
+def test_eia_adapter_paginates_and_uses_frozen_endpoint_facets() -> None:
+    spec = load_macro_registry().by_id()["working_natural_gas_storage"]
 
-    with pytest.raises(MacroIngestError, match="without release_at_ts"):
-        EiaV2Adapter(api_key="secret", transport=transport).fetch(
-            spec,
-            start=date(2024, 1, 1),
-            end=date(2024, 12, 31),
-        )
-
-
-def test_fixture_cannot_activate_blocked_series(tmp_path: Path) -> None:
-    fixture = tmp_path / "fixture.json"
-    fixture.write_text(
-        json.dumps(
-            {
-                "series": {
-                    "working_natural_gas_storage": {
-                        "records": [{"date": "2024-01-01", "value": "1"}]
-                    }
+    def handler(url: str, params: Mapping[str, str | int]) -> Mapping[str, Any]:
+        if url.endswith("/natural-gas/stor/wkly/"):
+            return {
+                "response": {
+                    "frequency": [{"id": "weekly"}],
+                    "data": {"value": []},
+                    "facets": [
+                        {"id": "duoarea"},
+                        {"id": "product"},
+                        {"id": "process"},
+                        {"id": "series"},
+                    ],
                 }
             }
-        ),
-        encoding="utf-8",
+        assert url.endswith("/natural-gas/stor/wkly/data/")
+        offset = int(params["offset"])
+        rows = [
+            {
+                "period": "2024-01-05",
+                "duoarea": "R48",
+                "product": "EPG0",
+                "process": "SWO",
+                "series": "NW2_EPG0_SWO_R48_BCF",
+                "value": "100",
+            },
+            {
+                "period": "2024-01-12",
+                "duoarea": "R48",
+                "product": "EPG0",
+                "process": "SWO",
+                "series": "NW2_EPG0_SWO_R48_BCF",
+                "value": "101",
+            },
+            {
+                "period": "2024-01-19",
+                "duoarea": "R48",
+                "product": "EPG0",
+                "process": "SWO",
+                "series": "NW2_EPG0_SWO_R48_BCF",
+                "value": "102",
+            },
+        ]
+        return {"response": {"total": "3", "data": rows[offset : offset + 2]}}
+
+    transport = ScriptedTransport(handler)
+    batch = EiaV2Adapter(api_key="secret", transport=transport, page_size=2).fetch(
+        spec,
+        start=date(2024, 1, 1),
+        end=date(2024, 12, 31),
     )
 
-    with pytest.raises(MacroIngestError, match="cannot activate blocked"):
-        load_fixture_batches(fixture, load_macro_registry())
+    assert len(batch.records) == 3
+    assert batch.request_metadata["pages"] == 2
+    assert batch.request_metadata["response_total"] == 3
+    assert batch.request_metadata["data_endpoint"].endswith("/v2/natural-gas/stor/wkly/data/")
+    assert batch.request_metadata["params"]["facets[duoarea][]"] == "R48"
+    assert "secret" not in json.dumps(batch.request_metadata)
+    data_calls = [call for call in transport.calls if call[0].endswith("/data/")]
+    assert [call[1]["offset"] for call in data_calls] == [0, 2]
+    assert all(call[1]["length"] == 2 for call in data_calls)
+
+
+def test_fred_latest_mode_reuses_validated_client_without_vintage_grid() -> None:
+    spec = load_macro_registry().by_id()["initial_jobless_claims"]
+
+    def handler(url: str, params: Mapping[str, str | int]) -> Mapping[str, Any]:
+        if url == FRED_SERIES_URL:
+            return _series_payload("ICSA")
+        assert url == FRED_OBSERVATIONS_URL
+        assert params["output_type"] == 1
+        return {
+            "count": 1,
+            "observations": [
+                {
+                    "date": "2024-01-06",
+                    "realtime_start": "2026-07-30",
+                    "realtime_end": "2026-07-30",
+                    "value": "202000",
+                }
+            ],
+        }
+
+    transport = ScriptedTransport(handler)
+    batch = FredVintageAdapter(api_key="secret", transport=transport).fetch_latest(
+        spec,
+        start=date(2024, 1, 1),
+        end=date(2024, 12, 31),
+    )
+
+    assert len(batch.records) == 1
+    assert batch.request_metadata["vintage_policy"] == "release_aware_latest_vintage"
+    assert all(call[0] != FRED_VINTAGE_DATES_URL for call in transport.calls)
+    assert "secret" not in json.dumps(batch.request_metadata)
 
 
 def test_credentials_use_process_environment_over_dotenv(tmp_path: Path) -> None:

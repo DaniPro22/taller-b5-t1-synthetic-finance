@@ -103,6 +103,29 @@ def _parse_source_date(value: object, *, field_name: str, series_id: str) -> dat
         raise MacroNormalizationError(f"{series_id}: invalid {field_name}={value!r}") from exc
 
 
+def _parse_reference_period(
+    value: object,
+    *,
+    frequency: NativeFrequency,
+    series_id: str,
+) -> date:
+    if not isinstance(value, str):
+        raise MacroNormalizationError(
+            f"{series_id}: reference period must be a string; got {value!r}"
+        )
+    if frequency is NativeFrequency.MONTHLY and len(value) == 7:
+        value = f"{value}-01"
+    elif frequency is NativeFrequency.QUARTERLY and len(value) == 7 and value[4:6] == "-Q":
+        try:
+            quarter = int(value[-1])
+            return date(int(value[:4]), (quarter - 1) * 3 + 1, 1)
+        except (ValueError, TypeError) as exc:
+            raise MacroNormalizationError(
+                f"{series_id}: invalid quarterly period={value!r}"
+            ) from exc
+    return _parse_source_date(value, field_name="reference_period", series_id=series_id)
+
+
 def _reference_interval(reference_date: date, frequency: NativeFrequency) -> tuple[date, date]:
     if frequency is NativeFrequency.WEEKLY:
         return reference_date - timedelta(days=6), reference_date
@@ -260,6 +283,137 @@ def normalize_alfred_batch(
     return frame, report
 
 
+def normalize_latest_batch(
+    batch: RawMacroBatch,
+    spec: MacroFeatureSpec,
+    *,
+    run_id: str,
+) -> tuple[pd.DataFrame, SeriesNormalizationReport]:
+    """Normalize a latest-vintage snapshot with an approved conservative release lag."""
+
+    if batch.series_id != spec.series_id:
+        raise MacroNormalizationError(f"batch/source mismatch for {spec.series_id}")
+    if spec.vintage_policy != "release_aware_latest_vintage":
+        raise MacroNormalizationError(
+            f"{spec.series_id}: unsupported vintage_policy={spec.vintage_policy}"
+        )
+    if spec.release_lag_policy != "fixed_calendar_days_after_reference_end":
+        raise MacroNormalizationError(
+            f"{spec.series_id}: unsupported release_lag_policy={spec.release_lag_policy}"
+        )
+
+    value_field = spec.source_data_field if spec.source is SourceKind.EIA else "value"
+    period_field = "period" if spec.source is SourceKind.EIA else "date"
+    normalized: list[dict[str, Any]] = []
+    missing_values = 0
+    for raw in batch.records:
+        raw_value = raw.get(value_field)
+        if raw_value in {None, "", "."}:
+            missing_values += 1
+            continue
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError) as exc:
+            raise MacroNormalizationError(
+                f"{spec.series_id}: non-numeric observation value {raw_value!r}"
+            ) from exc
+        reference_date = _parse_reference_period(
+            raw.get(period_field),
+            frequency=spec.native_frequency,
+            series_id=spec.series_id,
+        )
+        reference_start, reference_end = _reference_interval(
+            reference_date,
+            spec.native_frequency,
+        )
+        inferred_release_date = reference_end + timedelta(days=spec.release_lag_days)
+        availability = conservative_date_available_at(inferred_release_date)
+        lineage = {
+            "adapter": batch.request_metadata.get("adapter", "offline_fixture"),
+            "source_code": batch.source_code,
+            "source_endpoint": spec.source_endpoint,
+            "source_data_field": value_field,
+            "source_facets": dict(sorted(spec.source_facets.items())),
+            "raw_hash": batch.raw_hash,
+            "vintage_policy": spec.vintage_policy,
+            "availability_method": spec.release_lag_policy,
+            "release_lag_days": spec.release_lag_days,
+        }
+        normalized.append(
+            {
+                "series_id": spec.series_id,
+                "source": "EIA" if spec.source is SourceKind.EIA else "FRED",
+                "source_dataset": batch.source_dataset,
+                "geo": "US",
+                "sector_scope": spec.sector_scope,
+                "native_frequency": spec.native_frequency.value,
+                "variable_type": spec.variable_type.value,
+                "reference_start": reference_start,
+                "reference_end": reference_end,
+                "release_at_ts": availability,
+                "available_at_ts": availability,
+                "vintage_at_ts": pd.NaT,
+                "value": value,
+                "unit": spec.unit,
+                "seasonal_adjustment": spec.seasonal_adjustment,
+                "availability_precision": spec.availability_precision,
+                "quality_flag": "valid_latest_vintage_inferred_release",
+                "source_url_or_id": f"{spec.source_url}#{batch.source_code}",
+                "raw_hash": batch.raw_hash,
+                "run_id": run_id,
+                "observation_date": reference_date,
+                "vintage_date": None,
+                "is_initial_release": True,
+                "is_revision": False,
+                "revision_number": 0,
+                "previous_value": None,
+                "request_lineage_json": json.dumps(
+                    lineage,
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ),
+            }
+        )
+
+    frame = pd.DataFrame(normalized)
+    if frame.empty:
+        raise MacroNormalizationError(
+            f"{spec.series_id}: no numeric observations remain after normalization"
+        )
+    frame["release_at_ts"] = pd.to_datetime(frame["release_at_ts"], utc=True)
+    frame["available_at_ts"] = pd.to_datetime(frame["available_at_ts"], utc=True)
+    frame["vintage_at_ts"] = pd.to_datetime(frame["vintage_at_ts"], utc=True)
+    frame["value"] = frame["value"].astype("float64")
+    frame["previous_value"] = frame["previous_value"].astype("float64")
+    frame["is_revision"] = frame["is_revision"].astype(bool)
+    duplicates = frame.duplicated(["series_id", "reference_end"], keep=False)
+    if duplicates.any():
+        raise MacroNormalizationError(
+            f"{spec.series_id}: latest-vintage snapshot contains "
+            f"{int(duplicates.sum())} duplicate reference periods"
+        )
+    frame = frame.sort_values(
+        ["series_id", "available_at_ts", "reference_end"],
+        kind="stable",
+    ).reset_index(drop=True)
+    frame = frame.loc[:, MACRO_OBSERVATION_COLUMNS]
+    try:
+        validate_table(frame, "macro_observations_pit")
+    except DataContractError as exc:
+        raise MacroNormalizationError(str(exc)) from exc
+    report = SeriesNormalizationReport(
+        series_id=spec.series_id,
+        raw_records=len(batch.records),
+        normalized_records=len(frame),
+        missing_value_records=missing_values,
+        initial_releases=len(frame),
+        revisions=0,
+        raw_hash=batch.raw_hash,
+    )
+    return frame, report
+
+
 def normalize_batches(
     batches: dict[str, RawMacroBatch],
     registry: MacroRegistry,
@@ -277,7 +431,9 @@ def normalize_batches(
         except KeyError as exc:
             raise MacroNormalizationError(f"unknown raw batch series: {series_id}") from exc
         batch = batches[series_id]
-        if spec.source is SourceKind.FRED_ALFRED:
+        if spec.vintage_policy == "release_aware_latest_vintage":
+            frame, report = normalize_latest_batch(batch, spec, run_id=run_id)
+        elif spec.source is SourceKind.FRED_ALFRED:
             frame, report = normalize_alfred_batch(batch, spec, run_id=run_id)
         else:
             raise MacroNormalizationError(

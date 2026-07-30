@@ -1,141 +1,107 @@
-# Macro MVP — estado transitorio y soporte ALFRED
+# Macro MVP — contrato congelado de Fase 3
 
-## Alcance de la Fase 3
+## Alcance aprobado
 
-La Fase 3 está en realineación conforme al nuevo `AGENTS.md` y la ADR 0003
-propuesta. El objetivo obligatorio será seleccionar exactamente 15 variables y
-producir tres datasets separados en frecuencia nativa:
+La ADR 0003 está aceptada. La Fase 3 congela 15 variables entre
+`2010-01-01` y `2026-01-23`:
 
-- global;
-- Energy;
-- Utilities.
+- cinco globales;
+- cinco Energy;
+- cinco Utilities.
 
-La Fase 3 no genera datos diarios, no mezcla macro con fundamentales y no
-implementa modelos. La lista definitiva aún no está aprobada y
-`configs/data/macro_mvp.yaml` no debe modificarse hasta esa aprobación.
+El modo obligatorio es `release_aware_latest_vintage`. Conserva la historia
+oficial actual y deriva disponibilidad mediante el lag conservador aprobado en
+el registry. Esta representación no es un panel PIT estricto porque los valores
+latest-vintage pueden contener revisiones posteriores.
 
-## Soporte técnico `strict_historical_vintages`
+La Fase 3 mantiene la frecuencia semanal, mensual o trimestral de cada fuente.
+No interpola, no genera calendario diario y no integra fundamentales.
 
-La corrección FRED/ALFRED ya validada se conserva como modo opcional futuro. El
-cliente:
+## Registry
 
-1. valida primero el código mediante `fred/series`;
-2. pagina el historial mediante `fred/series/vintagedates`;
-3. recupera snapshots con `output_type=2` en lotes inferiores al límite
-   oficial JSON;
-4. interpreta las claves dinámicas `<SERIES_ID>_YYYYMMDD`;
-5. usa `output_type=4` con real-time period explícito para identificar la
-   primera publicación;
-6. deriva eventos de revisión solo cuando cambia el valor;
-7. no guarda la respuesta raw ni la API key;
-8. usa la `vintage_date` original como fecha de disponibilidad;
-9. por ser una fecha sin hora, hace el dato disponible al final de ese día en
-   `America/New_York` y lo almacena en UTC;
-10. conserva publicación inicial, revisiones, valor anterior y lineage;
-11. contabiliza los valores ausentes de fuente (`"."`) sin imputarlos.
+`configs/data/macro_mvp.yaml` contiene exactamente las 15 filas aprobadas,
+incluidos:
 
-`output_type=2` y `output_type=3` no usan el esquema fila
-`date/value/realtime_start`: cada vintage aparece como una clave dinámica. El
-parser soporta ambos esquemas, pero la descarga productiva usa
-`output_type=2` porque permite reconstruir snapshots y revisiones sin
-ambigüedad.
+- grupo;
+- fuente y código;
+- endpoint, campo y facets EIA;
+- frecuencia y unidad;
+- semántica económica;
+- transformación futura;
+- constraint de agregación;
+- política y días de lag;
+- precisión de disponibilidad;
+- vintage policy.
 
-Este soporte no es un requisito bloqueante del taller. El modo obligatorio
-propuesto es `release_aware_latest_vintage`, que deberá declarar de forma
-explícita que no reconstruye necesariamente primeras publicaciones históricas.
+El loader exige:
+
+- 15 entradas habilitadas;
+- distribución 5/5/5;
+- mezcla 4 semanales, 9 mensuales y 2 trimestrales;
+- ausencia de frecuencia diaria;
+- endpoints y facets para toda entrada EIA.
+
+## Fuentes
+
+FRED usa el cliente ya validado para:
+
+1. validar cada código mediante `fred/series`;
+2. descargar el historial actual con `fred/series/observations`,
+   `output_type=1`;
+3. tratar `"."` como missing;
+4. no usar el `realtime_start` top-level como disponibilidad histórica.
+
+EIA usa un adapter genérico dirigido por configuración:
+
+1. valida metadata de la hoja API v2;
+2. valida frecuencia, campo y nombres de facets;
+3. consulta `/data/` con filtros explícitos;
+4. ordena por `period`;
+5. pagina con `offset` y `length` hasta `response.total`;
+6. rechaza duplicados lógicos;
+7. no registra `EIA_API_KEY`.
+
+## Disponibilidad
+
+Cada serie utiliza:
+
+```text
+fixed_calendar_days_after_reference_end
+```
+
+La fecha inferida se asigna conservadoramente al final del día
+`America/New_York` y se almacena en UTC. Las filas cuya disponibilidad supera
+el cutoff `2026-01-23` no entran en los datasets certificados.
+
+## Outputs
+
+El comando:
+
+```powershell
+python -m synthfinance.cli build-macro-mvp
+```
+
+escribe únicamente en el directorio local ignorado:
+
+- `macro_global_native.parquet`;
+- `macro_energy_native.parquet`;
+- `macro_utilities_native.parquet`;
+- `macro_native_quality.json`;
+- `macro_native_manifest.json`.
+
+El quality report registra por variable filas, cobertura, frecuencia, unidad,
+nulos, duplicados, huecos, disponibilidad y warnings. El manifest conserva
+hashes, shapes, IDs y versiones sin rutas personales ni secretos.
+
+## Soporte opcional `strict_historical_vintages`
+
+El cliente FRED/ALFRED corregido permanece disponible como extensión futura.
+Pagina vintage dates, interpreta claves dinámicas de `output_type=2`, utiliza
+`output_type=4` para primeras publicaciones y deriva revisiones. No es un gate
+del taller y no se ejecuta al construir los tres datasets nativos.
 
 Documentación primaria:
 
 - [FRED series observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
 - [ALFRED real-time periods](https://fred.stlouisfed.org/docs/api/fred/realtime_period.html)
 - [EIA API v2](https://www.eia.gov/opendata/documentation.php)
-- [Baker Hughes North America rig count](https://rigcount.bakerhughes.com/na-rig-count/)
-- [BEA API](https://apps.bea.gov/api/signup/)
-
-## Estado del registro histórico
-
-El registro actual contiene 18 conceptos del diseño anterior. No es la lista
-futura de 15 y no está autorizado cambiarlo todavía. En ese registro aparecen
-como habilitadas:
-
-- semanales: `initial_jobless_claims`,
-  `commercial_crude_stocks_ex_spr`, `crude_field_production`,
-  `refinery_utilization`, `gasoline_stocks`;
-- mensuales: `core_cpi`, `industrial_production`,
-  `capacity_utilization`, `nonfarm_payrolls`;
-- trimestral: `real_gdp`.
-
-Y aparecen como bloqueadas:
-
-- `working_natural_gas_storage`;
-- `oil_gas_rig_count`;
-- `energy_ppi`;
-- `retail_sales`;
-- `natural_gas_production`;
-- `retail_electricity_sales`;
-- `average_retail_electricity_price`;
-- `energy_utilities_value_added`.
-
-Los bloqueos y posibles decisiones futuras se justifican en
-`docs/DECISIONS/0002-macro-mvp-blocked-series.md`. La ADR 0003 documenta la
-realineación posterior. Ninguna serie puede activarse o sustituirse
-silenciosamente.
-
-La validación live confirmó que seis códigos FRED son válidos:
-
-- `ICSA`;
-- `CPILFESL`;
-- `INDPRO`;
-- `TCU`;
-- `PAYEMS`;
-- `GDPC1`.
-
-Y que cuatro códigos configurados como FRED no existen en ese servicio:
-
-- `WCESTUS1`;
-- `WCRFPUS2`;
-- `WPULEUS3`;
-- `WGTSTUS1`.
-
-El mismo texto puede identificar series legado de EIA, pero su uso requiere
-aprobar y validar la ruta EIA; no se considera una sustitución automática.
-
-## Ejecución
-
-Solo están autorizados los tests del soporte técnico existente:
-
-```powershell
-.\.venv\Scripts\python -m pytest
-```
-
-No se debe ejecutar live `build-macro-mvp`, descargar las 15 variables ni
-modificar configuración antes de aprobar la ADR y la selección.
-
-## Artefactos del flujo anterior
-
-La prueba técnica anterior podía escribir:
-
-- `macro_observations_pit.parquet`;
-- `macro_daily_state_pit.parquet`;
-- `macro_mvp_audit.json`;
-- `macro_mvp_manifest.json`.
-
-Los JSON contienen hashes, conteos, cobertura, revisiones, fallos y nombres
-relativos de archivo. No contienen claves, contenido raw ni rutas personales.
-Los artefactos derivados están ignorados por Git.
-
-No existe ninguno de estos outputs tras la validación live. No son los
-productos obligatorios de la Fase 3 realineada.
-
-## Próxima decisión
-
-La única siguiente acción es revisar la ADR 0003 y seleccionar exactamente las
-15 variables usando `docs/MACRO_VARIABLE_CANDIDATES.md`. Solo después se podrá
-definir el contrato nativo, adaptar la configuración y construir:
-
-- `global_native.parquet`;
-- `energy_native.parquet`;
-- `utilities_native.parquet`;
-- quality report;
-- manifest;
-- snapshots compartibles.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
@@ -59,6 +60,9 @@ class MacroFeatureSpec(BaseModel):
     display_name: str = Field(min_length=1)
     source: SourceKind
     source_code: str | None
+    source_endpoint: str | None = None
+    source_data_field: str = Field(default="value", min_length=1)
+    source_facets: dict[str, str] = Field(default_factory=dict)
     native_frequency: NativeFrequency
     variable_type: VariableType
     sector_scope: str = Field(min_length=1)
@@ -69,6 +73,9 @@ class MacroFeatureSpec(BaseModel):
     aggregation_constraint: str = Field(min_length=1)
     bounds: Bounds
     release_lag_policy: str = Field(min_length=1)
+    release_lag_days: int = Field(ge=0)
+    availability_precision: Literal["inferred"]
+    vintage_policy: Literal["release_aware_latest_vintage"]
     tier: Literal["mvp"]
     enabled: bool
     blocked_reason: str | None
@@ -92,16 +99,26 @@ class MacroFeatureSpec(BaseModel):
                 raise ValueError("enabled entries require a resolved release_lag_policy")
         elif not self.blocked_reason:
             raise ValueError("disabled entries require blocked_reason")
+        if self.source is SourceKind.EIA:
+            if not self.source_endpoint:
+                raise ValueError("EIA entries require source_endpoint")
+            if not self.source_facets:
+                raise ValueError("EIA entries require source_facets")
+        elif self.source_endpoint is not None or self.source_facets:
+            raise ValueError("only EIA entries may define source_endpoint/source_facets")
         return self
 
 
 class MacroRegistry(BaseModel):
-    """Frozen collection of exactly seven weekly, nine monthly and two quarterly series."""
+    """Frozen collection of exactly 15 approved native-frequency series."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     registry_version: str = Field(min_length=1)
     description: str = Field(min_length=1)
+    period_start: date
+    period_end: date
+    vintage_policy: Literal["release_aware_latest_vintage"]
     entries: tuple[MacroFeatureSpec, ...]
 
     @model_validator(mode="after")
@@ -110,17 +127,29 @@ class MacroRegistry(BaseModel):
         if len(ids) != len(set(ids)):
             duplicates = sorted(series_id for series_id, count in Counter(ids).items() if count > 1)
             raise ValueError(f"duplicate series_id values: {duplicates}")
-        if len(self.entries) != 18:
-            raise ValueError(f"Macro MVP must contain exactly 18 entries; got {len(self.entries)}")
+        if self.period_start > self.period_end:
+            raise ValueError("period_start must be on or before period_end")
+        if len(self.entries) != 15:
+            raise ValueError(f"Macro MVP must contain exactly 15 entries; got {len(self.entries)}")
+        if any(not entry.enabled for entry in self.entries):
+            raise ValueError("all 15 frozen Macro MVP entries must be enabled")
+        group_counts = Counter(entry.sector_scope for entry in self.entries)
+        expected_groups = {"global": 5, "Energy": 5, "Utilities": 5}
+        if group_counts != expected_groups:
+            raise ValueError(f"Macro MVP group counts must be 5/5/5; got {dict(group_counts)}")
         counts = Counter(entry.native_frequency for entry in self.entries)
         expected = {
-            NativeFrequency.WEEKLY: 7,
+            NativeFrequency.WEEKLY: 4,
             NativeFrequency.MONTHLY: 9,
             NativeFrequency.QUARTERLY: 2,
         }
         if counts != expected:
             rendered = {frequency.value: count for frequency, count in counts.items()}
-            raise ValueError(f"Macro MVP frequency counts must be 7/9/2; got {rendered}")
+            raise ValueError(f"Macro MVP frequency counts must be 4/9/2; got {rendered}")
+        if NativeFrequency.DAILY in counts:
+            raise ValueError("daily series are forbidden in the native Macro MVP")
+        if any(entry.vintage_policy != self.vintage_policy for entry in self.entries):
+            raise ValueError("all entries must use the registry vintage_policy")
         return self
 
     @property

@@ -352,13 +352,6 @@ def build_macro_mvp(
             help="Destination; defaults to PROJECT_DATA_ROOT/processed/macro.",
         ),
     ] = None,
-    allow_partial: Annotated[
-        bool,
-        typer.Option(
-            "--allow-partial",
-            help="Allow failures among enabled series and preserve them in the audit.",
-        ),
-    ] = False,
     dry_run: Annotated[
         bool,
         typer.Option(
@@ -370,7 +363,7 @@ def build_macro_mvp(
         typer.Option("--json-output", help="Emit machine-readable JSON."),
     ] = False,
 ) -> None:
-    """Build PIT macro observations and civil-day last-known state."""
+    """Build the frozen global, Energy and Utilities native macro datasets."""
 
     settings = _load_or_exit(config)
     try:
@@ -416,7 +409,7 @@ def build_macro_mvp(
                 series_id: "enabled series is absent from the offline fixture"
                 for series_id in missing
             }
-            if failures and not allow_partial:
+            if failures:
                 rendered = ", ".join(missing)
                 raise MacroIngestError(
                     f"offline fixture omits enabled Macro MVP series: {rendered}"
@@ -425,14 +418,14 @@ def build_macro_mvp(
             batches, failures = fetch_enabled_batches(
                 registry,
                 credentials=credentials,
-                start=splits.train_start,
-                end=splits.test_end,
-                allow_partial=allow_partial,
+                start=registry.period_start,
+                end=registry.period_end,
+                allow_partial=False,
             )
         if not batches:
             raise MacroIngestError("no enabled Macro MVP series could be loaded")
         data_root = settings.paths.project_data_root or PROJECT_ROOT / "data"
-        selected_output_dir = output_dir or data_root / "processed" / "macro"
+        selected_output_dir = output_dir or data_root / "processed" / "macro" / "native"
         result = build_macro_mvp_artifacts(
             registry=registry,
             split_config=splits,
@@ -456,7 +449,7 @@ def build_macro_mvp(
         "status": result.manifest["status"],
         "run_id": result.manifest["run_id"],
         "files": result.manifest["files"],
-        "series": result.audit["series_summary"],
+        "series": result.quality["series_summary"],
         "dry_run": False,
     }
     if json_output:

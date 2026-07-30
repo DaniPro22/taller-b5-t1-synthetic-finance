@@ -67,12 +67,12 @@ def test_build_requires_complete_enabled_status_partition(tmp_path: Path) -> Non
     assert not (tmp_path / "macro").exists()
 
 
-def test_build_rejects_source_availability_after_test_horizon(tmp_path: Path) -> None:
-    with pytest.raises(MacroBuildError, match="after test_end"):
+def test_build_refuses_to_certify_any_failed_series(tmp_path: Path) -> None:
+    with pytest.raises(MacroBuildError, match="cannot certify"):
         build_macro_mvp_artifacts(
             registry=load_macro_registry(),
             split_config=_splits(),
-            batches={"initial_jobless_claims": _batch(realtime_start="2025-01-02")},
+            batches={"initial_jobless_claims": _batch()},
             failures=_other_enabled_failures(),
             output_dir=tmp_path / "macro",
             contract_version="0.1.0",

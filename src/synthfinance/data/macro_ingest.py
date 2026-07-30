@@ -19,6 +19,7 @@ from urllib.request import Request, urlopen
 from dotenv import dotenv_values
 
 from synthfinance.data.registry import MacroFeatureSpec, MacroRegistry, SourceKind
+from synthfinance.data.schemas import NativeFrequency
 from synthfinance.settings import PROJECT_ROOT
 
 FRED_API_ROOT = "https://api.stlouisfed.org/fred"
@@ -505,6 +506,65 @@ class FredVintageAdapter:
             },
         )
 
+    def fetch_latest(
+        self,
+        spec: MacroFeatureSpec,
+        *,
+        start: date,
+        end: date,
+    ) -> RawMacroBatch:
+        """Fetch the current official history without reconstructing ALFRED vintages."""
+
+        if spec.source is not self.source_kind or not spec.enabled or not spec.source_code:
+            raise MacroIngestError(f"FRED adapter cannot consume registry entry {spec.series_id}")
+        if spec.vintage_policy != "release_aware_latest_vintage":
+            raise MacroIngestError(
+                f"FRED latest adapter cannot consume vintage_policy={spec.vintage_policy}"
+            )
+        if not self._api_key:
+            raise MacroIngestError("FRED_API_KEY is required for enabled FRED series")
+        metadata = self._validate_series(spec)
+        records, pages = self._fetch_observation_pages(
+            spec,
+            output_type=1,
+            observation_start=start,
+            observation_end=end,
+        )
+        if not records:
+            raise MacroIngestError(
+                f"fred/series/observations returned no history for {spec.series_id}"
+            )
+        return RawMacroBatch.create(
+            series_id=spec.series_id,
+            source="FRED",
+            source_code=spec.source_code,
+            source_dataset="fred/series + observations output_type=1 latest vintage",
+            records=records,
+            request_metadata={
+                "adapter": "fred_release_aware_latest_vintage_v1",
+                "series_endpoint": FRED_SERIES_URL,
+                "observations_endpoint": FRED_OBSERVATIONS_URL,
+                "series_metadata": {
+                    key: metadata.get(key)
+                    for key in (
+                        "id",
+                        "title",
+                        "frequency",
+                        "units",
+                        "seasonal_adjustment",
+                        "observation_start",
+                        "observation_end",
+                    )
+                },
+                "observation_start": start.isoformat(),
+                "observation_end": end.isoformat(),
+                "observation_pages": pages,
+                "observation_count": len(records),
+                "output_type": 1,
+                "vintage_policy": spec.vintage_policy,
+            },
+        )
+
 
 def parse_fred_observations(
     payload: Mapping[str, Any],
@@ -568,9 +628,10 @@ def parse_fred_observations(
 
 
 class EiaV2Adapter:
-    """Fetch EIA API v2 rows only when release timestamps are explicitly available."""
+    """Configuration-driven EIA API v2 adapter with validated pagination."""
 
     source_kind = SourceKind.EIA
+    default_page_size = 5000
 
     def __init__(
         self,
@@ -578,10 +639,72 @@ class EiaV2Adapter:
         api_key: str | None,
         transport: JsonTransport | None = None,
         timeout_seconds: float = 30.0,
+        page_size: int = default_page_size,
     ) -> None:
+        if not 1 <= page_size <= 5000:
+            raise ValueError("page_size must be between 1 and 5000")
         self._api_key = api_key
         self._transport = transport or UrlLibJsonTransport()
         self._timeout_seconds = timeout_seconds
+        self._page_size = page_size
+
+    def _request(
+        self,
+        url: str,
+        public_params: Mapping[str, str | int],
+    ) -> Mapping[str, Any]:
+        assert self._api_key is not None
+        return self._transport.get_json(
+            url,
+            {**public_params, "api_key": self._api_key},
+            timeout_seconds=self._timeout_seconds,
+        )
+
+    @staticmethod
+    def _period(value: date, frequency: NativeFrequency) -> str:
+        if frequency is NativeFrequency.WEEKLY:
+            return value.isoformat()
+        if frequency is NativeFrequency.MONTHLY:
+            return value.strftime("%Y-%m")
+        if frequency is NativeFrequency.QUARTERLY:
+            return f"{value.year}-Q{((value.month - 1) // 3) + 1}"
+        raise MacroIngestError(f"EIA native daily data is outside the Macro MVP: {frequency}")
+
+    @staticmethod
+    def _validate_metadata(
+        spec: MacroFeatureSpec,
+        payload: Mapping[str, Any],
+    ) -> None:
+        response = payload.get("response")
+        if not isinstance(response, dict):
+            raise MacroIngestError(f"EIA metadata for {spec.series_id} lacks response")
+        frequencies = response.get("frequency")
+        frequency_ids = (
+            {row.get("id") for row in frequencies if isinstance(row, dict)}
+            if isinstance(frequencies, list)
+            else set()
+        )
+        if spec.native_frequency.value not in frequency_ids:
+            raise MacroIngestError(
+                f"EIA metadata for {spec.series_id} does not allow "
+                f"frequency={spec.native_frequency.value}"
+            )
+        data_fields = response.get("data")
+        if not isinstance(data_fields, dict) or spec.source_data_field not in data_fields:
+            raise MacroIngestError(
+                f"EIA metadata for {spec.series_id} lacks data field {spec.source_data_field!r}"
+            )
+        facets = response.get("facets")
+        facet_ids = (
+            {row.get("id") for row in facets if isinstance(row, dict)}
+            if isinstance(facets, list)
+            else set()
+        )
+        missing_facets = sorted(set(spec.source_facets).difference(facet_ids))
+        if missing_facets:
+            raise MacroIngestError(
+                f"EIA metadata for {spec.series_id} lacks facets: {missing_facets}"
+            )
 
     def fetch(
         self,
@@ -596,29 +719,76 @@ class EiaV2Adapter:
             raise MacroIngestError(f"EIA adapter cannot consume registry entry {spec.series_id}")
         if not self._api_key:
             raise MacroIngestError("EIA_API_KEY is required for enabled EIA series")
-        route = spec.source_code.lstrip("/")
-        endpoint = f"{EIA_API_ROOT}/{route}"
-        public_params: dict[str, str | int] = {
-            "start": start.isoformat(),
-            "end": end.isoformat(),
-            "offset": 0,
-            "length": 5000,
+        if not spec.source_endpoint:
+            raise MacroIngestError(f"EIA registry entry lacks endpoint: {spec.series_id}")
+        route = spec.source_endpoint.strip("/")
+        metadata_endpoint = f"{EIA_API_ROOT}/{route}/"
+        data_endpoint = f"{metadata_endpoint}data/"
+        metadata = self._request(metadata_endpoint, {})
+        self._validate_metadata(spec, metadata)
+        base_params: dict[str, str | int] = {
+            "frequency": spec.native_frequency.value,
+            "data[0]": spec.source_data_field,
+            "start": self._period(start, spec.native_frequency),
+            "end": self._period(end, spec.native_frequency),
+            "sort[0][column]": "period",
+            "sort[0][direction]": "asc",
         }
-        payload = self._transport.get_json(
-            endpoint,
-            {**public_params, "api_key": self._api_key},
-            timeout_seconds=self._timeout_seconds,
-        )
-        response = payload.get("response")
-        records = response.get("data") if isinstance(response, dict) else None
-        if not isinstance(records, list) or any(not isinstance(row, dict) for row in records):
-            raise MacroIngestError(f"EIA response for {spec.series_id} lacks response.data")
-        missing_release = [row for row in records if not row.get("release_at_ts")]
-        if missing_release:
+        for facet, value in sorted(spec.source_facets.items()):
+            base_params[f"facets[{facet}][]"] = value
+
+        records: list[dict[str, Any]] = []
+        offset = 0
+        pages = 0
+        expected_total: int | None = None
+        while True:
+            page_params = {
+                **base_params,
+                "offset": offset,
+                "length": self._page_size,
+            }
+            payload = self._request(data_endpoint, page_params)
+            response = payload.get("response")
+            page = response.get("data") if isinstance(response, dict) else None
+            raw_total = response.get("total") if isinstance(response, dict) else None
+            if not isinstance(page, list) or any(not isinstance(row, dict) for row in page):
+                raise MacroIngestError(f"EIA response for {spec.series_id} lacks response.data")
+            try:
+                total = int(raw_total)
+            except (TypeError, ValueError) as exc:
+                raise MacroIngestError(
+                    f"EIA response for {spec.series_id} lacks integer-compatible total"
+                ) from exc
+            if expected_total is None:
+                expected_total = total
+            elif total != expected_total:
+                raise MacroIngestError(
+                    f"EIA pagination total changed for {spec.series_id}: "
+                    f"{expected_total} -> {total}"
+                )
+            pages += 1
+            records.extend(dict(row) for row in page)
+            if len(records) >= total:
+                break
+            if not page:
+                raise MacroIngestError(f"EIA pagination stalled for {spec.series_id}")
+            offset += len(page)
+        if expected_total != len(records):
             raise MacroIngestError(
-                f"EIA response for {spec.series_id} has {len(missing_release)} rows without "
-                "release_at_ts; PIT normalization is forbidden"
+                f"EIA pagination count mismatch for {spec.series_id}: "
+                f"expected {expected_total}, got {len(records)}"
             )
+        if not records:
+            raise MacroIngestError(f"EIA returned no rows for {spec.series_id}")
+        logical_keys = [
+            (
+                str(row.get("period")),
+                *(str(row.get(facet)) for facet in sorted(spec.source_facets)),
+            )
+            for row in records
+        ]
+        if len(logical_keys) != len(set(logical_keys)):
+            raise MacroIngestError(f"EIA returned duplicate logical rows for {spec.series_id}")
         return RawMacroBatch.create(
             series_id=spec.series_id,
             source="EIA",
@@ -626,9 +796,15 @@ class EiaV2Adapter:
             source_dataset=f"EIA API v2 {route}",
             records=records,
             request_metadata={
-                "endpoint": endpoint,
-                "params": public_params,
+                "adapter": "eia_api_v2_release_aware_latest_vintage_v1",
+                "metadata_endpoint": metadata_endpoint,
+                "data_endpoint": data_endpoint,
+                "params": base_params,
+                "page_size": self._page_size,
+                "pages": pages,
+                "response_total": expected_total,
                 "response_count": len(records),
+                "vintage_policy": spec.vintage_policy,
             },
         )
 
@@ -698,7 +874,11 @@ def fetch_enabled_batches(
             failures[spec.series_id] = f"no adapter implemented for source={spec.source.value}"
             continue
         try:
-            batches[spec.series_id] = adapter.fetch(spec, start=start, end=end)
+            if spec.source is SourceKind.FRED_ALFRED:
+                assert isinstance(adapter, FredVintageAdapter)
+                batches[spec.series_id] = adapter.fetch_latest(spec, start=start, end=end)
+            else:
+                batches[spec.series_id] = adapter.fetch(spec, start=start, end=end)
         except MacroIngestError as exc:
             failures[spec.series_id] = str(exc)
     if failures and not allow_partial:

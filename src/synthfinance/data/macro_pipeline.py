@@ -1,9 +1,11 @@
-"""Orchestrate reproducible Macro MVP canonical artifacts and audit evidence."""
+"""Build the frozen native-frequency Macro MVP datasets and audit evidence."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -11,27 +13,24 @@ from typing import Any
 import pandas as pd
 
 from synthfinance.data.macro_ingest import RawMacroBatch
-from synthfinance.data.macro_normalize import (
-    NormalizedMacroData,
-    build_macro_daily_state,
-    normalize_batches,
-)
+from synthfinance.data.macro_normalize import NormalizedMacroData, normalize_batches
 from synthfinance.data.pit import conservative_date_available_at
 from synthfinance.data.registry import MacroRegistry, macro_registry_hash
+from synthfinance.data.schemas import NativeFrequency
 from synthfinance.data.splits import ChronologicalSplitConfig
 
 
 class MacroBuildError(RuntimeError):
-    """Raised when Macro MVP artifacts cannot be built atomically enough for audit."""
+    """Raised when native Macro MVP artifacts cannot be certified."""
 
 
 @dataclass(frozen=True)
 class MacroBuildResult:
-    """In-memory result plus the machine-readable manifest written to disk."""
+    """Certified in-memory datasets plus quality and manifest documents."""
 
     observations: pd.DataFrame
-    daily_state: pd.DataFrame
-    audit: dict[str, Any]
+    native_datasets: dict[str, pd.DataFrame]
+    quality: dict[str, Any]
     manifest: dict[str, Any]
 
 
@@ -73,56 +72,108 @@ def macro_run_id(
     return f"macro-mvp-{_canonical_hash(identity)[:16]}"
 
 
-def _coverage(
+def _gap_count(reference_end: pd.Series, frequency: NativeFrequency) -> int:
+    dates = pd.DatetimeIndex(pd.to_datetime(reference_end).drop_duplicates().sort_values())
+    if len(dates) < 2:
+        return 0
+    if frequency is NativeFrequency.WEEKLY:
+        expected = pd.date_range(dates.min(), dates.max(), freq="7D")
+        return len(expected.difference(dates))
+    period_frequency = {
+        NativeFrequency.MONTHLY: "M",
+        NativeFrequency.QUARTERLY: "Q",
+    }.get(frequency)
+    if period_frequency is None:
+        raise MacroBuildError(f"daily frequency is forbidden: {frequency.value}")
+    observed = dates.to_period(period_frequency)
+    expected = pd.period_range(observed.min(), observed.max(), freq=period_frequency)
+    return len(expected.difference(observed))
+
+
+def _quality_entries(
     normalized: NormalizedMacroData,
+    observations: pd.DataFrame,
     registry: MacroRegistry,
-    failures: dict[str, str],
 ) -> list[dict[str, Any]]:
-    observations = normalized.observations
     reports = {report.series_id: report for report in normalized.reports}
     entries: list[dict[str, Any]] = []
     for spec in registry.entries:
-        if not spec.enabled:
-            entries.append(
-                {
-                    "series_id": spec.series_id,
-                    "status": "blocked",
-                    "source": spec.source.value,
-                    "source_code": spec.source_code,
-                    "reason": spec.blocked_reason,
-                    "rows": 0,
-                }
-            )
-            continue
-        if spec.series_id in failures:
-            entries.append(
-                {
-                    "series_id": spec.series_id,
-                    "status": "fetch_failed",
-                    "source": spec.source.value,
-                    "source_code": spec.source_code,
-                    "reason": failures[spec.series_id],
-                    "rows": 0,
-                }
-            )
-            continue
         series = observations.loc[observations["series_id"] == spec.series_id]
+        if series.empty:
+            raise MacroBuildError(f"{spec.series_id}: no observations survive the frozen cutoff")
         report = reports[spec.series_id]
+        nulls = int(series["value"].isna().sum())
+        duplicates = int(series.duplicated(["series_id", "reference_end"]).sum())
+        gaps = _gap_count(series["reference_end"], spec.native_frequency)
+        warnings: list[str] = []
+        if report.missing_value_records:
+            warnings.append(f"{report.missing_value_records} source value(s) were missing")
+        if gaps:
+            warnings.append(f"{gaps} native period(s) are absent inside observed coverage")
+        first_reference = series["reference_end"].min()
+        last_reference = series["reference_end"].max()
+        if first_reference > registry.period_start:
+            warnings.append(
+                f"coverage starts on {first_reference.isoformat()}, after frozen period_start"
+            )
+        if last_reference < registry.period_end:
+            warnings.append(
+                f"latest available reference is {last_reference.isoformat()}, before period_end"
+            )
         entries.append(
             {
                 "series_id": spec.series_id,
-                "status": "normalized",
+                "display_name": spec.display_name,
+                "group": spec.sector_scope,
+                "status": "validated",
                 "source": spec.source.value,
                 "source_code": spec.source_code,
                 "rows": len(series),
-                "reference_start": series["reference_start"].min().isoformat(),
-                "reference_end": series["reference_end"].max().isoformat(),
-                "available_start": series["available_at_ts"].min().isoformat(),
-                "available_end": series["available_at_ts"].max().isoformat(),
-                **report.to_dict(),
+                "coverage_start": first_reference.isoformat(),
+                "coverage_end": last_reference.isoformat(),
+                "native_frequency": spec.native_frequency.value,
+                "unit": spec.unit,
+                "nulls": nulls,
+                "duplicates": duplicates,
+                "gaps": gaps,
+                "availability_method": spec.release_lag_policy,
+                "release_lag_days": spec.release_lag_days,
+                "availability_precision": spec.availability_precision,
+                "vintage_policy": spec.vintage_policy,
+                "raw_records": report.raw_records,
+                "raw_missing_values": report.missing_value_records,
+                "interpolated_rows": 0,
+                "warnings": warnings,
             }
         )
     return entries
+
+
+def _native_datasets(
+    observations: pd.DataFrame,
+    registry: MacroRegistry,
+) -> dict[str, pd.DataFrame]:
+    mapping = {
+        "global": "macro_global_native.parquet",
+        "Energy": "macro_energy_native.parquet",
+        "Utilities": "macro_utilities_native.parquet",
+    }
+    datasets: dict[str, pd.DataFrame] = {}
+    for group, filename in mapping.items():
+        frame = observations.loc[observations["sector_scope"] == group].copy()
+        expected_ids = {
+            entry.series_id for entry in registry.entries if entry.sector_scope == group
+        }
+        observed_ids = set(frame["series_id"])
+        if observed_ids != expected_ids or len(observed_ids) != 5:
+            raise MacroBuildError(
+                f"{group}: expected five isolated series, got {sorted(observed_ids)}"
+            )
+        if (frame["native_frequency"] == NativeFrequency.DAILY.value).any():
+            raise MacroBuildError(f"{group}: daily rows are forbidden in native outputs")
+        frame["is_interpolated"] = False
+        datasets[filename] = frame.reset_index(drop=True)
+    return datasets
 
 
 def build_macro_mvp_artifacts(
@@ -135,7 +186,7 @@ def build_macro_mvp_artifacts(
     contract_version: str,
     project_config_hash: str,
 ) -> MacroBuildResult:
-    """Normalize, validate and persist canonical Parquet plus JSON audit artifacts."""
+    """Normalize, validate and atomically persist the five approved native artifacts."""
 
     enabled = {entry.series_id for entry in registry.enabled_entries}
     loaded = set(batches)
@@ -144,6 +195,10 @@ def build_macro_mvp_artifacts(
         raise MacroBuildError(
             "loaded and failed series must form a disjoint partition of enabled registry entries"
         )
+    if failures:
+        rendered = "; ".join(f"{key}: {value}" for key, value in sorted(failures.items()))
+        raise MacroBuildError(f"cannot certify Macro MVP with failed series: {rendered}")
+
     run_id = macro_run_id(
         registry=registry,
         split_config=split_config,
@@ -152,95 +207,115 @@ def build_macro_mvp_artifacts(
         contract_version=contract_version,
     )
     normalized = normalize_batches(batches, registry, run_id=run_id)
-    horizon_end = conservative_date_available_at(split_config.test_end)
-    beyond_horizon = normalized.observations["available_at_ts"] > horizon_end
-    if beyond_horizon.any():
+    observations = normalized.observations.copy()
+    observations = observations.loc[
+        (observations["reference_end"] >= registry.period_start)
+        & (observations["reference_end"] <= registry.period_end)
+    ].copy()
+    cutoff = conservative_date_available_at(registry.period_end)
+    observations = observations.loc[observations["available_at_ts"] <= cutoff].copy()
+    observations = observations.sort_values(
+        ["series_id", "available_at_ts", "reference_end"],
+        kind="stable",
+    ).reset_index(drop=True)
+    if set(observations["series_id"]) != enabled:
+        missing = sorted(enabled.difference(observations["series_id"]))
+        raise MacroBuildError(f"series absent after frozen period/availability cutoff: {missing}")
+
+    quality_entries = _quality_entries(normalized, observations, registry)
+    blocking_quality = [
+        entry
+        for entry in quality_entries
+        if entry["nulls"] or entry["duplicates"] or entry["interpolated_rows"]
+    ]
+    if blocking_quality:
         raise MacroBuildError(
-            f"{int(beyond_horizon.sum())} observation(s) became available after test_end"
+            "blocking quality violations: "
+            + ", ".join(str(entry["series_id"]) for entry in blocking_quality)
         )
-    daily_state = build_macro_daily_state(
-        normalized.observations,
-        registry,
-        split_config=split_config,
-    )
-    coverage = _coverage(normalized, registry, failures)
-    status = "BUILT_PARTIAL" if failures else "BUILT_WITH_BLOCKED_SERIES"
-    audit: dict[str, Any] = {
+    datasets = _native_datasets(observations, registry)
+    quality: dict[str, Any] = {
         "schema_version": "1.0",
+        "status": "CERTIFIED",
         "run_id": run_id,
-        "status": status,
         "contract_version": contract_version,
         "project_config_hash": project_config_hash,
         "registry_version": registry.registry_version,
         "registry_hash": macro_registry_hash(registry),
-        "split": split_config.model_dump(mode="json"),
+        "period_start": registry.period_start.isoformat(),
+        "period_end": registry.period_end.isoformat(),
+        "vintage_policy": registry.vintage_policy,
         "series_summary": {
-            "frozen_total": len(registry.entries),
-            "enabled": len(registry.enabled_entries),
-            "blocked": len(registry.blocked_entries),
-            "normalized": len(batches),
-            "fetch_failed": len(failures),
+            "total": 15,
+            "global": 5,
+            "Energy": 5,
+            "Utilities": 5,
+            "fetch_failed": 0,
         },
-        "series": coverage,
-        "canonical_rows": {
-            "macro_observations_pit": len(normalized.observations),
-            "macro_daily_state_pit": len(daily_state),
+        "invariants": {
+            "native_frequency_only": True,
+            "daily_rows": 0,
+            "interpolation": False,
+            "groups_are_separate": True,
+            "fundamentals_joined": False,
+            "availability_cutoff_applied": registry.period_end.isoformat(),
         },
-        "pit_policy": {
-            "availability_source": ("ALFRED vintage_date decoded from output_type=2 dynamic keys"),
-            "date_only_policy": "end_of_day America/New_York converted to UTC",
-            "invariant": "available_at_ts <= decision_timestamp",
-        },
+        "series": quality_entries,
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    observations_path = output_dir / "macro_observations_pit.parquet"
-    daily_state_path = output_dir / "macro_daily_state_pit.parquet"
-    audit_path = output_dir / "macro_mvp_audit.json"
-    manifest_path = output_dir / "macro_mvp_manifest.json"
+    manifest_name = "macro_native_manifest.json"
+    quality_name = "macro_native_quality.json"
     try:
-        normalized.observations.to_parquet(observations_path, index=False, engine="pyarrow")
-        daily_state.to_parquet(daily_state_path, index=False, engine="pyarrow")
-        audit_path.write_text(
-            json.dumps(audit, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
-        manifest: dict[str, Any] = {
-            "schema_version": "1.0",
-            "run_id": run_id,
-            "status": status,
-            "contract_version": contract_version,
-            "registry_hash": macro_registry_hash(registry),
-            "files": {
-                "macro_observations_pit": {
-                    "path": observations_path.name,
-                    "rows": len(normalized.observations),
-                    "columns": len(normalized.observations.columns),
-                    "sha256": _file_sha256(observations_path),
+        with tempfile.TemporaryDirectory(prefix=".macro-native-", dir=output_dir) as temporary:
+            temporary_dir = Path(temporary)
+            file_entries: dict[str, Any] = {}
+            for filename, frame in datasets.items():
+                path = temporary_dir / filename
+                frame.to_parquet(path, index=False, engine="pyarrow")
+                file_entries[filename] = {
+                    "path": filename,
+                    "rows": len(frame),
+                    "columns": len(frame.columns),
+                    "sha256": _file_sha256(path),
+                    "series": sorted(frame["series_id"].unique().tolist()),
+                }
+            quality_path = temporary_dir / quality_name
+            quality_path.write_text(
+                json.dumps(quality, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            file_entries[quality_name] = {
+                "path": quality_name,
+                "sha256": _file_sha256(quality_path),
+            }
+            manifest: dict[str, Any] = {
+                "schema_version": "1.0",
+                "status": "CERTIFIED",
+                "run_id": run_id,
+                "contract_version": contract_version,
+                "registry_hash": macro_registry_hash(registry),
+                "period_start": registry.period_start.isoformat(),
+                "period_end": registry.period_end.isoformat(),
+                "vintage_policy": registry.vintage_policy,
+                "files": {
+                    **file_entries,
+                    manifest_name: {"path": manifest_name},
                 },
-                "macro_daily_state_pit": {
-                    "path": daily_state_path.name,
-                    "rows": len(daily_state),
-                    "columns": len(daily_state.columns),
-                    "sha256": _file_sha256(daily_state_path),
-                },
-                "audit": {
-                    "path": audit_path.name,
-                    "sha256": _file_sha256(audit_path),
-                },
-                "manifest": {"path": manifest_path.name},
-            },
-        }
-        manifest_path.write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+            }
+            manifest_path = temporary_dir / manifest_name
+            manifest_path.write_text(
+                json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            for filename in (*datasets, quality_name, manifest_name):
+                os.replace(temporary_dir / filename, output_dir / filename)
     except (OSError, ImportError, ValueError) as exc:
-        raise MacroBuildError(f"cannot write Macro MVP artifacts: {exc}") from exc
+        raise MacroBuildError(f"cannot write native Macro MVP artifacts: {exc}") from exc
 
     return MacroBuildResult(
-        observations=normalized.observations,
-        daily_state=daily_state,
-        audit=audit,
+        observations=observations,
+        native_datasets=datasets,
+        quality=quality,
         manifest=manifest,
     )
