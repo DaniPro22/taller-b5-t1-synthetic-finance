@@ -1,25 +1,20 @@
 # Siguiente acción autorizada
 
-> Abrir la PR de la Fase 3 desde `feature/common-macro-mvp` contra `develop`,
-> revisar la evidencia de certificación y esperar aprobación.
+> Abrir y revisar la PR de Fase 4 contra develop. Tras CI verde y merge,
+> iniciar la Fase 5 de precios de mercado y targets.
 
-## Alcance permitido
+## Alcance inmediato
 
-- abrir la PR de la Fase 3;
-- revisar el registry congelado, el código, los tests y la documentación;
-- comunicar las shapes, hashes y advertencias de los outputs locales ignorados;
-- ejecutar de nuevo controles read-only si la revisión lo requiere.
+- abrir la PR de `feature/common-fundamentals` contra `develop`;
+- revisar registry, exportador, quality, manifest, muestra y documentación;
+- comprobar CI Linux y Windows;
+- fusionar únicamente tras aprobación humana.
 
-## No autorizado
+## No autorizado antes del merge
 
-- fusionar la PR;
-- iniciar la Fase 4;
-- integrar macro con fundamentales;
-- generar el panel diario;
-- implementar modelos generativos avanzados;
-- versionar datos, outputs, manifests generados o secretos.
-
-## Condición de parada
-
-Detenerse tras abrir y revisar la PR. La publicación de la rama no autoriza el
-merge ni el inicio de la Fase 4.
+- iniciar la Fase 5;
+- descargar precios o construir targets;
+- generar frecuencia diaria o panel as-of;
+- integrar macro y fundamentales;
+- implementar modelos generativos;
+- modificar los datos SEC originales.

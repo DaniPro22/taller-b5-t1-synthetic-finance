@@ -123,6 +123,54 @@ Modelo `FundamentalObservationPIT`. Clave lógica:
 `cik` es texto para preservar ceros iniciales. `period_end` describe el
 periodo contable y nunca sustituye a `available_at_ts`.
 
+### Fundamentales nativos de Fase 4
+
+Los outputs certificados son:
+
+```text
+fundamentals_energy_native.parquet
+fundamentals_utilities_native.parquet
+fundamentals_native_quality.json
+fundamentals_native_manifest.json
+```
+
+Los dos Parquet están en formato largo y frecuencia
+`quarterly_filing_event`. La clave lógica es:
+
+```text
+(ticker, cik, feature_id, period_end, available_at_ts, accession_number)
+```
+
+Esta clave preserva:
+
+- varias identidades CIK asociadas históricamente a un ticker;
+- varios filings del mismo periodo;
+- amendments;
+- restatements con distinta disponibilidad;
+- versiones con accessions diferentes.
+
+Semántica de versión:
+
+- `is_initial_publication`: primera versión temporal de feature y periodo;
+- `version_number`: orden por disponibilidad y accession;
+- `is_amendment`: form `/A` o lineage equivalente;
+- `is_restatement`: versión posterior con cambio de valor;
+- `previous_value`: valor conocido en la versión inmediatamente anterior.
+
+Los stocks usan el valor instantáneo al cierre trimestral. Los flujos usan
+exclusivamente la representación trimestral discreta normalizada
+`quarterly_*`; no se mezclan con YTD, annual, TTM o ratios. Para flujos,
+`period_start` es el inicio del trimestre normalizado; para stocks es nulo.
+
+Los flujos normalizados que dependen de dos filings conservan ambos accessions
+unidos por `|`. Solo se colapsan estados repetidos con clave completa y valor
+idéntico, declarados en quality. Nunca se deduplica por `period_end`.
+
+Los ausentes no se convierten en observaciones falsas: permanecen como
+coverage/gaps y futura máscara. No hay imputación, forward-fill, interpolación,
+winsorización o valor absoluto de capex. Validation/test son solo gate de
+viabilidad empresarial y no influyen en el ranking train-only.
+
 ## Uso
 
 ```python
@@ -133,7 +181,6 @@ record = MacroObservationPIT.model_validate(payload)
 validate_table(frame, "macro_observations_pit")
 ```
 
-La ADR 0003 y las 15 variables están aprobadas. La Fase 3 produce los tres
-datasets separados sin interpolación, relleno diario ni integración con
-fundamentales. La Fase 4 deberá producir la interfaz fundamental sin modificar
-los datos SEC fuente.
+Las Fases 3 y 4 producen cinco datasets nativos separados sin interpolación,
+relleno diario ni integración macro–fundamentales. La fuente SEC permanece
+externa, certificada e intacta.

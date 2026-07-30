@@ -297,4 +297,5 @@ def test_help_lists_commands_through_phase_3() -> None:
     assert "validate-config" in result.output
     assert "build-calendars" in result.output
     assert "build-macro-mvp" in result.output
+    assert "build-fundamentals-pilot" in result.output
     assert "train-generator" not in result.output

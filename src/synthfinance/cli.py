@@ -13,6 +13,21 @@ from pydantic import ValidationError
 
 from synthfinance import __version__
 from synthfinance.data.calendars import build_civil_calendar, build_nyse_calendar
+from synthfinance.data.fundamentals_adapter import (
+    FundamentalsSourceError,
+    resolve_sec_source_paths,
+    validate_certified_sec_source,
+)
+from synthfinance.data.fundamentals_pipeline import (
+    FundamentalsBuildError,
+    build_fundamentals_pilot_artifacts,
+)
+from synthfinance.data.fundamentals_registry import (
+    DEFAULT_FUNDAMENTALS_REGISTRY_PATH,
+    FundamentalsRegistryError,
+    fundamentals_registry_hash,
+    load_fundamentals_registry,
+)
 from synthfinance.data.macro_ingest import (
     MacroIngestError,
     fetch_enabled_batches,
@@ -450,6 +465,179 @@ def build_macro_mvp(
         "run_id": result.manifest["run_id"],
         "files": result.manifest["files"],
         "series": result.quality["series_summary"],
+        "dry_run": False,
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        typer.echo(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip())
+
+
+@app.command("build-fundamentals-pilot")
+def build_fundamentals_pilot(
+    config: Annotated[
+        Path,
+        typer.Option(
+            "--config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Project YAML configuration.",
+        ),
+    ] = DEFAULT_CONFIG_PATH,
+    registry_path: Annotated[
+        Path,
+        typer.Option(
+            "--registry",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Frozen fundamentals pilot registry YAML.",
+        ),
+    ] = DEFAULT_FUNDAMENTALS_REGISTRY_PATH,
+    split_config: Annotated[
+        Path,
+        typer.Option(
+            "--split-config",
+            exists=True,
+            file_okay=True,
+            dir_okay=False,
+            readable=True,
+            resolve_path=True,
+            help="Frozen chronological split YAML.",
+        ),
+    ] = DEFAULT_SPLIT_CONFIG_PATH,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+            help="Destination; defaults to PROJECT_DATA_ROOT/processed/fundamentals/native.",
+        ),
+    ] = None,
+    sample_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--sample-path",
+            file_okay=True,
+            dir_okay=False,
+            resolve_path=True,
+            help="Small shareable CSV; defaults to data/sample/fundamentals_pilot_sample.csv.",
+        ),
+    ] = None,
+    bundle_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--bundle-dir",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+            help="Ignored local handoff bundle destination.",
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Validate registry and source paths without writing."),
+    ] = False,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json-output", help="Emit machine-readable JSON."),
+    ] = False,
+) -> None:
+    """Build the frozen Energy and Utilities native filing-event datasets."""
+
+    settings = _load_or_exit(config)
+    try:
+        registry = load_fundamentals_registry(registry_path)
+        splits = load_split_config(split_config)
+        sec_config = PROJECT_ROOT / registry.source.source_config
+        paths = resolve_sec_source_paths(sec_config)
+        bundle = validate_certified_sec_source(paths, sec_config)
+    except (
+        FundamentalsRegistryError,
+        FundamentalsSourceError,
+        SplitConfigError,
+        ValidationError,
+    ) as exc:
+        typer.echo(f"Fundamentals pilot configuration error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    preview: dict[str, Any] = {
+        "status": "validated" if dry_run else "building",
+        "contract_version": settings.contract_version,
+        "registry_version": registry.registry_version,
+        "registry_hash": fundamentals_registry_hash(registry),
+        "selection": {
+            "companies": len(registry.companies),
+            "Energy": sum(item.sector == "Energy" for item in registry.companies),
+            "Utilities": sum(item.sector == "Utilities" for item in registry.companies),
+            "features": len(registry.features),
+        },
+        "source": {
+            "access_mode": "read_only",
+            "shape": list(bundle.interface.shape),
+            "allowlisted_features": len(bundle.feature_contract["trainable_feature_columns"]),
+        },
+        "dry_run": dry_run,
+    }
+    if dry_run:
+        if json_output:
+            typer.echo(json.dumps(preview, indent=2, sort_keys=True))
+        else:
+            typer.echo(yaml.safe_dump(preview, sort_keys=False, allow_unicode=True).rstrip())
+        return
+
+    data_root = settings.paths.project_data_root or PROJECT_ROOT / "data"
+    selected_output_dir = output_dir or data_root / "processed" / "fundamentals" / "native"
+    selected_sample_path = (
+        sample_path or PROJECT_ROOT / "data" / "sample" / "fundamentals_pilot_sample.csv"
+    )
+    selected_bundle_dir = (
+        bundle_dir
+        or data_root
+        / "processed"
+        / "fundamentals"
+        / "bundle"
+        / f"fundamentals-pilot-{registry.registry_version}"
+    )
+    try:
+        result = build_fundamentals_pilot_artifacts(
+            bundle=bundle,
+            registry=registry,
+            split_config=splits,
+            output_dir=selected_output_dir,
+            sample_path=selected_sample_path,
+            bundle_dir=selected_bundle_dir,
+            registry_path=registry_path,
+            contract_version=settings.contract_version,
+            project_config_hash=settings_hash(settings),
+        )
+    except (FundamentalsBuildError, FundamentalsSourceError) as exc:
+        typer.echo(f"Fundamentals pilot build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    payload = {
+        **preview,
+        "status": result.quality["status"],
+        "run_id": result.manifest["run_id"],
+        "files": result.manifest["files"],
+        "summary": result.quality["summary"],
+        "sample": {
+            "path": str(selected_sample_path.relative_to(PROJECT_ROOT))
+            if selected_sample_path.is_relative_to(PROJECT_ROOT)
+            else selected_sample_path.name,
+            "rows": len(result.sample),
+        },
+        "bundle": {
+            "directory": selected_bundle_dir.name,
+            "files": sorted(path.name for path in selected_bundle_dir.iterdir()),
+        },
         "dry_run": False,
     }
     if json_output:

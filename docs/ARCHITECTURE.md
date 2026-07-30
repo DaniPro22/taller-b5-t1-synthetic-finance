@@ -2,14 +2,15 @@
 
 ## Estado actual
 
-Las Fases 1 y 2 proporcionan infraestructura transversal y seguridad temporal.
-La Fase 3 está en realineación: el cliente ALFRED estricto está implementado y
-validado, pero los datasets macro nativos del taller todavía no existen.
+Las Fases 0–3 están fusionadas en `develop`. La Fase 4 está técnicamente
+certificada en su rama y pendiente de PR, CI y merge.
 
 ```text
 configs/project.yaml
 configs/splits/default.yaml
 configs/data/macro_mvp.yaml
+configs/data/fundamentals_pilot.yaml
+configs/data_sources/sec_fundamentals.yaml
         │
         ├──► settings.py ──► validate-config / doctor
         └──► data/
@@ -17,52 +18,53 @@ configs/data/macro_mvp.yaml
              ├── calendars.py ──► calendar_day / NYSE
              ├── pit.py ──► backward as-of + leakage gate
              ├── splits.py ──► train / embargo / validation / test
-             ├── registry.py ──► contrato histórico de 18 candidatas
-             ├── macro_ingest.py ──► soporte opcional ALFRED estricto
-             ├── macro_normalize.py ──► eventos ALFRED PIT opcionales
-             └── macro_pipeline.py ──► prueba técnica previa, no output vigente
+             ├── registry.py ──► registry macro 5/5/5
+             ├── macro_ingest.py ──► FRED latest + EIA v2
+             ├── macro_normalize.py
+             ├── macro_pipeline.py ──► tres datasets macro nativos
+             ├── fundamentals_adapter.py ──► seis artefactos SEC read-only
+             ├── fundamentals_selection.py ──► auditoría train-only
+             ├── fundamentals_registry.py ──► selección 6/6 × 10
+             └── fundamentals_pipeline.py ──► dos datasets filing-event
 ```
 
-El objetivo aprobado por `AGENTS.md` y propuesto en la ADR 0003 será producir,
-después de congelar exactamente 15 variables:
+## Flujo SEC autorizado
 
 ```text
-global_native.parquet
-energy_native.parquet
-utilities_native.parquet
+.env local + sec_fundamentals.yaml
+        │
+        ├── resolver siete rutas exactas, sin discovery
+        ├── validar Parquet/JSON, shapes, contrato, hashes y quality gates
+        ├── cargar únicamente 12 ticker/CIK y 10 columnas allowlisted
+        ├── resolver periodo, disponibilidad y accessions desde lineage
+        ├── preservar versiones, amendments y restatements
+        ├── separar Energy y Utilities
+        └── escribir Parquet + quality + manifest + muestra + bundle
 ```
 
-Los tres datasets conservarán frecuencia nativa y permanecerán separados hasta
-la construcción posterior del panel original.
+Parquet y JSON son la fuente primaria. DuckDB, el legado 3.181 × 24, tablas de
+auditoría y Parquet auxiliares permanecen fuera del flujo.
 
-La configuración se resuelve con precedencia:
-
-```text
-CLI > entorno del proceso > .env local > YAML > default seguro
-```
+La interfaz SEC es un estado PIT por evento. El exportador usa el lineage
+específico de cada feature para reconstruir observaciones nativas y colapsa
+solo estados repetidos con clave completa y valor idéntico. Los accessions
+múltiples de un flujo normalizado se conservan unidos por `|`.
 
 ## Límites
 
-- `doctor` no escribe archivos ni abre tablas fuente.
-- Los paths locales se obtienen de `.env`, nunca del código versionado.
-- Los datos SEC se consumirán mediante adaptadores read-only en la Fase 4.
-- Los calendarios no dependen de datos fuente y `build-calendars --dry-run` no
-  escribe archivos.
-- `build-macro-mvp --dry-run` valida el registro y presencia de credenciales
-  sin red ni escrituras.
-- La futura ingesta macro conservará snapshot raw o equivalente, metadata,
-  parámetros saneados y hash en rutas ignoradas. Nunca persistirá secretos.
-- `release_aware_latest_vintage` será el modo obligatorio del taller si se
-  acepta la ADR 0003. `strict_historical_vintages` queda como extensión
-  opcional y no bloqueante.
-- Toda unión PIT conserva el timestamp de disponibilidad emparejado para
-  auditoría.
-- La Fase 3 no genera estado diario ni integra macro con fundamentales.
-- TimeGAN, TimeVAE y difusión no se implementan antes del freeze común.
+- Las rutas locales solo existen en `.env`; documentación y manifests usan
+  rutas relativas o placeholders.
+- El adaptador no escribe en la raíz SEC y verifica hashes antes y después.
+- No hay búsqueda heurística ni sustitución de artefactos.
+- No se imputa, forward-fill, interpola, winsoriza ni corrige el signo.
+- No se mezclan quarterly, annual, YTD, TTM o ratios.
+- El ranking es train-only; validation/test son únicamente gate de viabilidad.
+- Los outputs completos y el bundle son locales e ignorados.
+- Solo la muestra SEC pública de 120 filas se versiona.
+- No se generan datos diarios, panel as-of ni joins macro–fundamentales.
+- Mercado, targets, Fase 5 y modelos avanzados siguen fuera de alcance.
 
-## Evolución prevista
+## Próxima frontera
 
-La siguiente modificación productiva solo podrá ocurrir después de aprobar la
-ADR 0003 y la lista de 15 variables. Cada fase añade módulos bajo
-`src/synthfinance/` sin redefinir la configuración, las seeds ni el logging.
-Cualquier decisión que cambie el contrato científico requiere una ADR.
+Abrir y revisar la PR de Fase 4 contra `develop`. Solo después de CI verde y
+merge puede comenzar la Fase 5 de precios de mercado y targets.

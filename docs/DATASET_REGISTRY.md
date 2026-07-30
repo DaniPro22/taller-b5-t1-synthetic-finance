@@ -1,27 +1,31 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-07-30
-- Fase actual: Fase 3 certificada localmente y pendiente de PR
-- Regla: los datos y outputs permanecen locales e ignorados; Git solo conserva
-  configuración, código, tests y documentación.
+- Fase actual: Fase 4 técnicamente certificada; pendiente de PR, CI y merge
+- Regla: datos completos y outputs permanecen locales e ignorados; Git
+  conserva configuración, código, tests, documentación y muestras pequeñas.
 
-| Dataset | Estado | Ruta canónica | Fuente | Cobertura/shape/hash | Modo de vintage | Snapshot | Manifest | Responsable | Siguiente validación |
-|---|---|---|---|---|---|---|---|---|---|
-| Interfaz fundamental SEC certificada | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR, producto certificado externo | 3.533 × 137; 2009-05-07–2026-01-23; SHA-256 `AC3FAF67AB971AAB49C44C3251B7E044E62F86579B34AF54E6DB1D7BDCAE1EE4` | event PIT certificado | Sí, externo; no versionado aquí | Sí, externo | responsable de la base | Revalidar read-only al iniciar Fase 4, no antes |
-| Contrato de features SEC | `CERTIFIED_READ_ONLY` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | pipeline SEC certificado | allowlist de 95 features | n/a | Sí, externo | Sí, externo | responsable de la base | Verificar hash y allowlist al iniciar Fase 4 |
-| Macro global nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_global_native.parquet` | FRED y fuentes oficiales subyacentes | 1.476 × 28; cinco series; SHA-256 `a75a7adb75b297e39058ce3ae34dc76b3503d9a0e178aed711006c85b7733e76` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
-| Macro Energy nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_energy_native.parquet` | EIA API v2 y FRED | 2.896 × 28; cinco series; SHA-256 `8e5836d73d4466cc49fd67e6de27019064b3e91448e7d0ab277f03aa5a572b18` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
-| Macro Utilities nativa | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_utilities_native.parquet` | EIA API v2, FRED y fuentes oficiales subyacentes | 825 × 28; cinco series; SHA-256 `be8d9241c9fbbc55ea41f93032ef8e344feb65bacc5c27f858f618427c9c7c26` | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, manifest local e ignorado | equipo B5-T1 | Revisión de PR de Fase 3 |
-| Quality macro nativo | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_native_quality.json` | pipeline común | status `CERTIFIED`; 15/15; 0 fallos, nulos, duplicados, interpolación y filas diarias | mismo registry `0.2.0` | Sí, local e ignorado | n/a | equipo B5-T1 | Revisar warnings en PR |
-| Manifest macro nativo | `CERTIFIED_LOCAL_IGNORED` | `data/processed/macro/native/macro_native_manifest.json` | pipeline común | cinco artefactos declarados; hashes y shapes de los tres Parquet | `release_aware_latest_vintage` | Sí, local e ignorado | Sí, local e ignorado | equipo B5-T1 | Revisar reproducibilidad en PR |
-| Validación ALFRED estricta en memoria | `TECHNICALLY_VALIDATED_NO_DATASET` | `data/processed/macro/strict_historical_vintages/` | FRED/ALFRED | seis series; soporte preservado; sin archivo activo | `strict_historical_vintages` | No | No | responsable de la base | Extensión futura; no bloquea el taller |
-| Cuatro códigos Energy usados como FRED | `REJECTED_AS_FRED_CODE` | ninguna | FRED rechazó `WCESTUS1`, `WCRFPUS2`, `WPULEUS3`, `WGTSTUS1` | no existen como series FRED; E01/E02 son facets válidos EIA | n/a | No | No | equipo B5-T1 | Conservar lineage y no reutilizar como FRED |
+| Dataset | Estado | Ruta canónica | Fuente | Cobertura/shape/hash | Snapshot/manifest | Siguiente validación |
+|---|---|---|---|---|---|---|
+| Interfaz SEC certificada | `REVALIDATED_READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR externo | 3.533 × 137; 70 tickers; 73 CIK; SHA `ac3faf67ab971aab49c44c3251b7e044e62f86579b34af54e6db1d7bdcae1ee4` | externo; no versionado | Fuente congelada por hash |
+| Contrato SEC | `REVALIDATED_READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | pipeline SEC certificado | allowlist 95; SHA `dc3f112ea440f4f2ceca27d9e7a41836ffa6253bdb0dcccf26c83dfaad980ce6` | externo | Contrato congelado por hash |
+| Macro global | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_global_native.parquet` | FRED | 1.476 × 28; SHA `a75a7adb75b297e39058ce3ae34dc76b3503d9a0e178aed711006c85b7733e76` | local + manifest | Fase 3 fusionada |
+| Macro Energy | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_energy_native.parquet` | EIA/FRED | 2.896 × 28; SHA `8e5836d73d4466cc49fd67e6de27019064b3e91448e7d0ab277f03aa5a572b18` | local + manifest | Fase 3 fusionada |
+| Macro Utilities | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_utilities_native.parquet` | EIA/FRED | 825 × 28; SHA `be8d9241c9fbbc55ea41f93032ef8e344feb65bacc5c27f858f618427c9c7c26` | local + manifest | Fase 3 fusionada |
+| Fundamentales Energy | `CERTIFIED_LOCAL_IGNORED` | `data/processed/fundamentals/native/fundamentals_energy_native.parquet` | interfaz SEC | 3.456 × 30; 6 empresas; 10 features; SHA `679bf4e5a1ef037bb946bb87dc369c5e848c2b4860e17c71c025cd59d329f343` | local + manifest | PR y CI |
+| Fundamentales Utilities | `CERTIFIED_LOCAL_IGNORED` | `data/processed/fundamentals/native/fundamentals_utilities_native.parquet` | interfaz SEC | 3.531 × 30; 6 empresas; 10 features; SHA `53a24cbb7295ee908038e007faa940a7c68f3494e7fdca23ca10669288a7e982` | local + manifest | PR y CI |
+| Quality fundamental | `CERTIFIED_LOCAL_IGNORED` | `data/processed/fundamentals/native/fundamentals_native_quality.json` | exportador común | 120 controles; SHA `9f3fef8fd65bdaf17f19996e857fe1c543e2c452f7564fbe56c0b8a76800a34b` | local | PR y CI |
+| Manifest fundamental | `CERTIFIED_LOCAL_IGNORED` | `data/processed/fundamentals/native/fundamentals_native_manifest.json` | exportador común | SHA `7c9720509823c231b52bdec046aa7577b5ae4b44e24f855a48e788e24dfcab1e` | local | PR y CI |
+| Muestra fundamental | `PUBLIC_SAMPLE_VERSIONED` | `data/sample/fundamentals_pilot_sample.csv` | SEC público | 120 filas; SHA `0035099d25537a2aae968b9e46bc588589b35a06093d1b6c486a98931b4547f0` | Git | Revisar PR |
 
-## Garantías actuales
+## Garantías
 
-- Los tres datasets conservan frecuencia semanal, mensual o trimestral.
-- No hay interpolación ni expansión diaria.
-- Los grupos global, Energy y Utilities permanecen separados.
-- No se integraron datos macro con fundamentales.
-- Los cinco outputs están ignorados por `.gitignore`.
-- `.env`, secretos, respuestas raw y datos descargados no están versionados.
+- Los cinco datasets canónicos de fuente permanecen separados.
+- Macro conserva frecuencia semanal, mensual o trimestral.
+- Fundamentales conserva frecuencia de filing trimestral.
+- No hay interpolación, expansión diaria ni panel as-of.
+- Missing y gaps no se imputaron; capex conserva el signo fuente.
+- No se integraron macro y fundamentales.
+- El bundle privado local está preparado y no versionado.
+- `.env`, secretos, respuestas raw, DuckDB y datos completos no están
+  versionados.
