@@ -167,6 +167,12 @@ def _fingerprint(path: Path) -> FileFingerprint:
     )
 
 
+def fingerprint_sec_assets(paths: SecSourcePaths) -> dict[str, FileFingerprint]:
+    """Fingerprint only the six configured assets without modifying them."""
+
+    return {name: _fingerprint(path) for name, path in paths.assets().items()}
+
+
 def _load_json(path: Path) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -199,14 +205,14 @@ def validate_certified_sec_source(
     """Load and certify the six assets while proving that none changed."""
 
     config = _read_yaml(config_path.resolve())
-    before = {name: _fingerprint(path) for name, path in paths.assets().items()}
+    before = fingerprint_sec_assets(paths)
     interface = _load_parquet(paths.model_interface)
     feature_contract = _load_json(paths.model_feature_contract)
     eligible_universe = _load_parquet(paths.eligible_universe)
     membership_pit = _load_parquet(paths.membership_pit)
     model_quality = _load_json(paths.model_quality)
     final_certification = _load_json(paths.final_certification)
-    after = {name: _fingerprint(path) for name, path in paths.assets().items()}
+    after = fingerprint_sec_assets(paths)
     if before != after:
         raise FundamentalsSourceError(
             "a certified SEC source asset changed during read-only access"
