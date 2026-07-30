@@ -2,14 +2,14 @@
 
 ## Estado actual
 
-Las Fases 1 y 2 proporcionan infraestructura transversal y seguridad temporal.
-La Fase 3 está en realineación: el cliente ALFRED estricto está implementado y
-validado, pero los datasets macro nativos del taller todavía no existen.
+Las Fases 0–3 están fusionadas en `develop`. La Fase 4 está en su subfase de
+auditoría y propuesta no congelada.
 
 ```text
 configs/project.yaml
 configs/splits/default.yaml
 configs/data/macro_mvp.yaml
+configs/data_sources/sec_fundamentals.yaml
         │
         ├──► settings.py ──► validate-config / doctor
         └──► data/
@@ -17,52 +17,48 @@ configs/data/macro_mvp.yaml
              ├── calendars.py ──► calendar_day / NYSE
              ├── pit.py ──► backward as-of + leakage gate
              ├── splits.py ──► train / embargo / validation / test
-             ├── registry.py ──► contrato histórico de 18 candidatas
-             ├── macro_ingest.py ──► soporte opcional ALFRED estricto
-             ├── macro_normalize.py ──► eventos ALFRED PIT opcionales
-             └── macro_pipeline.py ──► prueba técnica previa, no output vigente
+             ├── registry.py ──► registry macro 5/5/5
+             ├── macro_ingest.py ──► FRED latest + EIA v2
+             ├── macro_normalize.py
+             ├── macro_pipeline.py ──► tres datasets macro nativos
+             ├── fundamentals_adapter.py ──► seis artefactos SEC read-only
+             └── fundamentals_selection.py ──► auditoría y ranking train-only
 ```
 
-El objetivo aprobado por `AGENTS.md` y propuesto en la ADR 0003 será producir,
-después de congelar exactamente 15 variables:
+## Flujo SEC autorizado
 
 ```text
-global_native.parquet
-energy_native.parquet
-utilities_native.parquet
+.env local + sec_fundamentals.yaml
+        │
+        ├── resolver siete rutas exactas, sin discovery
+        ├── validar Parquet/JSON, shapes, contrato y quality gates
+        ├── comparar hash + mtime antes/después
+        ├── expandir quarterly_feature_lineage_json en memoria
+        ├── calcular cobertura y ranking solo con train
+        └── documentar propuesta 12 × 10, sin exportar datasets
 ```
 
-Los tres datasets conservarán frecuencia nativa y permanecerán separados hasta
-la construcción posterior del panel original.
+Parquet y JSON son la fuente primaria. DuckDB, el legado 3.181 × 24, tablas de
+auditoría y Parquet auxiliares están fuera de este flujo.
 
-La configuración se resuelve con precedencia:
-
-```text
-CLI > entorno del proceso > .env local > YAML > default seguro
-```
+La interfaz contiene estados por evento. La auditoría no construye un panel
+as-of y no confunde una versión posterior con la publicación inicial.
 
 ## Límites
 
-- `doctor` no escribe archivos ni abre tablas fuente.
-- Los paths locales se obtienen de `.env`, nunca del código versionado.
-- Los datos SEC se consumirán mediante adaptadores read-only en la Fase 4.
-- Los calendarios no dependen de datos fuente y `build-calendars --dry-run` no
-  escribe archivos.
-- `build-macro-mvp --dry-run` valida el registro y presencia de credenciales
-  sin red ni escrituras.
-- La futura ingesta macro conservará snapshot raw o equivalente, metadata,
-  parámetros saneados y hash en rutas ignoradas. Nunca persistirá secretos.
-- `release_aware_latest_vintage` será el modo obligatorio del taller si se
-  acepta la ADR 0003. `strict_historical_vintages` queda como extensión
-  opcional y no bloqueante.
-- Toda unión PIT conserva el timestamp de disponibilidad emparejado para
-  auditoría.
-- La Fase 3 no genera estado diario ni integra macro con fundamentales.
-- TimeGAN, TimeVAE y difusión no se implementan antes del freeze común.
+- Las rutas locales solo existen en `.env`; la documentación usa placeholders.
+- El adaptador no escribe en la raíz SEC.
+- No hay búsquedas heurísticas ni sustituciones de artefactos.
+- No se imputan, winsorizan o transforman valores.
+- No se mezclan quarterly, annual, YTD o TTM.
+- Validation/test son warnings y no participan en el score.
+- No existe todavía `fundamentals_pilot.yaml` ni selección congelada.
+- No se exportan fundamentales Energy/Utilities en esta subfase.
+- No se generan datos diarios ni joins macro–fundamentales.
+- La Fase 5 y los modelos avanzados siguen fuera de alcance.
 
-## Evolución prevista
+## Próxima frontera
 
-La siguiente modificación productiva solo podrá ocurrir después de aprobar la
-ADR 0003 y la lista de 15 variables. Cada fase añade módulos bajo
-`src/synthfinance/` sin redefinir la configuración, las seeds ni el logging.
-Cualquier decisión que cambie el contrato científico requiere una ADR.
+Después de aprobación humana, otra subfase congelará 12 empresas y 10
+magnitudes e implementará la exportación reproducible de dos datasets nativos
+separados. Ese trabajo no forma parte de la auditoría actual.

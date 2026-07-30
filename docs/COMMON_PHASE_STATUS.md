@@ -13,7 +13,7 @@
 | 1 — Scaffold | Terminada y fusionada | entorno, CLI, CI y configuración |
 | 2 — Contratos y calendarios | Terminada y fusionada | schemas, calendarios, PIT, splits y tests |
 | 3 — Macro | Cerrada y fusionada | PR #5, merge `d6daace`; ADR 0003 Accepted; 15/15 series certificadas |
-| 4 — Fundamentales | Activa: auditoría y propuesta | validación SEC read-only, cobertura train-only y propuesta 12 × 10 pendientes |
+| 4 — Fundamentales | Activa: propuesta pendiente de aprobación | validación SEC read-only y auditoría train-only terminadas; selección no congelada |
 | 5 — Mercado y targets | No iniciada | fuera del alcance actual |
 
 No se ha implementado ningún modelo generativo avanzado.
@@ -32,16 +32,44 @@ No se ha implementado ningún modelo generativo avanzado.
 
 ## Fase 4 activa
 
-Alcance autorizado de esta subfase:
+Completado en esta subfase:
 
-- revalidar read-only la interfaz SEC certificada;
-- auditar 14 conceptos contables candidatos;
-- calcular cobertura por ticker y CIK;
-- puntuar exclusivamente con train;
-- proponer 6 empresas Energy, 6 Utilities y 10 magnitudes;
-- preservar filings, amendments y restatements como eventos distintos.
+- seis artefactos SEC revalidados por rutas exactas;
+- 3.533 × 137, 95 features, 70 tickers y 73 CIK confirmados;
+- quality gate `ELIGIBLE_WITH_WARNINGS`, cero errores y `CERTIFIED`;
+- hashes y mtimes sin cambios;
+- 14 magnitudes auditadas;
+- 43.614 eventos-feature con cero duplicados lógicos;
+- ranking calculado exclusivamente con train;
+- propuesta no congelada de 6 Energy, 6 Utilities y 10 magnitudes;
+- fixtures read-only, train-only y de versiones/restatements.
 
-Todavía no está autorizado:
+Warnings principales:
+
+- liabilities total solo cubre 42,9% de eventos train;
+- la propuesta sustituye liabilities por capex;
+- NOV y HP no tienen eventos en test;
+- PCG no tiene eventos en validation;
+- validation/test no modificaron el ranking.
+
+Propuesta no congelada:
+
+- Energy: CVX, DVN, OXY, CTRA, NOV y HP;
+- Utilities: CNP, D, PCG, PEG, AEE y EIX;
+- magnitudes: assets, equity, cash, long-term debt, current assets, current
+  liabilities, revenue, net income, operating cash flow y capex.
+
+## Validación local
+
+- `python -m pytest`: 74 passed.
+- `ruff check .`: passed.
+- `pre-commit run --all-files`: passed.
+- `git diff --check`: passed.
+- Datos SEC modificados: ninguno; hashes y mtimes sin cambios.
+- Outputs fundamentales persistidos: ninguno.
+- Configuración fundamental congelada: ninguna.
+
+Continúa sin estar autorizado:
 
 - congelar empresas o magnitudes;
 - crear `fundamentals_pilot.yaml` definitivo;

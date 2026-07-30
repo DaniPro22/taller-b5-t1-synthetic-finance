@@ -123,6 +123,37 @@ Modelo `FundamentalObservationPIT`. Clave lógica:
 `cik` es texto para preservar ceros iniciales. `period_end` describe el
 periodo contable y nunca sustituye a `available_at_ts`.
 
+### Eventos fundamentales auditados de Fase 4.1
+
+La auditoría read-only expande las 14 columnas candidatas quarterly usando el
+lineage por celda, pero no exporta todavía `fundamental_observations_pit`.
+La clave lógica propuesta para el futuro exportador es:
+
+```text
+(ticker, cik, feature_id, period_end, available_at_ts, accession_number)
+```
+
+Esta clave amplía la mínima del modelo actual para preservar:
+
+- varias identidades CIK asociadas históricamente a un ticker;
+- varios filings del mismo periodo;
+- amendments;
+- restatements con distinta disponibilidad;
+- versiones con accessions diferentes.
+
+Semántica de versión propuesta:
+
+- `is_first_publication`: primera versión temporal de feature y periodo;
+- `version_number`: orden por disponibilidad y accession;
+- `is_amendment_component`: flag `/A` o lineage equivalente;
+- `is_restatement`: versión posterior con cambio de valor;
+- `previous_value`: valor conocido en la versión inmediatamente anterior.
+
+Los stocks usan el valor instantáneo al cierre trimestral. Los flujos usan
+exclusivamente la representación trimestral discreta normalizada
+`quarterly_*`; no se mezclan con YTD, annual o TTM. Los nulos permanecen
+explícitos y validation/test no influyen en el ranking.
+
 ## Uso
 
 ```python
