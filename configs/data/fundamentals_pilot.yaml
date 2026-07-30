@@ -1,0 +1,151 @@
+registry_version: 1.0.0
+status: frozen
+description: Frozen 6/6 Energy-Utilities filing-event fundamentals pilot
+period_start: 2010-01-01
+period_end: 2026-01-23
+
+source:
+  source_name: sec_energy_utilities_fundamentals
+  source_config: configs/data_sources/sec_fundamentals.yaml
+  root_env: SEC_FUNDAMENTALS_ROOT
+  scope_env: SEC_SCOPE
+  pit_scope_env: SEC_PIT_SCOPE
+  required_assets:
+    - model_interface
+    - model_feature_contract
+    - eligible_universe
+    - membership_pit
+    - model_quality
+    - final_certification
+  interface_sha256: ac3faf67ab971aab49c44c3251b7e044e62f86579b34af54e6db1d7bdcae1ee4
+  feature_contract_sha256: dc3f112ea440f4f2ceca27d9e7a41836ffa6253bdb0dcccf26c83dfaad980ce6
+  access_mode: read_only
+
+reliability_policy:
+  method: certified_interface_and_normalization_flags
+  reliable_when_present_and_flags_exclude:
+    - unreliable
+    - invalid
+    - conflict
+    - ambiguous
+  missing_is_reliable: false
+
+restatement_policy:
+  preserve_all_versions: true
+  logical_key:
+    - ticker
+    - cik
+    - feature_id
+    - period_end
+    - available_at_ts
+    - accession_number
+  initial_publication: earliest_available_version
+  amendment: form_suffix_or_normalization_flag
+  restatement: later_version_with_changed_value
+  deduplicate_by_period_end: false
+
+missing_policy:
+  imputation: none
+  winsorization: none
+  forward_fill: false
+  interpolation: false
+  representation: absent_native_observation_plus_quality_gap
+  long_term_debt_requires_mask: true
+
+companies:
+  - {ticker: CVX, cik: "0000093410", sector: Energy, enabled: true}
+  - {ticker: DVN, cik: "0001090012", sector: Energy, enabled: true}
+  - {ticker: OXY, cik: "0000797468", sector: Energy, enabled: true}
+  - {ticker: CTRA, cik: "0000858470", sector: Energy, enabled: true}
+  - {ticker: OKE, cik: "0001039684", sector: Energy, enabled: true}
+  - {ticker: HAL, cik: "0000045012", sector: Energy, enabled: true}
+  - {ticker: CNP, cik: "0001130310", sector: Utilities, enabled: true}
+  - {ticker: D, cik: "0000715957", sector: Utilities, enabled: true}
+  - {ticker: PEG, cik: "0000788784", sector: Utilities, enabled: true}
+  - {ticker: AEE, cik: "0001002910", sector: Utilities, enabled: true}
+  - {ticker: EIX, cik: "0000827052", sector: Utilities, enabled: true}
+  - {ticker: AEP, cik: "0000004904", sector: Utilities, enabled: true}
+
+features:
+  - feature_id: assets
+    source_column: quarterly_assets_usd
+    lineage_feature_name: assets_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: non_negative
+  - feature_id: equity
+    source_column: quarterly_equity_usd
+    lineage_feature_name: equity_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: signed
+  - feature_id: cash
+    source_column: quarterly_cash_and_cash_equivalents_usd
+    lineage_feature_name: cash_and_cash_equivalents_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: non_negative
+  - feature_id: long_term_debt
+    source_column: quarterly_long_term_debt_usd
+    lineage_feature_name: long_term_debt_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: non_negative
+  - feature_id: current_assets
+    source_column: quarterly_current_assets_usd
+    lineage_feature_name: current_assets_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: non_negative
+  - feature_id: current_liabilities
+    source_column: quarterly_current_liabilities_usd
+    lineage_feature_name: current_liabilities_usd
+    feature_type: stock
+    unit: USD
+    period_semantics: instant_at_quarter_end
+    sign_policy: non_negative
+  - feature_id: revenue
+    source_column: quarterly_revenue_usd
+    lineage_feature_name: revenue_usd
+    feature_type: flow
+    unit: USD
+    period_semantics: normalized_discrete_quarter
+    sign_policy: signed_normally_non_negative
+  - feature_id: net_income
+    source_column: quarterly_net_income_usd
+    lineage_feature_name: net_income_usd
+    feature_type: flow
+    unit: USD
+    period_semantics: normalized_discrete_quarter
+    sign_policy: signed
+  - feature_id: operating_cash_flow
+    source_column: quarterly_operating_cash_flow_usd
+    lineage_feature_name: operating_cash_flow_usd
+    feature_type: flow
+    unit: USD
+    period_semantics: normalized_discrete_quarter
+    sign_policy: signed
+  - feature_id: capex
+    source_column: quarterly_capital_expenditure_usd
+    lineage_feature_name: capital_expenditure_usd
+    feature_type: flow
+    unit: USD
+    period_semantics: normalized_discrete_quarter
+    sign_policy: preserve_source_sign
+
+documentary_substitutes:
+  companies:
+    - {ticker: NOV, cik: "0001021860", sector: Energy, enabled: false, reason: no_test_events}
+    - {ticker: HP, cik: "0000046765", sector: Energy, enabled: false, reason: no_test_events}
+    - {ticker: PCG, cik: "0001004980", sector: Utilities, enabled: false, reason: no_validation_events}
+    - {ticker: DUK, cik: "0001326160", sector: Utilities, enabled: false, reason: reserve}
+  features:
+    - {feature_id: free_cash_flow, enabled: false, reason: derive_later_as_ocf_minus_capex}
+    - {feature_id: operating_income, enabled: false, reason: lower_train_coverage}
+    - {feature_id: inventories, enabled: false, reason: uneven_sector_coverage}
+    - {feature_id: liabilities, enabled: false, reason: insufficient_train_coverage}
