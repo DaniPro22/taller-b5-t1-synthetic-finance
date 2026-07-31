@@ -1,59 +1,39 @@
 # Estado de la fase común
 
-- Fecha de actualización: 2026-07-30
-- Rama: `feature/common-fundamentals`
-- Base: `d6daace35e49e320163f9be90e33bc32e9fe183a`
-- PR de Fase 4: pendiente de apertura
+- Fecha: 2026-07-31
+- Rama: `feature/common-market-targets`
+- Base: `2a77b02696c68f43ad87c932a45bd1aa785b26a8`
+- Fase 5: técnicamente certificada; pendiente de PR, CI y merge
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0–2 | Terminadas y fusionadas |
-| 3 — Macro | Cerrada y fusionada mediante PR #5 |
-| 4 — Fundamentales | Técnicamente certificada; pendiente de PR, CI y merge |
-| 5 — Mercado y targets | No iniciada |
+| 0–4 | Terminadas y fusionadas |
+| 5 — Mercado y targets | Certificada en rama; pendiente de PR |
+| 6 — Panel original as-of | No iniciada |
 
-No se ha implementado ningún modelo generativo avanzado.
+## Certificación de Fase 5
 
-## Fase 4 certificada
+- ADR 0004 `Accepted`.
+- Registry 1.0.0 congelado: 12 empresas y 3 benchmarks.
+- Tiingo EOD: 60.585 filas, 4.039 por símbolo, cero gaps/duplicados.
+- Calendario común XNYS/XNAS: 4.039 sesiones, cero diferencias y 34 cierres
+  tempranos; decisión a cierre + 1 segundo.
+- Targets solo para 12 empresas: 48.468 filas; 47.748 válidas y 720 inválidas.
+- 972 filas de acciones corporativas; dividendos y splits preservados.
+- `adjClose` es total return y `divCash` no se suma de nuevo.
+- Outputs completos, quality y manifest locales e ignorados.
+- Muestra versionable: 24 filas.
+- No se integró macro ni fundamentales y no se inició Fase 6.
 
-- Registry fundamental `1.0.0` congelado.
-- 6 Energy: CVX, DVN, OXY, CTRA, OKE y HAL.
-- 6 Utilities: CNP, D, PEG, AEE, EIX y AEP.
-- NOV y HP excluidas por ausencia de test; PCG por ausencia de validation.
-- Ranking original exclusivamente train; splits posteriores usados solo como
-  gate de viabilidad empresarial.
-- Diez columnas quarterly aprobadas; liabilities y free cash flow excluidas.
-- Fuente SEC: 3.533 × 137, allowlist 95, `ELIGIBLE_WITH_WARNINGS` sin errores
-  y `CERTIFIED`.
-- Energy: 3.456 × 30.
-- Utilities: 3.531 × 30.
-- Quality: `CERTIFIED`; 36 amendments, 1 restatement, 0 unreliable, 0
-  duplicados, 0 imputaciones, 0 interpolaciones y 0 filas diarias.
-- Muestra: 120 filas públicas.
-- Bundle local ignorado preparado con hashes.
-- Fuente SEC intacta.
+## Warning operativo
 
-## Limitaciones declaradas
-
-- Universo fijo de investigación; posible sesgo de supervivencia.
-- Missing de long-term debt y otras combinaciones se conserva como gaps y
-  futura máscara.
-- Capex conserva el signo fuente, incluidos cuatro valores negativos en el
-  subconjunto.
-- Los datos permanecen en frecuencia de filing.
-- No existe panel diario ni panel as-of.
-- No se integró macro, mercado ni targets.
-
-## Validación
-
-- `python -m pytest`: 84 passed.
-- `ruff check .`: passed.
-- `python -m synthfinance.cli build-fundamentals-pilot`: `CERTIFIED`.
-- Controles finales y SHA de commits: se completan antes del push.
+La ejecución completa fue correcta. Una repetición inmediata recibió HTTP 429
+por el límite horario; no se forzó un bypass. La regeneración de quality se
+hizo desde el snapshot completo ya descargado.
 
 ## Próxima acción
 
-Abrir y revisar la PR de Fase 4 contra develop. Tras CI verde y merge, iniciar
-la Fase 5 de precios de mercado y targets.
+Abrir y revisar la PR de Fase 5 contra develop. Tras CI verde y merge, iniciar
+la Fase 6 del panel original as-of.

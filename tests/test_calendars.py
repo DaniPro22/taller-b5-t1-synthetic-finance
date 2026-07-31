@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from datetime import date
 
+import pandas as pd
+
 from synthfinance.data.calendars import (
     CalendarError,
     build_civil_calendar,
     build_nyse_calendar,
+    build_us_equity_decision_calendar,
+    compare_us_equity_calendars,
 )
 
 
@@ -47,3 +51,20 @@ def test_calendar_rejects_reversed_bounds() -> None:
         assert "start must be" in str(exc)
     else:
         raise AssertionError("reversed calendar bounds were accepted")
+
+
+def test_xnys_xnas_are_equivalent_for_frozen_market_period() -> None:
+    audit = compare_us_equity_calendars("2010-01-01", "2026-01-23")
+    assert audit["equivalent"] is True
+    assert audit["xnys_sessions"] == audit["xnas_sessions"] == 4039
+    assert audit["only_xnys"] == audit["only_xnas"] == 0
+    assert audit["open_mismatches"] == audit["close_mismatches"] == 0
+
+
+def test_common_us_equity_decision_is_after_early_close() -> None:
+    calendar = build_us_equity_decision_calendar(
+        "2024-07-03", "2024-07-03", decision_delay_seconds=1
+    )
+    row = calendar.iloc[0]
+    assert row["market_close"] == pd.Timestamp("2024-07-03T17:00:00Z")
+    assert row["decision_timestamp"] == pd.Timestamp("2024-07-03T17:00:01Z")

@@ -36,6 +36,25 @@ from synthfinance.data.macro_ingest import (
 )
 from synthfinance.data.macro_normalize import MacroNormalizationError
 from synthfinance.data.macro_pipeline import MacroBuildError, build_macro_mvp_artifacts
+from synthfinance.data.market_ingest import (
+    MarketIngestError,
+    fetch_market_history,
+    load_market_fixture,
+    load_tiingo_api_key,
+)
+from synthfinance.data.market_pipeline import MarketBuildError, build_market_artifacts
+from synthfinance.data.market_registry import (
+    DEFAULT_MARKET_SOURCE_PATH,
+    DEFAULT_MARKET_TARGET_PATH,
+    DEFAULT_MARKET_UNIVERSE_PATH,
+    MarketRegistryError,
+    load_market_source,
+    load_market_targets,
+    load_market_universe,
+)
+from synthfinance.data.market_registry import (
+    config_hash as market_config_hash,
+)
 from synthfinance.data.registry import (
     DEFAULT_MACRO_REGISTRY_PATH,
     RegistryError,
@@ -142,6 +161,101 @@ def validate_config(
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
     else:
         typer.echo(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip())
+
+
+@app.command("build-market-targets")
+def build_market_targets(
+    config: Annotated[
+        Path, typer.Option("--config", exists=True, dir_okay=False)
+    ] = DEFAULT_CONFIG_PATH,
+    universe_path: Annotated[
+        Path, typer.Option("--universe", exists=True, dir_okay=False)
+    ] = DEFAULT_MARKET_UNIVERSE_PATH,
+    source_path: Annotated[
+        Path, typer.Option("--source-config", exists=True, dir_okay=False)
+    ] = DEFAULT_MARKET_SOURCE_PATH,
+    target_path: Annotated[
+        Path, typer.Option("--target-config", exists=True, dir_okay=False)
+    ] = DEFAULT_MARKET_TARGET_PATH,
+    split_config: Annotated[
+        Path, typer.Option("--split-config", exists=True, dir_okay=False)
+    ] = DEFAULT_SPLIT_CONFIG_PATH,
+    fixture: Annotated[Path | None, typer.Option("--fixture", exists=True, dir_okay=False)] = None,
+    output_root: Annotated[Path | None, typer.Option("--output-root", file_okay=False)] = None,
+    sample_path: Annotated[Path | None, typer.Option("--sample-path", dir_okay=False)] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    json_output: Annotated[bool, typer.Option("--json-output")] = False,
+) -> None:
+    """Build frozen Tiingo EOD prices, decision calendar and 20-session targets."""
+
+    settings = _load_or_exit(config)
+    try:
+        universe = load_market_universe(universe_path)
+        source = load_market_source(source_path)
+        target = load_market_targets(target_path)
+        splits = load_split_config(split_config)
+    except (MarketRegistryError, SplitConfigError, ValidationError) as exc:
+        typer.echo(f"Market configuration error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    api_key = load_tiingo_api_key()
+    preview = {
+        "status": "validated" if dry_run else "building",
+        "registry_version": universe.registry_version,
+        "registry_hash": market_config_hash(universe),
+        "symbols": len(universe.enabled_symbols),
+        "targets": len(universe.target_symbols),
+        "benchmarks": len(universe.enabled_symbols) - len(universe.target_symbols),
+        "source_mode": "fixture" if fixture else "live",
+        "tiingo_api_key_configured": api_key is not None,
+        "dry_run": dry_run,
+    }
+    if dry_run:
+        if json_output:
+            typer.echo(json.dumps(preview, indent=2, sort_keys=True))
+        else:
+            typer.echo(yaml.safe_dump(preview, sort_keys=False).rstrip())
+        return
+    if fixture is None and api_key is None:
+        typer.echo("Market build error: TIINGO_API_KEY is not configured", err=True)
+        raise typer.Exit(code=2)
+    try:
+        batches = (
+            load_market_fixture(fixture, universe, source)
+            if fixture is not None
+            else fetch_market_history(universe, source, api_key=api_key or "")
+        )
+        data_root = settings.paths.project_data_root or PROJECT_ROOT / "data"
+        selected_output = output_root or data_root / "processed" / "market"
+        selected_sample = (
+            sample_path or PROJECT_ROOT / "data" / "sample" / "market_targets_sample.csv"
+        )
+        result = build_market_artifacts(
+            universe=universe,
+            source_config=source,
+            target_config=target,
+            split_config=splits,
+            batches=batches,
+            output_root=selected_output,
+            sample_path=selected_sample,
+            contract_version=settings.contract_version,
+            project_config_hash=settings_hash(settings),
+        )
+    except (MarketIngestError, MarketBuildError, ValueError, OSError) as exc:
+        typer.echo(f"Market build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    payload = {
+        **preview,
+        "status": result.quality["status"],
+        "run_id": result.manifest["run_id"],
+        "summary": result.quality["summary"],
+        "files": result.manifest["files"],
+        "sample_rows": len(result.sample),
+        "dry_run": False,
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        typer.echo(yaml.safe_dump(payload, sort_keys=False).rstrip())
 
 
 @app.command("doctor")
