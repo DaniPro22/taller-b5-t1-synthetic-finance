@@ -289,7 +289,7 @@ def test_build_macro_mvp_rejects_incomplete_fixture_without_opt_in(
     assert not output_dir.exists()
 
 
-def test_help_lists_commands_through_phase_3() -> None:
+def test_help_lists_commands_through_phase_7() -> None:
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
@@ -300,6 +300,8 @@ def test_help_lists_commands_through_phase_3() -> None:
     assert "build-fundamentals-pilot" in result.output
     assert "build-market-targets" in result.output
     assert "build-original-panel" in result.output
+    assert "build-common-windows" in result.output
+    assert "build-masked-benchmark" in result.output
     assert "train-generator" not in result.output
 
 
