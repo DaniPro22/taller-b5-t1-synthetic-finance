@@ -55,6 +55,13 @@ from synthfinance.data.market_registry import (
 from synthfinance.data.market_registry import (
     config_hash as market_config_hash,
 )
+from synthfinance.data.panel_pipeline import PanelBuildError, build_original_panel_artifacts
+from synthfinance.data.panel_registry import (
+    DEFAULT_PANEL_REGISTRY_PATH,
+    PanelRegistryError,
+    load_panel_registry,
+    panel_registry_hash,
+)
 from synthfinance.data.registry import (
     DEFAULT_MACRO_REGISTRY_PATH,
     RegistryError,
@@ -758,6 +765,69 @@ def build_fundamentals_pilot(
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))
     else:
         typer.echo(yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip())
+
+
+@app.command("build-original-panel")
+def build_original_panel(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False, readable=True),
+    ] = DEFAULT_CONFIG_PATH,
+    registry_path: Annotated[
+        Path,
+        typer.Option("--registry", exists=True, file_okay=True, dir_okay=False, readable=True),
+    ] = DEFAULT_PANEL_REGISTRY_PATH,
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    json_output: Annotated[bool, typer.Option("--json-output")] = False,
+) -> None:
+    """Build the certified wide original panel from certified local products."""
+
+    settings = _load_or_exit(config)
+    try:
+        registry = load_panel_registry(registry_path)
+    except (PanelRegistryError, ValidationError) as exc:
+        typer.echo(f"Original panel configuration error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    preview: dict[str, Any] = {
+        "status": "validated" if dry_run else "building",
+        "registry_version": registry.registry_version,
+        "registry_hash": panel_registry_hash(registry),
+        "layout": "wide",
+        "expected_rows": registry.expected_rows,
+        "expected_tickers": registry.expected_tickers,
+        "expected_sessions": registry.expected_sessions,
+        "dry_run": dry_run,
+    }
+    if dry_run:
+        typer.echo(
+            json.dumps(preview, indent=2, sort_keys=True)
+            if json_output
+            else yaml.safe_dump(preview, sort_keys=False).rstrip()
+        )
+        return
+    try:
+        result = build_original_panel_artifacts(
+            registry=registry,
+            contract_version=settings.contract_version,
+            project_config_hash=settings_hash(settings),
+        )
+    except (PanelBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Original panel build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    payload = {
+        **preview,
+        "status": result.quality["status"],
+        "run_id": result.manifest["run_id"],
+        "summary": result.quality["summary"],
+        "files": result.manifest["files"],
+        "sample_rows": len(result.sample),
+        "dry_run": False,
+    }
+    typer.echo(
+        json.dumps(payload, indent=2, sort_keys=True)
+        if json_output
+        else yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip()
+    )
 
 
 if __name__ == "__main__":

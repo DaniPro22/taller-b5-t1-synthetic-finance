@@ -1,0 +1,63 @@
+registry_version: 1.0.0
+status: frozen
+description: Wide point-in-time state panel for the common Energy-Utilities experiment
+period_start: 2010-01-01
+period_end: 2026-01-23
+expected_sessions: 4039
+expected_tickers: 12
+expected_rows: 48468
+expected_invalid_targets: 720
+
+inputs:
+  macro_root: data/processed/macro/native
+  fundamentals_root: data/processed/fundamentals/native
+  market_root: data/processed/market
+  macro_manifest: macro_native_manifest.json
+  fundamentals_manifest: fundamentals_native_manifest.json
+  market_manifest: market_manifest.json
+
+output:
+  root: data/processed/panel/original
+  panel: panel_original_asof.parquet
+  quality: panel_original_quality.json
+  manifest: panel_original_manifest.json
+  column_dictionary: panel_original_column_dictionary.json
+  sample: data/sample/panel_original_sample.csv
+
+asof_policy:
+  availability_predicate: available_at_ts <= decision_timestamp
+  macro_selection: latest_available_publication
+  fundamentals_period_selection: latest_period_end_available
+  fundamentals_version_tiebreak:
+    - available_at_ts
+    - version_number
+    - accession_number
+  staleness_unit: calendar_days
+  event_flag_policy: first_decision_after_publication
+  carry_state_without_imputation: true
+
+roles:
+  targets: label
+  raw_price_levels: trace_only
+  adjusted_price_levels: trace_only
+  macro_state: feature
+  fundamental_state: feature
+  identifiers: identifier
+  lineage: lineage
+
+sector_policy:
+  global_applies_to: [Energy, Utilities]
+  Energy_applies_to: [Energy]
+  Utilities_applies_to: [Utilities]
+  opposite_sector_values: null
+  opposite_sector_applicable_mask: 0
+
+prohibited:
+  scaling: true
+  transformations: true
+  windows: true
+  imputation: true
+  interpolation: true
+  masked_benchmark: true
+  synthetic_generation: true
+  downstream_training: true
