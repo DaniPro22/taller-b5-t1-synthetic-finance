@@ -79,3 +79,21 @@ joined = pit_asof_join(
 Los tests de regresión cubren filings no visibles antes de publicación,
 timestamps naive, joins por fechas prohibidas, disponibilidad futura,
 festivos NYSE, DST, cierres tempranos y splits intercalados.
+
+## Aplicación en el panel original
+
+Macro se une hacia atrás por `available_at_ts`. Fundamentales aplican una
+selección en dos niveles dentro de cada `(ticker, cik, feature_id)`:
+
+1. máximo `period_end` entre versiones disponibles en la decisión;
+2. máximo `(available_at_ts, version_number, accession_number)` dentro de ese
+   periodo.
+
+Esta regla impide que un amendment o restatement tardío de un periodo antiguo
+reemplace el estado de un periodo posterior ya conocido. El evento tardío sigue
+produciendo un `filing_flag` de una sesión para mantener trazabilidad.
+
+Los flags de macro y filing valen uno solo en la primera sesión que puede
+consumir la publicación. El carry-forward del estado no mantiene el flag activo.
+El quality gate recorre todas las columnas de disponibilidad y exige cero casos
+con `available_at_ts > decision_timestamp` y cero staleness negativa.

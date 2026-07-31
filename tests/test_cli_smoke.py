@@ -1,4 +1,4 @@
-"""Smoke tests for commands implemented through Phase 3."""
+"""Smoke tests for commands implemented through Phase 6."""
 
 from __future__ import annotations
 
@@ -299,4 +299,27 @@ def test_help_lists_commands_through_phase_3() -> None:
     assert "build-macro-mvp" in result.output
     assert "build-fundamentals-pilot" in result.output
     assert "build-market-targets" in result.output
+    assert "build-original-panel" in result.output
     assert "train-generator" not in result.output
+
+
+def test_build_original_panel_dry_run_is_read_only(minimal_config: Path, tmp_path: Path) -> None:
+    output = tmp_path / "must-not-exist"
+    result = runner.invoke(
+        app,
+        [
+            "build-original-panel",
+            "--config",
+            str(minimal_config),
+            "--dry-run",
+            "--json-output",
+        ],
+        env={"PROJECT_DATA_ROOT": str(output)},
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "validated"
+    assert payload["expected_rows"] == 48468
+    assert payload["layout"] == "wide"
+    assert not output.exists()
