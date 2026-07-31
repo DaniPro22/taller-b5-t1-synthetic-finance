@@ -2,8 +2,9 @@
 
 ## Estado actual
 
-Las Fases 0–3 están fusionadas en `develop`. La Fase 4 está técnicamente
-certificada en su rama y pendiente de PR, CI y merge.
+Las Fases 0–4 están fusionadas en `develop`; la Fase 4 se cerró mediante la
+PR #6. La Fase 5 está activa únicamente en su subfase de auditoría de proveedor,
+cobertura, identidades y contrato de targets.
 
 ```text
 configs/project.yaml
@@ -62,9 +63,38 @@ múltiples de un flujo normalizado se conservan unidos por `|`.
 - Los outputs completos y el bundle son locales e ignorados.
 - Solo la muestra SEC pública de 120 filas se versiona.
 - No se generan datos diarios, panel as-of ni joins macro–fundamentales.
-- Mercado, targets, Fase 5 y modelos avanzados siguen fuera de alcance.
+- Los históricos completos, outputs productivos de mercado, Fase 6 y modelos
+  avanzados siguen fuera de alcance.
+
+## Frontera de mercado y targets
+
+La Fase 4 está fusionada mediante PR #6. La primera subfase de Fase 5 añade
+solo un núcleo matemático puro y una propuesta de contrato:
+
+```text
+Tiingo EOD (futuro adapter, todavía no implementado)
+        │
+        ├── metadata + muestra live no persistida
+        ├── registry propuesto de 12 empresas + XLE/XLU/SPY
+        └── futuro market_prices_native.parquet
+                    │
+calendars.py ──► sesiones/cierres XNYS
+splits.py ─────► train / validation / test
+                    │
+market_targets.py ──► RV20 + future_total_return_20d
+                         (funciones puras; fixtures únicamente)
+```
+
+`market_targets.py` alinea cada activo a la rejilla oficial de sesiones. Una
+fila ausente permanece ausente e invalida el target; no se compacta el
+horizonte ni se interpola. `max_target_market_timestamp` hace explícito el
+último dato futuro usado solo como label.
+
+La ADR 0004 sigue `Proposed`. No existen adapter productivo, configuración
+congelada, históricos completos, outputs de mercado, panel diario ni Fase 6.
 
 ## Próxima frontera
 
-Abrir y revisar la PR de Fase 4 contra `develop`. Solo después de CI verde y
-merge puede comenzar la Fase 5 de precios de mercado y targets.
+Revisar y aprobar o corregir ADR, símbolos, aliases y fórmulas. Solo después
+podrá implementarse la descarga histórica completa y el pipeline productivo
+de targets.

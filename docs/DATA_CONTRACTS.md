@@ -184,3 +184,50 @@ validate_table(frame, "macro_observations_pit")
 Las Fases 3 y 4 producen cinco datasets nativos separados sin interpolación,
 relleno diario ni integración macro–fundamentales. La fuente SEC permanece
 externa, certificada e intacta.
+
+### Contrato propuesto de mercado EOD
+
+La ADR 0004 aún está `Proposed`; por tanto, este contrato no está congelado ni
+existe un dataset productivo. La futura tabla nativa conservará por símbolo y
+sesión:
+
+```text
+symbol, canonical_ticker, cik, sector, role,
+session_date, market_open_ts, market_close_ts, decision_timestamp,
+open, high, low, close, volume,
+adj_open, adj_high, adj_low, adj_close, adj_volume,
+div_cash, split_factor, currency,
+source, source_symbol, download_timestamp,
+request_lineage_json, raw_record_hash, quality_flag
+```
+
+El `date` de Tiingo es una etiqueta date-only de sesión. La hora de decisión
+es el cierre oficial del calendario XNYS, no medianoche UTC ni el timestamp de
+descarga. Raw y adjusted se conservan juntos; no hay forward-fill ni
+interpolación. `adj_close` se propone como precio total return para labels y su
+nivel no podrá incorporarse después como feature sin transformación.
+
+### Contrato propuesto de targets de 20 sesiones
+
+```text
+ticker, session_date, decision_timestamp, split,
+horizon_sessions, horizon_start, horizon_end,
+rv20, future_total_return_20d,
+target_is_valid, target_invalid_reason,
+max_target_market_timestamp
+```
+
+Fórmulas:
+
+```text
+r[t+j] = log(P[t+j] / P[t+j-1]), j=1..20
+rv20 = sqrt((252 / 20) * sum(r[t+j]^2, j=1..20))
+future_total_return_20d = P[t+20] / P[t] - 1
+```
+
+Solo las doce empresas reciben labels. XLE, XLU y SPY permanecen como
+benchmarks. Un label es inválido si no existen exactamente las próximas 20
+sesiones, falta cualquier precio de `t..t+20`, un precio no es positivo o el
+horizonte cruza un split. Las últimas 20 sesiones quedan inválidas. No se usan
+precios posteriores a `decision_timestamp` como features; los timestamps
+futuros se conservan únicamente como lineage del label.
