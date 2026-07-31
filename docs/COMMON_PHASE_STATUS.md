@@ -1,59 +1,49 @@
 # Estado de la fase común
 
-- Fecha de actualización: 2026-07-30
-- Rama: `feature/common-fundamentals`
-- Base: `d6daace35e49e320163f9be90e33bc32e9fe183a`
-- PR de Fase 4: pendiente de apertura
+- Fecha de actualización: 2026-07-31
+- Rama: `feature/common-market-targets`
+- Base: `2a77b02696c68f43ad87c932a45bd1aa785b26a8`
+- PR #6: fusionada en `develop`
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0–2 | Terminadas y fusionadas |
-| 3 — Macro | Cerrada y fusionada mediante PR #5 |
-| 4 — Fundamentales | Técnicamente certificada; pendiente de PR, CI y merge |
-| 5 — Mercado y targets | No iniciada |
+| 0–3 | Terminadas y fusionadas |
+| 4 — Fundamentales | Cerrada y fusionada mediante PR #6 |
+| 5 — Mercado y targets | Activa: proveedor, cobertura y contrato en propuesta |
+| 6 — Panel original | No iniciada |
 
 No se ha implementado ningún modelo generativo avanzado.
 
-## Fase 4 certificada
+## Primera subfase de Fase 5
 
-- Registry fundamental `1.0.0` congelado.
-- 6 Energy: CVX, DVN, OXY, CTRA, OKE y HAL.
-- 6 Utilities: CNP, D, PEG, AEE, EIX y AEP.
-- NOV y HP excluidas por ausencia de test; PCG por ausencia de validation.
-- Ranking original exclusivamente train; splits posteriores usados solo como
-  gate de viabilidad empresarial.
-- Diez columnas quarterly aprobadas; liabilities y free cash flow excluidas.
-- Fuente SEC: 3.533 × 137, allowlist 95, `ELIGIBLE_WITH_WARNINGS` sin errores
-  y `CERTIFIED`.
-- Energy: 3.456 × 30.
-- Utilities: 3.531 × 30.
-- Quality: `CERTIFIED`; 36 amendments, 1 restatement, 0 unreliable, 0
-  duplicados, 0 imputaciones, 0 interpolaciones y 0 filas diarias.
-- Muestra: 120 filas públicas.
-- Bundle local ignorado preparado con hashes.
-- Fuente SEC intacta.
+- `TIINGO_API_KEY` detectada localmente sin exponerla.
+- Tiingo End-of-Day validado mediante metadata y dos muestras de cinco sesiones
+  por símbolo; no se descargaron históricos completos.
+- Los 15 símbolos devolvieron HTTP 200, esquema de 13 campos y valores
+  utilizables tanto al inicio común de 2010 como en diciembre de 2025.
+- Todos los `startDate` preceden 2010-01-01 y todos los `endDate` observados
+  superan 2026-01-23.
+- Doce empresas propuestas como targets; XLE, XLU y SPY solo como benchmarks.
+- `CTRA` queda como único símbolo de descarga. `COG` es un alias histórico
+  documental del mismo CIK, pero el código actual del proveedor es otra
+  entidad y no se concatena.
+- Funciones puras de RV20 y retorno futuro implementadas y probadas.
+- ADR 0004 permanece `Proposed`.
+- Registry de mercado todavía no congelado.
+- No existen datasets ni manifests de mercado.
 
-## Limitaciones declaradas
+## Estado de datos previos
 
-- Universo fijo de investigación; posible sesgo de supervivencia.
-- Missing de long-term debt y otras combinaciones se conserva como gaps y
-  futura máscara.
-- Capex conserva el signo fuente, incluidos cuatro valores negativos en el
-  subconjunto.
-- Los datos permanecen en frecuencia de filing.
-- No existe panel diario ni panel as-of.
-- No se integró macro, mercado ni targets.
-
-## Validación
-
-- `python -m pytest`: 84 passed.
-- `ruff check .`: passed.
-- `python -m synthfinance.cli build-fundamentals-pilot`: `CERTIFIED`.
-- Controles finales y SHA de commits: se completan antes del push.
+- Macro nativo 5/5/5: cerrado y local ignorado.
+- Fundamentales nativos 6/6 × 10: cerrados, certificados y locales ignorados.
+- La fuente SEC permanece intacta.
+- No existe panel diario, join macro–fundamentales–mercado ni targets
+  productivos.
 
 ## Próxima acción
 
-Abrir y revisar la PR de Fase 4 contra develop. Tras CI verde y merge, iniciar
-la Fase 5 de precios de mercado y targets.
+Revisar y aprobar o corregir la ADR de mercado, la cobertura de los 15
+símbolos, los aliases y las fórmulas de targets. Solo después se podrá congelar
+la configuración y descargar los históricos completos.
