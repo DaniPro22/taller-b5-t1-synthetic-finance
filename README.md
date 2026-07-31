@@ -6,14 +6,18 @@ a 20 sesiones de empresas Energy–Utilities.
 
 ## Estado
 
-Las Fases 0–5 están fusionadas. La **Fase 6: panel original as-of** está
-técnicamente certificada en rama y pendiente de PR, CI y merge.
+Las Fases 0–6 están fusionadas. La **Fase 7: transformaciones, ventanas,
+máscaras y benchmark** está técnicamente certificada en rama y pendiente de PR,
+CI y merge.
 
 - Python soportado: 3.11.
 - Macro: 15 variables congeladas, distribución 5/5/5.
 - Fundamentales: 12 empresas, distribución 6/6, y 10 magnitudes.
 - Mercado: 12 empresas objetivo y XLE/XLU/SPY.
 - Panel original: 48.468 filas × 395 columnas, 0 violaciones PIT.
+- Panel transformado: 48.468 filas × 145 columnas, fit exclusivamente train.
+- Ventanas: 1.968 generativas y 45.144 downstream, sin cruces ni embargo.
+- Benchmark: 15 series y tres máscaras deterministas con test congelado.
 - Conditional TimeGAN, Conditional TimeVAE y difusión no están implementados.
 - Las decisiones vinculantes se encuentran en `AGENTS.md` y las ADR aceptadas.
 
@@ -50,6 +54,8 @@ Linux/macOS:
 .\.venv\Scripts\python -m synthfinance.cli build-market-targets --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-original-panel --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-original-panel
+.\.venv\Scripts\python -m synthfinance.cli build-common-windows
+.\.venv\Scripts\python -m synthfinance.cli build-masked-benchmark
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m ruff check .
 .\.venv\Scripts\python -m ruff format --check .
@@ -61,9 +67,10 @@ La precedencia de configuración es:
 argumento CLI > entorno del proceso > .env local > YAML > default seguro
 ```
 
-`doctor` es read-only. Las Fases 3–6 se documentan en `docs/MACRO_MVP.md`,
+`doctor` es read-only. Las Fases 3–7 se documentan en `docs/MACRO_MVP.md`,
 `docs/FUNDAMENTALS_PILOT.md`, `docs/MARKET_AND_TARGETS.md` y
-`docs/PANEL_ORIGINAL.md`.
+`docs/PANEL_ORIGINAL.md`, `docs/PHASE7_TRANSFORMS_WINDOWS.md` y
+`docs/BENCHMARK_MASKED_DAILY.md`.
 
 ## Datos y roles
 
@@ -88,6 +95,6 @@ El panel separa explícitamente:
 
 ## Límite de esta rama
 
-La rama construye el panel original wide y sus controles. No escala, transforma,
-imputa, crea ventanas, genera máscaras de benchmark, produce datos sintéticos ni
-entrena modelos downstream. Todo ello pertenece a fases posteriores.
+La rama transforma y escala train-only, construye índices de ventanas y congela
+el benchmark enmascarado. No entrena generadores, produce datos sintéticos,
+implementa constraints, crea mezclas ni entrena modelos downstream.

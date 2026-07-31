@@ -1,39 +1,41 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-07-31
-- Fase actual: Fase 6 certificada en rama; pendiente de PR, CI y merge
-- Regla: datos completos y outputs permanecen locales e ignorados; Git conserva
-  configuración, código, tests, documentación y muestras pequeñas permitidas.
+- Fase actual: Fase 7 certificada en rama; pendiente de PR, CI y merge
+- Regla: los datos completos permanecen locales e ignorados. Git conserva
+  configuración, código, tests, documentación, hashes y muestras permitidas.
 
 | Dataset | Estado | Ruta canónica | Fuente | Cobertura/shape/hash | Siguiente validación |
 |---|---|---|---|---|---|
-| Interfaz SEC certificada | `READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR externo | 3.533 × 137; SHA `ac3faf67…1ee4` | Fuente congelada por hash |
-| Contrato SEC | `READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | pipeline SEC certificado | allowlist 95; SHA `dc3f112e…ce6` | Contrato congelado por hash |
-| Macro global | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_global_native.parquet` | FRED | 1.476 × 28; SHA `a75a7adb…e76` | Fase 3 fusionada |
-| Macro Energy | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_energy_native.parquet` | EIA/FRED | 2.896 × 28; SHA `8e5836d7…b18` | Fase 3 fusionada |
-| Macro Utilities | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_utilities_native.parquet` | EIA/FRED | 825 × 28; SHA `be8d9241…c26` | Fase 3 fusionada |
-| Fundamentales Energy | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_energy_native.parquet` | interfaz SEC | 3.456 × 30; SHA `679bf4e5…343` | Fase 4 fusionada |
-| Fundamentales Utilities | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_utilities_native.parquet` | interfaz SEC | 3.531 × 30; SHA `53a24cbb…982` | Fase 4 fusionada |
-| Muestra fundamental | `PUBLIC_SAMPLE_VERSIONED` | `data/sample/fundamentals_pilot_sample.csv` | SEC público | 120 filas; SHA `0035099d…7f0` | Cerrada con Fase 4 |
-| Precios EOD | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/native/market_prices_daily.parquet` | Tiingo EOD | 60.585 × 23; SHA `51a3d9f8…ccd` | Fase 5 fusionada mediante PR #7 |
-| Acciones corporativas | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/native/market_corporate_actions.parquet` | Tiingo EOD | 972 × 23; SHA `a3d3181b…577c` | Fase 5 fusionada mediante PR #7 |
-| Calendario de decisión | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/native/decision_calendar_nyse.parquet` | XNYS/XNAS | 4.039 × 6; SHA `88ad950e…6a3` | Fase 5 fusionada mediante PR #7 |
-| Targets de mercado | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/targets/market_targets_20d.parquet` | `adjClose` | 48.468 × 12; SHA `611751ec…8cd` | Fase 5 fusionada mediante PR #7 |
-| Muestra de targets | `PUBLIC_SAMPLE_VERSIONED` | `data/sample/market_targets_sample.csv` | target derivado | 24 × 12 | Cerrada con Fase 5 |
-| Panel original wide | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/panel/original/panel_original_asof.parquet` | macro + fundamentales + mercado | 48.468 × 395; SHA `6368e793…a44` | PR y CI de Fase 6 |
-| Quality del panel | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/panel/original/panel_original_quality.json` | builder as-of | 0 PIT; 0 contaminación | PR y CI de Fase 6 |
-| Manifest del panel | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/panel/original/panel_original_manifest.json` | builder as-of | hashes de 8 inputs y 3 outputs | PR y CI de Fase 6 |
-| Diccionario del panel | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/panel/original/panel_original_column_dictionary.json` | registry 1.0.0 | 395 roles de columna; SHA `c703f067…91dc` | PR y CI de Fase 6 |
-| Muestra del panel | `PUBLIC_SAMPLE_VERSIONED_PENDING_PR` | `data/sample/panel_original_sample.csv` | panel derivado | 24 × 16 | Revisar PR de Fase 6 |
+| Interfaz SEC certificada | `READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/fundamental_features_event_pit.parquet` | SEC/EDGAR | 3.533 × 137; `ac3faf67…1ee4` | Fuente congelada por hash |
+| Contrato SEC | `READ_ONLY_UNCHANGED` | `${SEC_FUNDAMENTALS_ROOT}/data/processed/${SEC_SCOPE}/model_interface/model_feature_contract.json` | SEC certificado | allowlist 95; `dc3f112e…ce6` | Contrato congelado |
+| Macro global | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_global_native.parquet` | FRED | 1.476 × 28; `a75a7adb…e76` | Fase 3 cerrada |
+| Macro Energy | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_energy_native.parquet` | EIA/FRED | 2.896 × 28; `8e5836d7…b18` | Fase 3 cerrada |
+| Macro Utilities | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/macro/native/macro_utilities_native.parquet` | EIA/FRED | 825 × 28; `be8d9241…c26` | Fase 3 cerrada |
+| Fundamentales Energy | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_energy_native.parquet` | interfaz SEC | 3.456 × 30; `679bf4e5…343` | Fase 4 cerrada |
+| Fundamentales Utilities | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_utilities_native.parquet` | interfaz SEC | 3.531 × 30; `53a24cbb…982` | Fase 4 cerrada |
+| Precios EOD | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/native/market_prices_daily.parquet` | Tiingo EOD | 60.585 × 23; `51a3d9f8…ccd` | Fase 5 cerrada |
+| Calendario de decisión | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/native/decision_calendar_nyse.parquet` | XNYS/XNAS | 4.039 × 6; `88ad950e…6a3` | Fase 5 cerrada |
+| Targets de mercado | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/targets/market_targets_20d.parquet` | `adjClose` | 48.468 × 12; `611751ec…8cd` | Fase 5 cerrada |
+| Panel original wide | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_asof.parquet` | macro + fundamentales + mercado | 48.468 × 395; `6368e793…a44` | Fase 6 fusionada mediante PR #8 |
+| Diccionario del panel | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_column_dictionary.json` | registry 1.0.0 | 395 roles; `c703f067…91dc` | Fuente de verdad de roles |
+| Panel transformado | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transformed.parquet` | panel original | 48.468 × 145; `99c34945…da51` | PR y CI de Fase 7 |
+| Estado de transformaciones | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transform_state.json` | fit train-only | 138 scalers; `3f8c9a42…1332` | PR y CI de Fase 7 |
+| Índice generativo | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/generative_window_index.parquet` | panel transformado | 1.968 × 11; `0342c48d…acdd` | Consumir en Fase 8+ |
+| Índice downstream | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/downstream_window_index.parquet` | panel transformado | 45.144 × 15; `670b255e…23ea` | Consumir después de generación |
+| Verdad diaria benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_truth_daily.parquet` | Tiingo `adjClose` | 59.985 × 6; `53c92ed5…b1c4` | Evaluación futura únicamente |
+| Inputs benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/masked_daily_benchmark.parquet` | retorno causal enmascarado | 179.955 × 6; `c0e6916c…8c8e` | PR y CI de Fase 7 |
+| Máscaras benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_masks.parquet` | calendario determinista | 179.955 × 6; `e729feb7…0d2e` | Congeladas para todos los métodos |
+| Manifest test benchmark | `FROZEN_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_test_manifest.json` | config Fase 7 | identidad `64b652e6…fbc9` | No regenerar durante tuning |
 
 ## Garantías vigentes
 
-- Los datasets nativos de macro y fundamentales permanecen separados y sin
-  interpolar; el panel es un producto derivado de estado conocido por sesión.
-- Macro global se comparte; cada empresa recibe solo la macro de su sector.
-- Fundamentales se seleccionan por disponibilidad, periodo y versión; los
-  restatements no actúan antes de `available_at_ts`.
-- Los 720 labels inválidos permanecen en la rejilla y son excluibles downstream.
-- Los niveles de precios son `trace_only`; los targets son `label`.
-- `.env`, secretos, respuestas raw, DuckDB y datos completos no se versionan.
-- Tiingo exige regeneración individual; no se redistribuyen sus históricos.
+- PR #8 cerró la Fase 6; no queda ningún texto operativo que la declare pendiente.
+- El panel transformado conserva cardinalidad y labels, pero no registra targets
+  ni niveles de precios dentro de `model_input_columns`.
+- Los parámetros provienen solo de train; validation y test únicamente se
+  transforman con esos parámetros.
+- El embargo elimina las primeras 20 sesiones de validation y test de ventanas.
+- Missing y no aplicabilidad permanecen separados mediante dos máscaras.
+- La verdad diaria oculta vive en un artefacto distinto del input benchmark.
+- `.env`, secretos, históricos completos y manifests de ejecución no se versionan.

@@ -266,3 +266,47 @@ La selección fundamental elige primero el `period_end` más reciente disponible
 y después la última versión dentro del periodo. Los flags de publicación son
 pulsos de una decisión. Los niveles de precio son `trace_only`; targets y su
 lineage son `label`; ninguno es entrenable en esta fase.
+
+## Contratos model-ready de Fase 7
+
+### Panel transformado
+
+```text
+data/processed/transforms/panel_transformed.parquet
+shape = 48.468 × 145
+```
+
+Cada valor transformado termina en `__scaled`. Macro se escala por feature;
+fundamentales por `(ticker, feature)`; retornos de mercado por feature. El
+estado reversible se persiste en `panel_transform_state.json` con mediana, Q1,
+Q3, IQR, escala y fallback. Los inputs autorizados se enumeran explícitamente
+en `model_input_columns`; targets y niveles de precio no pueden aparecer.
+
+Un valor neutral cero solo es interpretable junto a su máscara:
+
+```text
+observed_mask = 0     valor aplicable aún no observado
+applicable_mask = 0   variable sectorial fuera del dominio de la empresa
+```
+
+### Índices de ventanas
+
+`generative_window_index.parquet` usa clave `window_id`, lookback 252 y stride
+20. `downstream_window_index.parquet` usa lookback 60 y stride 1. Ambos guardan
+ticker, split, fechas, filas de origen, hashes y configuración; no materializan
+tensores. El segundo referencia externamente los dos labels y exige
+`target_is_valid=true` en la fecha final.
+
+### Benchmark enmascarado
+
+```text
+benchmark_truth_daily.parquet       # verdad de evaluación, acceso restringido
+masked_daily_benchmark.parquet      # input neutral y observed_mask
+benchmark_masks.parquet             # máscara determinista auditable
+benchmark_test_manifest.json        # test congelado
+```
+
+El input enmascarado no contiene columnas de verdad o retorno. La unión futura
+con verdad se hará únicamente durante evaluación mediante `(ticker, date,
+mask_scheme)`. El primer retorno de cada split es ausente para impedir calcular
+diferencias a través de fronteras.
