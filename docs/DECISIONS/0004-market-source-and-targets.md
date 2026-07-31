@@ -1,6 +1,6 @@
 # ADR 0004 — Fuente de mercado y contrato de targets
 
-- Estado: **Proposed**
+- Estado: **Accepted**
 - Fecha: 2026-07-31
 - Decisores: responsable de la base común y equipo B5-T1
 - Contrato de referencia: `AGENTS.md`, secciones 2, 3, 8 y 15
@@ -32,9 +32,9 @@ completo ni se persistieron respuestas.
    una transformación; sí podrán usarse retornos calculados causalmente.
 5. `adjClose` será el precio de total return para calcular labels, sujeto a
    verificación de calidad y lineage del proveedor.
-6. La decisión de la sesión `t` ocurre en el cierre oficial del calendario
-   NYSE. El campo date-only del proveedor identifica la sesión y nunca se usa
-   como hora de decisión.
+6. La decisión de la sesión `t` ocurre un segundo después del cierre oficial
+   del calendario común XNYS/XNAS. El campo date-only del proveedor identifica
+   la sesión y nunca se usa como hora de decisión.
 7. El target principal será:
 
    ```text
@@ -102,9 +102,9 @@ completo ni se persistieron respuestas.
    cronológica.
 5. **Redistribuir un snapshot sin revisar la licencia.** No está autorizado.
 
-## Condición de aceptación
+## Evidencia de aceptación
 
-Esta ADR solo podrá pasar a **Accepted** con aprobación humana explícita de:
+El responsable aprobó explícitamente:
 
 - proveedor y licencia operativa;
 - los 15 símbolos y sus identidades;
@@ -113,5 +113,6 @@ Esta ADR solo podrá pasar a **Accepted** con aprobación humana explícita de:
 - fórmulas, calendario, fronteras y gaps;
 - política de regeneración individual.
 
-Hasta entonces no se congela configuración, no se descargan historiales
-completos y no se inicia la Fase 6.
+La comparación 2010-01-01–2026-01-23 produjo 4.039 sesiones por calendario,
+cero diferencias de sesión y cero diferencias de apertura/cierre. La Fase 5
+queda autorizada; la Fase 6 sigue fuera de alcance hasta merge.

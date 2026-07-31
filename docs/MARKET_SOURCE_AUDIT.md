@@ -5,7 +5,7 @@
 - Alcance: metadata y dos muestras de cinco sesiones; sin históricos completos
 - Autenticación: `TIINGO_API_KEY` detectada en `.env`, nunca mostrada
 - Persistencia de respuestas: ninguna
-- Estado: `PROVIDER_AND_COVERAGE_VALIDATED_NOT_FROZEN`
+- Estado: `FULL_HISTORY_CERTIFIED`
 
 ## Fuente primaria y endpoints
 
@@ -111,9 +111,21 @@ concatenarse. Referencia primaria: [SEC EDGAR, CIK 0000858470](https://www.sec.g
 - Los términos autorizan uso interno y no permiten asumir redistribución. Los
   históricos completos no se versionarán ni se incluirán en bundles.
 
+## Validación histórica completa
+
+La ejecución aprobada descargó 4.039 sesiones por símbolo, 60.585 filas en
+total, entre 2010-01-04 y 2026-01-23. Los quince símbolos tienen cero gaps,
+cero duplicados y cero precios no positivos respecto del calendario común.
+XNYS y XNAS coincidieron exactamente en las 4.039 sesiones, aperturas y
+cierres. Se observaron 34 cierres tempranos.
+
+Una segunda ejecución inmediata recibió HTTP 429 por el límite horario. No se
+reintentó fuera de la política: quality y manifest se regeneraron desde el
+snapshot normalizado completo ya descargado. Este warning no altera los datos,
+pero confirma que los integrantes deben respetar los límites de su plan.
+
 ## Conclusión
 
-No se detectó un bloqueo de proveedor, cobertura mínima o identidad para el
-periodo aprobado. La validación es suficiente para someter a aprobación el
-registry, pero no certifica todavía gaps, duplicados ni cobertura exhaustiva.
-La descarga histórica permanece bloqueada hasta aceptar la ADR 0004.
+No se detectó un bloqueo de proveedor, cobertura o identidad. La cobertura
+completa, los gaps, duplicados, acciones corporativas y calendario quedaron
+certificados. La ADR 0004 está aceptada y el registry 1.0.0 congelado.

@@ -1,7 +1,7 @@
 # Propuesta de mercado y targets — Fase 5
 
-- Estado: **PROPOSAL — NOT FROZEN**
-- ADR asociada: `docs/DECISIONS/0004-market-source-and-targets.md` (`Proposed`)
+- Estado: **APPROVED AND FROZEN**
+- ADR asociada: `docs/DECISIONS/0004-market-source-and-targets.md` (`Accepted`)
 - Periodo propuesto: 2010-01-01 a 2026-01-23
 - Proveedor: Tiingo End-of-Day
 - Calendario de decisión: cierre oficial XNYS de cada sesión
@@ -128,8 +128,8 @@ nunca por similitud textual.
   al cutoff; la selección termina antes de esa operación.
 - No se redistribuirán históricos sin permiso escrito.
 
-## Decisión humana pendiente
+## Decisión humana resuelta
 
-Aprobar o corregir conjuntamente la ADR 0004, el registry de 15 símbolos, el
-alias documental CTRA/COG y las fórmulas/políticas anteriores. Solo después se
-podrá crear la configuración congelada e implementar la descarga completa.
+El responsable aprobó la ADR 0004, el registry de 15 símbolos, el alias
+documental CTRA/COG y las fórmulas/políticas. La configuración está congelada y
+la ejecución completa se documenta en `docs/MARKET_AND_TARGETS.md`.

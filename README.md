@@ -48,6 +48,7 @@ Linux/macOS:
 .\.venv\Scripts\python -m synthfinance.cli build-calendars --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-macro-mvp --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-fundamentals-pilot --dry-run
+.\.venv\Scripts\python -m synthfinance.cli build-market-targets --dry-run
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m ruff check src tests
 .\.venv\Scripts\python -m ruff format --check src tests
@@ -59,8 +60,9 @@ La precedencia de configuración es:
 argumento CLI > entorno del proceso > .env local > YAML > default seguro
 ```
 
-`doctor` es read-only. La Fase 3 se documenta en `docs/MACRO_MVP.md` y la
-Fase 4 en `docs/FUNDAMENTALS_PILOT.md`.
+`doctor` es read-only. Las Fases 3, 4 y 5 se documentan respectivamente en
+`docs/MACRO_MVP.md`, `docs/FUNDAMENTALS_PILOT.md` y
+`docs/MARKET_AND_TARGETS.md`.
 
 ## Flujo de integración
 
@@ -73,11 +75,11 @@ Fase 4 en `docs/FUNDAMENTALS_PILOT.md`.
 
 Los datos completos, cachés SEC, DuckDB, secretos, manifests de ejecución y
 bundles no se versionan. El repositorio contiene configuración, adaptadores
-read-only, hashes y una muestra SEC pública pequeña.
+read-only, hashes y muestras públicas pequeñas. Los históricos Tiingo deben
+regenerarse con una clave propia y no se redistribuyen.
 
 ## Límite de esta rama
 
-Esta rama añade exclusivamente el registry y exportador fundamental read-only,
-los dos datasets nativos, quality, manifest, muestra y bundle local. No genera
-panel diario o as-of, no integra macro, no descarga mercado, no construye
-targets y no inicia la Fase 5.
+Esta rama congela el universo de mercado, descarga Tiingo EOD y construye el
+calendario y los targets de 20 sesiones. No crea el panel original as-of, no
+integra macro o fundamentales y no inicia la Fase 6.

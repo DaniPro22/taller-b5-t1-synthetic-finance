@@ -1,49 +1,39 @@
 # Estado de la fase común
 
-- Fecha de actualización: 2026-07-31
+- Fecha: 2026-07-31
 - Rama: `feature/common-market-targets`
 - Base: `2a77b02696c68f43ad87c932a45bd1aa785b26a8`
-- PR #6: fusionada en `develop`
+- Fase 5: técnicamente certificada; pendiente de PR, CI y merge
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0–3 | Terminadas y fusionadas |
-| 4 — Fundamentales | Cerrada y fusionada mediante PR #6 |
-| 5 — Mercado y targets | Activa: proveedor, cobertura y contrato en propuesta |
-| 6 — Panel original | No iniciada |
+| 0–4 | Terminadas y fusionadas |
+| 5 — Mercado y targets | Certificada en rama; pendiente de PR |
+| 6 — Panel original as-of | No iniciada |
 
-No se ha implementado ningún modelo generativo avanzado.
+## Certificación de Fase 5
 
-## Primera subfase de Fase 5
+- ADR 0004 `Accepted`.
+- Registry 1.0.0 congelado: 12 empresas y 3 benchmarks.
+- Tiingo EOD: 60.585 filas, 4.039 por símbolo, cero gaps/duplicados.
+- Calendario común XNYS/XNAS: 4.039 sesiones, cero diferencias y 34 cierres
+  tempranos; decisión a cierre + 1 segundo.
+- Targets solo para 12 empresas: 48.468 filas; 47.748 válidas y 720 inválidas.
+- 972 filas de acciones corporativas; dividendos y splits preservados.
+- `adjClose` es total return y `divCash` no se suma de nuevo.
+- Outputs completos, quality y manifest locales e ignorados.
+- Muestra versionable: 24 filas.
+- No se integró macro ni fundamentales y no se inició Fase 6.
 
-- `TIINGO_API_KEY` detectada localmente sin exponerla.
-- Tiingo End-of-Day validado mediante metadata y dos muestras de cinco sesiones
-  por símbolo; no se descargaron históricos completos.
-- Los 15 símbolos devolvieron HTTP 200, esquema de 13 campos y valores
-  utilizables tanto al inicio común de 2010 como en diciembre de 2025.
-- Todos los `startDate` preceden 2010-01-01 y todos los `endDate` observados
-  superan 2026-01-23.
-- Doce empresas propuestas como targets; XLE, XLU y SPY solo como benchmarks.
-- `CTRA` queda como único símbolo de descarga. `COG` es un alias histórico
-  documental del mismo CIK, pero el código actual del proveedor es otra
-  entidad y no se concatena.
-- Funciones puras de RV20 y retorno futuro implementadas y probadas.
-- ADR 0004 permanece `Proposed`.
-- Registry de mercado todavía no congelado.
-- No existen datasets ni manifests de mercado.
+## Warning operativo
 
-## Estado de datos previos
-
-- Macro nativo 5/5/5: cerrado y local ignorado.
-- Fundamentales nativos 6/6 × 10: cerrados, certificados y locales ignorados.
-- La fuente SEC permanece intacta.
-- No existe panel diario, join macro–fundamentales–mercado ni targets
-  productivos.
+La ejecución completa fue correcta. Una repetición inmediata recibió HTTP 429
+por el límite horario; no se forzó un bypass. La regeneración de quality se
+hizo desde el snapshot completo ya descargado.
 
 ## Próxima acción
 
-Revisar y aprobar o corregir la ADR de mercado, la cobertura de los 15
-símbolos, los aliases y las fórmulas de targets. Solo después se podrá congelar
-la configuración y descargar los históricos completos.
+Abrir y revisar la PR de Fase 5 contra develop. Tras CI verde y merge, iniciar
+la Fase 6 del panel original as-of.

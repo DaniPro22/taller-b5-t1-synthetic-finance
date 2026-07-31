@@ -185,11 +185,9 @@ Las Fases 3 y 4 producen cinco datasets nativos separados sin interpolación,
 relleno diario ni integración macro–fundamentales. La fuente SEC permanece
 externa, certificada e intacta.
 
-### Contrato propuesto de mercado EOD
+### Contrato congelado de mercado EOD
 
-La ADR 0004 aún está `Proposed`; por tanto, este contrato no está congelado ni
-existe un dataset productivo. La futura tabla nativa conservará por símbolo y
-sesión:
+La ADR 0004 está `Accepted`. La tabla nativa conserva por símbolo y sesión:
 
 ```text
 symbol, canonical_ticker, cik, sector, role,
@@ -207,7 +205,7 @@ descarga. Raw y adjusted se conservan juntos; no hay forward-fill ni
 interpolación. `adj_close` se propone como precio total return para labels y su
 nivel no podrá incorporarse después como feature sin transformación.
 
-### Contrato propuesto de targets de 20 sesiones
+### Contrato congelado de targets de 20 sesiones
 
 ```text
 ticker, session_date, decision_timestamp, split,

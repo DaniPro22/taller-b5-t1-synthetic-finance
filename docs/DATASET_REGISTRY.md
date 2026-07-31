@@ -1,7 +1,7 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-07-31
-- Fase actual: Fase 5 en auditoría; ADR y registry de mercado no congelados
+- Fase actual: Fase 5 certificada; pendiente de PR, CI y merge
 - Regla: datos completos y outputs permanecen locales e ignorados; Git conserva
   configuración, código, tests, documentación y muestras pequeñas permitidas.
 
@@ -17,8 +17,11 @@
 | Quality fundamental | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_native_quality.json` | exportador común | 120 controles; SHA `9f3fef8fd65bdaf17f19996e857fe1c543e2c452f7564fbe56c0b8a76800a34b` | local | Fase 4 fusionada mediante PR #6 |
 | Manifest fundamental | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/fundamentals/native/fundamentals_native_manifest.json` | exportador común | SHA `7c9720509823c231b52bdec046aa7577b5ae4b44e24f855a48e788e24dfcab1e` | local | Fase 4 fusionada mediante PR #6 |
 | Muestra fundamental | `PUBLIC_SAMPLE_VERSIONED` | `data/sample/fundamentals_pilot_sample.csv` | SEC público | 120 filas; SHA `0035099d25537a2aae968b9e46bc588589b35a06093d1b6c486a98931b4547f0` | Git | Cerrada con Fase 4 |
-| Precios EOD de 15 símbolos | `METADATA_AND_SAMPLE_VALIDATED_NOT_BUILT` | `data/processed/market/native/market_prices_native.parquet` (prevista) | Tiingo EOD | metadata + 160 filas consultadas en memoria; 15/15 cubren cutoff | ninguno | Aceptar ADR 0004 y descargar historia completa |
-| Targets de 12 empresas | `PURE_MATH_VALIDATED_NOT_BUILT` | `data/processed/market/targets/market_targets_20d.parquet` (prevista) | derivados de `adjClose` | fórmulas y fronteras probadas con fixtures | ninguno | Aceptar ADR 0004 y construir desde snapshot completo |
+| Precios EOD de 15 símbolos | `CERTIFIED_LOCAL_IGNORED` | `data/processed/market/native/market_prices_daily.parquet` | Tiingo EOD | 60.585 × 23; SHA `51a3d9f8e54acd49a620678e697573aadc13cc065440e518f2a439c3eb30dccd` | local + manifest | PR y CI |
+| Acciones corporativas | `CERTIFIED_LOCAL_IGNORED` | `data/processed/market/native/market_corporate_actions.parquet` | Tiingo EOD | 972 × 23; SHA `a3d3181be0d6126dc8cd8fc76e88b97ca9156554b32243378a9a170fcd6d577c` | local + manifest | PR y CI |
+| Calendario de decisión | `CERTIFIED_LOCAL_IGNORED` | `data/processed/market/native/decision_calendar_nyse.parquet` | XNYS/XNAS | 4.039 × 6; SHA `88ad950e3fb6d2f80acc0a45fa190da88ba2b26157314c7ec726c57a2085c6a3` | local + manifest | PR y CI |
+| Targets de 12 empresas | `CERTIFIED_LOCAL_IGNORED` | `data/processed/market/targets/market_targets_20d.parquet` | derivados de `adjClose` | 48.468 × 12; SHA `611751ec6cfe26b4908dd127c6bd1d87445a2601a60b77b584640a06d4fd08cd` | local + manifest | PR y CI |
+| Muestra de targets | `PUBLIC_SAMPLE_VERSIONED` | `data/sample/market_targets_sample.csv` | target derivado | 24 × 12 | Git | Revisar PR |
 
 ## Auditoría live de mercado
 
@@ -40,4 +43,5 @@
 - No se integraron macro, fundamentales y mercado.
 - `.env`, secretos, respuestas raw, DuckDB y datos completos no están
   versionados.
-- La ADR 0004 y el registry de 15 símbolos siguen sin congelar.
+- La ADR 0004 está aceptada y el registry 1.0.0 congelado.
+- La licencia exige regeneración individual; no se redistribuyen históricos.

@@ -3,8 +3,8 @@
 ## Estado actual
 
 Las Fases 0–4 están fusionadas en `develop`; la Fase 4 se cerró mediante la
-PR #6. La Fase 5 está activa únicamente en su subfase de auditoría de proveedor,
-cobertura, identidades y contrato de targets.
+PR #6. La Fase 5 está certificada en `feature/common-market-targets` y pendiente
+de PR, CI y merge.
 
 ```text
 configs/project.yaml
@@ -68,15 +68,14 @@ múltiples de un flujo normalizado se conservan unidos por `|`.
 
 ## Frontera de mercado y targets
 
-La Fase 4 está fusionada mediante PR #6. La primera subfase de Fase 5 añade
-solo un núcleo matemático puro y una propuesta de contrato:
+La Fase 5 añade ingesta Tiingo, calendario común y targets certificados:
 
 ```text
-Tiingo EOD (futuro adapter, todavía no implementado)
+Tiingo EOD ──► market_ingest.py
         │
-        ├── metadata + muestra live no persistida
-        ├── registry propuesto de 12 empresas + XLE/XLU/SPY
-        └── futuro market_prices_native.parquet
+        ├── autenticación por cabecera y lineage sin secretos
+        ├── registry frozen de 12 empresas + XLE/XLU/SPY
+        └── market_prices_daily.parquet + corporate actions
                     │
 calendars.py ──► sesiones/cierres XNYS
 splits.py ─────► train / validation / test
@@ -90,11 +89,10 @@ fila ausente permanece ausente e invalida el target; no se compacta el
 horizonte ni se interpola. `max_target_market_timestamp` hace explícito el
 último dato futuro usado solo como label.
 
-La ADR 0004 sigue `Proposed`. No existen adapter productivo, configuración
-congelada, históricos completos, outputs de mercado, panel diario ni Fase 6.
+La ADR 0004 está `Accepted`. Existen históricos y outputs certificados locales
+e ignorados. No existe panel original, integración de fuentes ni Fase 6.
 
 ## Próxima frontera
 
-Revisar y aprobar o corregir ADR, símbolos, aliases y fórmulas. Solo después
-podrá implementarse la descarga histórica completa y el pipeline productivo
-de targets.
+Abrir y revisar la PR de Fase 5. Solo tras CI verde y merge podrá iniciarse la
+Fase 6 del panel original as-of.
