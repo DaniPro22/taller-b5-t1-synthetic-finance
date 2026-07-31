@@ -229,3 +229,40 @@ sesiones, falta cualquier precio de `t..t+20`, un precio no es positivo o el
 horizonte cruza un split. Las últimas 20 sesiones quedan inválidas. No se usan
 precios posteriores a `decision_timestamp` como features; los timestamps
 futuros se conservan únicamente como lineage del label.
+
+### Panel original wide de Fase 6
+
+Output canónico:
+
+```text
+data/processed/panel/original/panel_original_asof.parquet
+primary key = (decision_date, ticker)
+shape = 48.468 × 395
+```
+
+Cada familia macro usa el prefijo `macro_{series_id}__` y conserva como mínimo:
+
+```text
+value, applicable_mask, observed_mask, available_at_ts,
+staleness_calendar_days, release_flag, reference_end,
+native_frequency, availability_precision, source
+```
+
+Cada familia fundamental usa `fundamental_{feature_id}__` y conserva:
+
+```text
+value, applicable_mask, observed_mask, available_at_ts,
+staleness_calendar_days, filing_flag, period_end, version_number,
+accession_number, form, is_initial_publication, is_amendment,
+is_restatement, is_reliable, availability_precision, unit, feature_type, source
+```
+
+`applicable_mask=0` significa que la macro sectorial no corresponde a la
+empresa; no es un missing imputable. `observed_mask=0` significa que no existe
+valor conocido as-of para una variable aplicable. Staleness se mide en días
+civiles completos desde disponibilidad hasta decisión.
+
+La selección fundamental elige primero el `period_end` más reciente disponible
+y después la última versión dentro del periodo. Los flags de publicación son
+pulsos de una decisión. Los niveles de precio son `trace_only`; targets y su
+lineage son `label`; ninguno es entrenable en esta fase.

@@ -2,21 +2,20 @@
 
 Base común reproducible para comparar generación condicional de series
 financieras sintéticas en la predicción point-in-time de volatilidad realizada
-a 20 sesiones de un portfolio Energy–Utilities.
+a 20 sesiones de empresas Energy–Utilities.
 
 ## Estado
 
-El proyecto ha completado técnicamente la **Fase 4: piloto fundamental
-filing-event** y está pendiente de PR, CI y merge.
+Las Fases 0–5 están fusionadas. La **Fase 6: panel original as-of** está
+técnicamente certificada en rama y pendiente de PR, CI y merge.
 
 - Python soportado: 3.11.
-- La configuración común vive en `configs/project.yaml`.
-- El registry macro congela 15 variables con distribución 5/5/5.
-- El registry fundamental congela 12 empresas con distribución 6/6 y diez
-  magnitudes trimestrales.
-- Existen tres datasets macro y dos fundamentales en frecuencia nativa.
+- Macro: 15 variables congeladas, distribución 5/5/5.
+- Fundamentales: 12 empresas, distribución 6/6, y 10 magnitudes.
+- Mercado: 12 empresas objetivo y XLE/XLU/SPY.
+- Panel original: 48.468 filas × 395 columnas, 0 violaciones PIT.
 - Conditional TimeGAN, Conditional TimeVAE y difusión no están implementados.
-- Las decisiones vinculantes se encuentran en `AGENTS.md`.
+- Las decisiones vinculantes se encuentran en `AGENTS.md` y las ADR aceptadas.
 
 ## Instalación
 
@@ -49,9 +48,11 @@ Linux/macOS:
 .\.venv\Scripts\python -m synthfinance.cli build-macro-mvp --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-fundamentals-pilot --dry-run
 .\.venv\Scripts\python -m synthfinance.cli build-market-targets --dry-run
+.\.venv\Scripts\python -m synthfinance.cli build-original-panel --dry-run
+.\.venv\Scripts\python -m synthfinance.cli build-original-panel
 .\.venv\Scripts\python -m pytest
-.\.venv\Scripts\python -m ruff check src tests
-.\.venv\Scripts\python -m ruff format --check src tests
+.\.venv\Scripts\python -m ruff check .
+.\.venv\Scripts\python -m ruff format --check .
 ```
 
 La precedencia de configuración es:
@@ -60,26 +61,33 @@ La precedencia de configuración es:
 argumento CLI > entorno del proceso > .env local > YAML > default seguro
 ```
 
-`doctor` es read-only. Las Fases 3, 4 y 5 se documentan respectivamente en
-`docs/MACRO_MVP.md`, `docs/FUNDAMENTALS_PILOT.md` y
-`docs/MARKET_AND_TARGETS.md`.
+`doctor` es read-only. Las Fases 3–6 se documentan en `docs/MACRO_MVP.md`,
+`docs/FUNDAMENTALS_PILOT.md`, `docs/MARKET_AND_TARGETS.md` y
+`docs/PANEL_ORIGINAL.md`.
+
+## Datos y roles
+
+Los datos completos, cachés SEC, DuckDB, secretos y manifests de ejecución no
+se versionan. El repositorio conserva configuración, código, hashes y muestras
+públicas pequeñas. Los históricos Tiingo deben regenerarse con una clave propia.
+
+El panel separa explícitamente:
+
+- `feature`: estado macro/fundamental y máscaras permitidas;
+- `trace_only`: niveles OHLCV raw/adjusted;
+- `label`: targets futuros y su lineage;
+- `lineage`: disponibilidad, periodos y fuentes;
+- `identifier`: claves de empresa, fecha y split.
 
 ## Flujo de integración
 
 - `main`: versión estable.
 - `develop`: integración de la base común.
-- `feature/common-*`: ramas temporales de la base.
-- `model/*`: se crearán únicamente desde `v0.1.0-common-base`.
-
-## Datos
-
-Los datos completos, cachés SEC, DuckDB, secretos, manifests de ejecución y
-bundles no se versionan. El repositorio contiene configuración, adaptadores
-read-only, hashes y muestras públicas pequeñas. Los históricos Tiingo deben
-regenerarse con una clave propia y no se redistribuyen.
+- `feature/common-*`: ramas secuenciales de la base.
+- `model/*`: solo desde `v0.1.0-common-base` tras el freeze.
 
 ## Límite de esta rama
 
-Esta rama congela el universo de mercado, descarga Tiingo EOD y construye el
-calendario y los targets de 20 sesiones. No crea el panel original as-of, no
-integra macro o fundamentales y no inicia la Fase 6.
+La rama construye el panel original wide y sus controles. No escala, transforma,
+imputa, crea ventanas, genera máscaras de benchmark, produce datos sintéticos ni
+entrena modelos downstream. Todo ello pertenece a fases posteriores.
