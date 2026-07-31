@@ -1,0 +1,26 @@
+registry_version: 1.0.0
+status: frozen
+seed: 20260731
+split_config: configs/splits/default.yaml
+market_prices: data/processed/market/native/market_prices_daily.parquet
+market_manifest: data/processed/market/market_manifest.json
+output_root: data/processed/benchmark
+series: [CVX, DVN, OXY, CTRA, OKE, HAL, CNP, D, PEG, AEE, EIX, AEP, XLE, XLU, SPY]
+value_source: adjClose
+truth_transform: causal_log_return
+scaling: median_iqr_train_only_per_series
+neutral_hidden_value: 0.0
+schemes:
+  pseudo_weekly: last_session_of_week
+  pseudo_monthly: last_session_of_month
+  pseudo_quarterly: last_session_of_quarter
+outputs:
+  truth: benchmark_truth_daily.parquet
+  masked: masked_daily_benchmark.parquet
+  masks: benchmark_masks.parquet
+  test_manifest: benchmark_test_manifest.json
+  quality: benchmark_quality.json
+  manifest: benchmark_manifest.json
+test_policy:
+  frozen: true
+  regenerate_during_tuning: false
