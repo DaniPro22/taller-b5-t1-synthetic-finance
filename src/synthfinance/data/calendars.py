@@ -76,3 +76,48 @@ def nyse_session_dates(start: DateLike, end: DateLike) -> tuple[date, ...]:
 
     calendar = build_nyse_calendar(start, end)
     return tuple(calendar["session_date"].tolist())
+
+
+def compare_us_equity_calendars(start: DateLike, end: DateLike) -> dict[str, object]:
+    """Compare XNYS and XNAS sessions/opens/closes over the requested interval."""
+
+    start_ts, end_ts = _validated_bounds(start, end)
+    nyse = xcals.get_calendar("XNYS")
+    nasdaq = xcals.get_calendar("XNAS")
+    nyse_sessions = nyse.sessions_in_range(start_ts, end_ts)
+    nasdaq_sessions = nasdaq.sessions_in_range(start_ts, end_ts)
+    nyse_schedule = nyse.schedule.loc[nyse_sessions, ["open", "close"]]
+    nasdaq_schedule = nasdaq.schedule.loc[nasdaq_sessions, ["open", "close"]]
+    joined = nyse_schedule.join(nasdaq_schedule, lsuffix="_xnys", rsuffix="_xnas", how="outer")
+    return {
+        "xnys_resolved_name": nyse.name,
+        "xnas_resolved_name": nasdaq.name,
+        "xnys_sessions": len(nyse_sessions),
+        "xnas_sessions": len(nasdaq_sessions),
+        "only_xnys": len(nyse_sessions.difference(nasdaq_sessions)),
+        "only_xnas": len(nasdaq_sessions.difference(nyse_sessions)),
+        "open_mismatches": int((joined["open_xnys"] != joined["open_xnas"]).sum()),
+        "close_mismatches": int((joined["close_xnys"] != joined["close_xnas"]).sum()),
+        "equivalent": nyse_schedule.equals(nasdaq_schedule),
+    }
+
+
+def build_us_equity_decision_calendar(
+    start: DateLike,
+    end: DateLike,
+    *,
+    decision_delay_seconds: int,
+) -> pd.DataFrame:
+    """Build the approved common US-equity calendar with decisions after close."""
+
+    if decision_delay_seconds <= 0:
+        raise CalendarError("decision timestamp must be strictly after the official close")
+    comparison = compare_us_equity_calendars(start, end)
+    if not comparison["equivalent"]:
+        raise CalendarError("XNYS and XNAS calendars differ; a common calendar is unsafe")
+    result = build_nyse_calendar(start, end)
+    result["decision_timestamp"] = result["market_close"] + pd.to_timedelta(
+        decision_delay_seconds, unit="s"
+    )
+    result["calendar"] = "US_EQUITY_XNYS_XNAS"
+    return result

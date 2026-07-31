@@ -1,0 +1,25 @@
+source_id: tiingo_eod
+base_url: https://api.tiingo.com/tiingo/daily
+api_key_env: TIINGO_API_KEY
+authentication: authorization_header
+timeout_seconds: 30
+max_retries: 4
+retry_backoff_seconds: 1.0
+format: json
+resample_frequency: daily
+required_price_fields:
+  - date
+  - open
+  - high
+  - low
+  - close
+  - volume
+  - adjOpen
+  - adjHigh
+  - adjLow
+  - adjClose
+  - adjVolume
+  - divCash
+  - splitFactor
+persist_raw_responses: false
+redact_query_parameters: [token, api_key]
