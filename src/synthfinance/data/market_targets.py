@@ -55,7 +55,7 @@ def future_total_return(start_price: float, end_price: float) -> float:
 
 
 def _validated_calendar(session_calendar: pd.DataFrame) -> pd.DataFrame:
-    required = {"session_date", "decision_timestamp", "split"}
+    required = {"session_date", "market_close", "decision_timestamp", "split"}
     missing = sorted(required - set(session_calendar.columns))
     if missing:
         raise MarketTargetError(f"session calendar is missing columns: {missing}")
@@ -63,12 +63,19 @@ def _validated_calendar(session_calendar: pd.DataFrame) -> pd.DataFrame:
     calendar = session_calendar.loc[:, sorted(required)].copy()
     calendar["session_date"] = pd.to_datetime(calendar["session_date"], errors="raise").dt.date
     decisions = pd.to_datetime(calendar["decision_timestamp"], errors="raise", utc=True)
+    closes = pd.to_datetime(calendar["market_close"], errors="raise", utc=True)
+    if not (decisions > closes).all():
+        raise MarketTargetError("every decision timestamp must be strictly after market close")
     if calendar["session_date"].duplicated().any():
         raise MarketTargetError("session calendar contains duplicate session dates")
     if not decisions.is_monotonic_increasing:
-        calendar = calendar.assign(decision_timestamp=decisions).sort_values("session_date")
+        calendar = calendar.assign(
+            decision_timestamp=decisions,
+            market_close=closes,
+        ).sort_values("session_date")
     else:
         calendar["decision_timestamp"] = decisions
+        calendar["market_close"] = closes
         calendar = calendar.sort_values("session_date")
     if calendar["session_date"].tolist() != sorted(calendar["session_date"].tolist()):
         raise MarketTargetError("session calendar cannot be ordered chronologically")
@@ -123,13 +130,13 @@ def build_forward_targets(
         for position, row in aligned.iterrows():
             record: dict[str, object] = {
                 "ticker": str(ticker),
-                "session_date": row["session_date"],
+                "decision_date": row["session_date"],
                 "decision_timestamp": row["decision_timestamp"],
                 "split": row["split"],
                 "horizon_sessions": horizon_sessions,
-                "horizon_start": pd.NaT,
-                "horizon_end": pd.NaT,
-                "rv20": math.nan,
+                "target_start_date": pd.NaT,
+                "target_end_date": pd.NaT,
+                "future_realized_volatility_20d": math.nan,
                 "future_total_return_20d": math.nan,
                 "target_is_valid": False,
                 "target_invalid_reason": "",
@@ -142,9 +149,9 @@ def build_forward_targets(
                 continue
 
             horizon = aligned.iloc[position : end_position + 1]
-            record["horizon_start"] = horizon.iloc[1]["session_date"]
-            record["horizon_end"] = horizon.iloc[-1]["session_date"]
-            record["max_target_market_timestamp"] = horizon.iloc[-1]["decision_timestamp"]
+            record["target_start_date"] = horizon.iloc[1]["session_date"]
+            record["target_end_date"] = horizon.iloc[-1]["session_date"]
+            record["max_target_market_timestamp"] = horizon.iloc[-1]["market_close"]
 
             split = str(row["split"])
             if split not in {"train", "validation", "test"}:
@@ -157,7 +164,7 @@ def build_forward_targets(
                 values = horizon["total_return_price"].astype(float).tolist()
                 try:
                     returns = total_return_log_returns(values)
-                    record["rv20"] = annualized_realized_volatility(
+                    record["future_realized_volatility_20d"] = annualized_realized_volatility(
                         returns,
                         horizon_sessions=horizon_sessions,
                         annualization_sessions=annualization_sessions,

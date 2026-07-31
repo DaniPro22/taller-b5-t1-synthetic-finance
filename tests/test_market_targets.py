@@ -20,10 +20,12 @@ from synthfinance.data.market_targets import (
 def _calendar(periods: int = 45) -> pd.DataFrame:
     sessions = pd.bdate_range("2024-01-02", periods=periods)
     split = ["train"] * periods
+    closes = sessions.tz_localize("America/New_York") + pd.Timedelta(hours=16)
     return pd.DataFrame(
         {
             "session_date": sessions.date,
-            "decision_timestamp": sessions.tz_localize("America/New_York") + pd.Timedelta(hours=16),
+            "market_close": closes,
+            "decision_timestamp": closes + pd.Timedelta(seconds=1),
             "split": split,
         }
     )
@@ -48,13 +50,21 @@ def test_exact_log_returns_rv20_and_future_return() -> None:
     assert future_total_return(prices[0], prices[-1]) == pytest.approx(math.exp(0.2) - 1)
 
 
+def test_adj_close_total_return_does_not_add_dividend_again() -> None:
+    adjusted_prices = [100.0, 101.0]
+    declared_dividend = 5.0
+    returns = total_return_log_returns(adjusted_prices)
+    assert returns == pytest.approx([math.log(1.01)])
+    assert returns != pytest.approx([math.log((101.0 + declared_dividend) / 100.0)])
+
+
 def test_targets_use_exactly_next_twenty_sessions_and_leave_last_twenty_invalid() -> None:
     calendar = _calendar()
     result = build_forward_targets(_prices(calendar), calendar)
 
     first = result.iloc[0]
-    assert first["horizon_start"] == calendar.iloc[1]["session_date"]
-    assert first["horizon_end"] == calendar.iloc[20]["session_date"]
+    assert first["target_start_date"] == calendar.iloc[1]["session_date"]
+    assert first["target_end_date"] == calendar.iloc[20]["session_date"]
     assert first["target_is_valid"]
     assert result.tail(20)["target_is_valid"].eq(False).all()
     assert set(result.tail(20)["target_invalid_reason"]) == {"incomplete_future_horizon"}
@@ -78,7 +88,7 @@ def test_missing_session_price_is_not_filled_or_interpolated() -> None:
     first = result.iloc[0]
     assert not first["target_is_valid"]
     assert first["target_invalid_reason"] == "missing_price_in_horizon"
-    assert math.isnan(first["rv20"])
+    assert math.isnan(first["future_realized_volatility_20d"])
     assert math.isnan(first["future_total_return_20d"])
 
 
@@ -88,7 +98,14 @@ def test_target_lineage_makes_future_use_explicit_without_feature_leakage() -> N
     first = result.iloc[0]
 
     assert first["decision_timestamp"] < first["max_target_market_timestamp"]
-    assert first["max_target_market_timestamp"] == calendar.iloc[20]["decision_timestamp"]
+    assert first["max_target_market_timestamp"] == calendar.iloc[20]["market_close"]
+
+
+def test_decision_must_be_strictly_after_close() -> None:
+    calendar = _calendar()
+    calendar["decision_timestamp"] = calendar["market_close"]
+    with pytest.raises(MarketTargetError, match="strictly after"):
+        build_forward_targets(_prices(calendar), calendar)
 
 
 def test_early_close_is_the_decision_timestamp() -> None:
