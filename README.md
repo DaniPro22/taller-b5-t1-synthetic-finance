@@ -56,6 +56,8 @@ Linux/macOS:
 .\.venv\Scripts\python -m synthfinance.cli build-original-panel
 .\.venv\Scripts\python -m synthfinance.cli build-common-windows
 .\.venv\Scripts\python -m synthfinance.cli build-masked-benchmark
+.\.venv\Scripts\python -m synthfinance.cli validate-constraints
+.\.venv\Scripts\python -m synthfinance.cli validate-generator-contract
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m ruff check .
 .\.venv\Scripts\python -m ruff format --check .
@@ -95,9 +97,10 @@ El panel separa explícitamente:
 
 ## Límite de esta rama
 
-La rama registra y valida restricciones y proyecciones deterministas mediante
-fixtures. No crea interfaces de generadores, entrena modelos, produce datos
-sintéticos, crea mezclas ni entrena modelos downstream.
+La rama congela y valida la interfaz generativa agnóstica al framework mediante
+fixtures. Los cuatro slots son stubs neutrales. No implementa arquitecturas,
+entrena modelos, produce datos sintéticos productivos, crea mezclas ni entrena
+el downstream.
 
 ### Validar restricciones económicas y contables
 
@@ -109,3 +112,13 @@ El comando de Fase 8 valida las 15 variables macro y diez fundamentales con
 fixtures independientes de datos locales. Genera quality, manifest y resultados
 de proyección únicamente en `data/processed/constraints/`, que permanece
 ignorado. No entrena modelos ni genera datos sintéticos.
+
+### Validar la interfaz generativa común
+
+```powershell
+python -m synthfinance.cli validate-generator-contract
+```
+
+El smoke de Fase 9 materializa un fixture y comprueba shapes, seeds y un
+checkpoint portable. Solo guarda metadatos ignorados; no ejecuta los stubs ni
+persiste muestras productivas.
