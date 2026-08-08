@@ -140,3 +140,16 @@ con `available_at_ts > decision_timestamp` y cero staleness negativa.
 - Feature order, timestamps y hashes se validan antes y después del muestreo.
 - El conditioning batch es inmutable; solo la capa común invierte transforms y
   aplica constraints.
+
+## Aplicación en el baseline simple
+
+- La dinámica se ajusta sobre releases y filings oficiales deduplicados de
+  train, nunca sobre valores repetidos por sesiones o ventanas solapadas.
+- Validation solo selecciona un multiplicador de ruido de una rejilla fija con
+  errores de próximos eventos oficiales; test se rechaza durante fit.
+- En causal, todo anchor o aggregate debe estar publicado antes del
+  `as_of_timestamp`; no existe extremo derecho futuro.
+- Un carry de retorno XNYS en día civil es contexto conocido, no un retorno
+  inventado: el flag de nueva observación permanece a cero y aumenta staleness.
+- Bridge se etiqueta y almacena aparte, y el guard contractual impide usarlo
+  downstream.

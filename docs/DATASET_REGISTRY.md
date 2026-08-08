@@ -1,7 +1,7 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-08-08
-- Fase actual: Fase 9 activa; PR #10 fusionó y cerró la Fase 8
+- Fase actual: Fase 10 certificada en rama; PR #11 fusionó y cerró la Fase 9
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -33,6 +33,12 @@
 | Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
 | Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Preparado para revisión PR |
 | Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,25]` | No es dato sintético productivo |
+| Índice generativo civil | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/windows/civil_generative_window_index.parquet` | splits + calendario civil | 2.040 × 11; train 1.260, validation 312, test 468; semantic `cc9ebedc…6389`; Parquet `4f45bab6…d13c` | Entrada del baseline y futuros generadores |
+| Calibración baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_calibration.json` | eventos oficiales train + validation | 12.184 eventos deduplicados; 2.269 evaluados; NLL gaussiana completa; `sqrt(horizon)`; multiplicador 4.0; `e013c647…0d4a` | Revisión en PR de Fase 10 |
+| Smoke baseline causal/bridge | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_smoke_results.json` | `baseline_simple` NumPy | `[1,365,28]` → `[2,1,365,25]`; seis combinaciones modo/split | No es volumen experimental completo |
+| Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | contrato 2.0.0; 300 proyecciones; cero no convergencias | Preparado para PR |
+| Manifest baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_manifest.json` | configs y lineage congelados | hashes de inputs, outputs, transforms y constraints | Preparado para PR |
+| Panel simple causal | `SMOKE_ONLY_LOCAL_IGNORED_PHASE_10` | `data/processed/panel/simple/panel_simple_causal/` | causal train únicamente | conserva sample_id, modo, split y ticker | Fase experimental posterior |
 
 ## Garantías vigentes
 
@@ -47,5 +53,15 @@
 - `.env`, secretos, históricos completos y manifests de ejecución no se versionan.
 - Fase 8 no consume datos locales, no genera datos sintéticos y no entrena modelos.
 - PR #10 cerró la Fase 8 con CI Linux y Windows verde.
-- Fase 9 está certificada en su rama con cuatro stubs neutrales; la Fase 10
-  sigue fuera de alcance hasta PR, CI, merge y autorización explícita.
+- PR #11 cerró la Fase 9 y congeló el contrato generativo 2.0.0.
+- Fase 10 conserva el índice XNYS de 252 sesiones con hash `f24141bf…6117` y
+  añade un índice civil independiente de 365 días.
+- El baseline se calibra con eventos oficiales train deduplicados; validation
+  solo selecciona el multiplicador y test no participa en fit.
+- La detección de constantes exige dispersión exactamente cero; una MAD cero
+  con cambios oficiales no nulos activa el fallback robusto documentado.
+- La identidad canónica del índice civil es su hash semántico ordenado; el hash
+  binario Parquet se conserva de forma adicional y no gobierna reproducibilidad.
+- Los percentiles NLL por dominio, constraint y feature, junto con la escala
+  predictiva de cada evento, quedan auditados en la calibración local ignorada.
+- Los cuatro slots avanzados permanecen stubs intactos y la Fase 11 no se ha iniciado.

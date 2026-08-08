@@ -1,0 +1,86 @@
+schema_version: "1.0.0"
+status: frozen
+generator_id: baseline_simple
+contract_version: "2.0.0"
+framework: numpy
+calendar_id: civil_daily
+window:
+  lookback_days: 365
+  stride_days: 28
+  padding: none
+  incomplete: discard
+  output_index: data/processed/windows/civil_generative_window_index.parquet
+features:
+  input_count: 28
+  generated_count: 25
+  generated_semantics:
+    stock_endpoint: latent_daily_level_with_point_anchor
+    reference_value: latent_daily_level_or_state_with_reference_anchor
+    flow_sum: daily_contribution_to_official_period_total
+    flow_average: daily_level_contributing_to_official_period_average
+masks:
+  conditioning_observed_mask: known_information_for_conditioning
+  applicable_mask: sector_or_company_applicability
+  anchor_mask: point_anchor_for_stock_or_reference_only
+  aggregate_constraint_context: period_metadata_for_flow_sum_or_flow_average
+  generation_mask: positions_generated_under_constraint_semantics
+market_context:
+  features: [own_log_return, spy_log_return, sector_etf_log_return]
+  alignment: asof_backward
+  before_first_observation: neutral_zero_and_unobserved
+  after_first_observation: last_known_context_and_observed
+  new_observation_flag: actual_XNYS_session_only
+fit:
+  structural_split: train
+  validation_role: select_noise_multiplier_only
+  test_access: forbidden
+  noise_multiplier_grid: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0]
+  grid_policy: one_time_boundary_audit_expansion
+  boundary_selection_policy: select_best_candidate_and_emit_warning
+  boundary_is_interior_optimum: false
+  validation_criterion: normalized_gaussian_nll_on_next_official_event
+  nll_formula: 0.5*(log(2*pi)+log(predictive_variance)+residual_squared/predictive_variance)
+  residual_space: model_ready_train_scaled
+  predictive_scale: innovation_scale_daily*sqrt(horizon_calendar_days)*multiplier
+  minimum_predictive_scale: 1.0e-6
+  validation_event_audit: exhaustive
+  distribution_percentiles: [5, 25, 50, 75, 95, 99, 100]
+  tie_break: lowest_multiplier
+  robust_drift: median_dailyized_change
+  robust_scale: scaled_mad_dailyized_change
+  fundamental_fallbacks: [ticker_feature, sector_feature, global_feature]
+  macro_scope: feature
+  constant_feature_policy: exact_zero_dispersion_only
+  zero_mad_nonconstant_fallback: median_nonzero_residual_scaled_mad
+method:
+  bridge_reconstruction:
+    stock_endpoint: linear_interpolation_zero_noise_at_anchors
+    reference_value: linear_interpolation_zero_noise_at_anchors
+    flow_sum: train_daily_profile_then_common_projection
+    flow_average: train_daily_profile_then_common_projection
+    downstream_allowed: false
+  causal_nowcast:
+    stock_endpoint: last_anchor_plus_train_drift_and_gaussian_innovations
+    reference_value: last_anchor_plus_train_drift_and_gaussian_innovations
+    flow_sum: known_historical_period_profile_without_future_aggregate
+    flow_average: known_historical_period_profile_without_future_aggregate
+    downstream_allowed: true
+seed:
+  base_seed: 20260731
+  algorithm: sha256_uint64_big_endian_v1
+  numpy_bit_generator: PCG64
+checkpoint:
+  payload: parameters.npz
+  allow_pickle: false
+  manifest: checkpoint_manifest.json
+outputs:
+  root: data/processed/models/baseline
+  calibration: baseline_calibration.json
+  smoke: baseline_smoke_results.json
+  quality: baseline_quality.json
+  manifest: baseline_manifest.json
+  bridge: bridge/generated_samples
+  causal: causal/generated_samples
+  simple_panel: data/processed/panel/simple/panel_simple_causal
+  smoke_windows_per_split: 1
+  smoke_samples: 2

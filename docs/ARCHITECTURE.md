@@ -120,3 +120,25 @@ panel transformado + índice ──> materializador ──> WindowBatch [B,T,28]
 Registry, seeds y checkpoints no importan frameworks pesados. Los cuatro slots
 son neutrales y stubs. El contrato soporta `civil_daily` y `XNYS`, pero nunca
 mezcla calendarios dentro de un batch.
+
+## Fase 10 — Baseline simple y rejilla civil
+
+`baseline_simple` implementa el contrato 2.0.0 desde un registry de referencia
+separado. Consume eventos oficiales nativos, el estado de transformaciones y
+el motor de constraints, sin modificar los cuatro slots avanzados.
+
+```text
+eventos oficiales train --> calibración robusta y fallbacks
+                                      |
+índice civil 365/28 --> materialización [B,365,28]
+                                      |
+                               baseline raw [S,B,365,25]
+                                      |
+                      inversión + constraints de Fase 8
+                                      v
+                         GeneratedBatch [S,B,365,25]
+```
+
+Los retornos XNYS se alinean hacia atrás como contexto conocido, registrando
+staleness y evento nuevo, pero nunca se generan. Bridge y causal se materializan
+por separado; solo causal train puede alimentar futuras mezclas.

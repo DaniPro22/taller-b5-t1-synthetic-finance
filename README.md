@@ -6,8 +6,8 @@ a 20 sesiones de empresas Energy–Utilities.
 
 ## Estado
 
-Las Fases 0–7 están fusionadas. La **Fase 8: restricciones económicas y
-contables** está técnicamente certificada en rama y pendiente de PR, CI y
+Las Fases 0–9 están fusionadas. La **Fase 10: método generativo simple
+compartido** está técnicamente certificada en rama y pendiente de PR, CI y
 merge.
 
 - Python soportado: 3.11.
@@ -58,6 +58,7 @@ Linux/macOS:
 .\.venv\Scripts\python -m synthfinance.cli build-masked-benchmark
 .\.venv\Scripts\python -m synthfinance.cli validate-constraints
 .\.venv\Scripts\python -m synthfinance.cli validate-generator-contract
+.\.venv\Scripts\python -m synthfinance.cli build-simple-baseline
 .\.venv\Scripts\python -m pytest
 .\.venv\Scripts\python -m ruff check .
 .\.venv\Scripts\python -m ruff format --check .
@@ -72,7 +73,8 @@ argumento CLI > entorno del proceso > .env local > YAML > default seguro
 `doctor` es read-only. Las Fases 3–7 se documentan en `docs/MACRO_MVP.md`,
 `docs/FUNDAMENTALS_PILOT.md`, `docs/MARKET_AND_TARGETS.md` y
 `docs/PANEL_ORIGINAL.md`, `docs/PHASE7_TRANSFORMS_WINDOWS.md` y
-`docs/BENCHMARK_MASKED_DAILY.md`.
+`docs/BENCHMARK_MASKED_DAILY.md`, `docs/GENERATOR_INTERFACE.md` y
+`docs/SIMPLE_BASELINE.md`.
 
 ## Datos y roles
 
@@ -97,10 +99,9 @@ El panel separa explícitamente:
 
 ## Límite de esta rama
 
-La rama congela y valida la interfaz generativa agnóstica al framework mediante
-fixtures. Los cuatro slots son stubs neutrales. No implementa arquitecturas,
-entrena modelos, produce datos sintéticos productivos, crea mezclas ni entrena
-el downstream.
+La rama implementa el método simple NumPy sobre ventanas civiles, manteniendo
+intactos el contrato 2.0.0 y los cuatro stubs neutrales. No implementa modelos
+avanzados, mezclas experimentales completas ni downstream.
 
 ### Validar restricciones económicas y contables
 
@@ -122,3 +123,13 @@ python -m synthfinance.cli validate-generator-contract
 El smoke de Fase 9 materializa un fixture y comprueba shapes, seeds y un
 checkpoint portable. Solo guarda metadatos ignorados; no ejecuta los stubs ni
 persiste muestras productivas.
+
+### Construir el baseline simple
+
+```powershell
+python -m synthfinance.cli build-simple-baseline
+```
+
+El comando crea el índice civil 365/28, calibra exclusivamente con eventos
+oficiales de train, genera un smoke causal y bridge, aplica la capa común de
+proyección y conserva outputs completos únicamente en rutas ignoradas.
