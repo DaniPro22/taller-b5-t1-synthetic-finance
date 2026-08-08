@@ -1,0 +1,28 @@
+registry_version: "1.0.0"
+status: frozen
+tasks: [volatility, return]
+repetitions: 3
+practical_tie_relative: 0.01
+tie_break: [parameter_count, seed_dispersion, candidate_id]
+
+train_mean:
+  candidate_ids: [train_mean]
+
+ridge_summary:
+  alpha: [0.01, 0.1, 1.0, 10.0]
+
+causal_tcn_small:
+  kernel_size: 3
+  dilations: [1, 2]
+  activation: relu
+  dropout: 0.1
+  channels: [16, 32]
+  learning_rate: [0.0003, 0.001]
+  weight_decay: 0.0001
+  batch_size: 256
+  max_epochs: 50
+  early_stopping_patience: 6
+  min_delta: 0.0001
+  huber_delta: 1.0
+  device: cpu
+  deterministic: true

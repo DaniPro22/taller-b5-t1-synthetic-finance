@@ -1,0 +1,68 @@
+contract_version: "1.0.0"
+status: frozen
+test_status: sealed_not_evaluated
+base_seed: 20260731
+seed_algorithm: sha256_uint64_big_endian_v1
+allowed_splits_default: [train, validation]
+authorized_test_evaluation: false
+
+inputs:
+  panel: data/processed/transforms/panel_transformed.parquet
+  window_index: data/processed/windows/downstream_window_index.parquet
+  transform_state: data/processed/transforms/panel_transform_state.json
+  window_manifest: data/processed/windows/window_manifest.json
+  split_config: configs/splits/default.yaml
+  generator_contract: configs/models/common_contract.yaml
+
+window:
+  calendar_id: XNYS
+  lookback_sessions: 60
+  stride: 1
+  padding: none
+  endpoint_target_valid: true
+  embargo_sessions: 20
+
+targets:
+  volatility:
+    column: future_realized_volatility_20d
+    transform: log_floor_then_standardize
+    epsilon: 1.0e-8
+    primary_metric: equal_ticker_rmse_log
+  return:
+    column: future_total_return_20d
+    transform: standardize
+    primary_metric: equal_ticker_mae_raw
+
+static_covariates:
+  tickers: [AEE, AEP, CNP, CTRA, CVX, D, DVN, EIX, HAL, OKE, OXY, PEG]
+  sectors: [Energy, Utilities]
+  encoding: one_hot
+
+schema:
+  generated_feature_count: 25
+  market_feature_count: 3
+  generated_mask_suffix: __generated_mask
+  output: data/processed/downstream/downstream_feature_schema.json
+
+ridge_summaries:
+  value_statistics: [last, mean, std, min, max, range, last_minus_first]
+  mask_statistics: [observed_proportion, applicable_proportion, generated_proportion]
+  staleness_statistics: [last, max]
+  event_statistics: [release_count, filing_count]
+  scale_numeric_train_only: true
+
+outputs:
+  root: data/processed/downstream
+  dataset_quality: downstream_dataset_quality.json
+  dataset_manifest: downstream_dataset_manifest.json
+  selection: model_selection_results.parquet
+  validation_predictions: real_only_validation_predictions.parquet
+  validation_metrics: real_only_validation_metrics.json
+  synthetic_smoke: synthetic_adapter_smoke.json
+
+metadata_access_audit:
+  metadata_only_access: true
+  test_value_access: false
+  test_label_access: false
+  test_decision_influence: false
+
