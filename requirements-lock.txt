@@ -125,3 +125,7 @@ wheel==0.47.0
 # The following packages are considered to be unsafe in a requirements file:
 # pip
 # setuptools
+# Optional Phase-11 downstream extra is frozen in pyproject.toml as
+# torch==2.7.1. It is installed from the official CPU wheel index by the
+# dedicated Linux/Windows CI job and is intentionally absent from this
+# framework-free common environment lock.
