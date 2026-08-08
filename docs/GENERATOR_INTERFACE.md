@@ -154,3 +154,15 @@ La instalación desde cero con Python 3.11 y `requirements-lock.txt` resolvió
 2.0.0 con cuatro slots. El lock ya contenía exactamente esa versión y no
 necesitó cambios. En Windows debe usarse una ruta de venv suficientemente corta
 para evitar el límite de paths de headers de NumPy.
+
+## Implementación de referencia de Fase 10
+
+`baseline_simple` implementa `BaseSyntheticGenerator` sin cambiar el contrato
+2.0.0. Está registrado exclusivamente en `reference_registry`; el registry de
+los cuatro slots avanzados sigue conteniendo exactamente `generator_a` a
+`generator_d`.
+
+La implementación usa `[B,365,28]` en `civil_daily` y devuelve exclusivamente
+`[S,B,365,25]`. Los tres retornos son conditioning. La materialización civil
+distingue información conocida, anchors puntuales, aggregates por periodo y
+posiciones generables. Los checkpoints usan NPZ sin pickle y el manifest común.

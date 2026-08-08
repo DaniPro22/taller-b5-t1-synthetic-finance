@@ -359,3 +359,23 @@ output generado. `RawGeneratedBatch` solo contiene muestras raw.
 `GeneratedBatch` conserva raw y projected en
 espacios model-ready y original. El detalle está en
 `docs/GENERATOR_INTERFACE.md` y `configs/models/common_contract.yaml`.
+
+## Contratos del baseline simple de Fase 10
+
+`civil_generative_window_index.parquet` contiene ventanas de 365 días civiles,
+stride 28, sin padding, dentro de un único split y respetando el embargo. No
+reemplaza el índice XNYS de 252 sesiones.
+
+La materialización añade, sin cambiar `WindowBatch` 2.0.0:
+
+- `conditioning_observed_mask`: información disponible para condicionar;
+- `applicable_mask`: aplicabilidad por sector o empresa;
+- `anchor_mask`: anchors puntuales de stock/reference;
+- `aggregate_constraint_context`: periodo, aggregate, disponibilidad y lineage;
+- `generation_mask`: posiciones que debe producir el generador;
+- `market_new_observation_flag`: distingue retorno nuevo de carry as-of.
+
+La salida diaria de `flow_sum` es una contribución al total; la de
+`flow_average` es un nivel diario. `stock_endpoint` y `reference_value` son
+niveles latentes con anchors puntuales. El agregado repetido del panel as-of no
+se convierte en observaciones diarias.
