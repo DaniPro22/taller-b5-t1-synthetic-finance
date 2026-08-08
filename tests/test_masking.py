@@ -26,7 +26,8 @@ def _prices() -> pd.DataFrame:
 
 
 def test_returns_are_causal_and_do_not_cross_split_boundaries() -> None:
-    truth = causal_log_returns(_prices(), load_split_config())
+    prices = _prices()
+    truth = causal_log_returns(prices, load_split_config())
 
     first_in_split = truth.groupby(["ticker", "split"], observed=True).head(1)
     assert first_in_split["daily_log_return"].isna().all()
@@ -35,6 +36,7 @@ def test_returns_are_causal_and_do_not_cross_split_boundaries() -> None:
     test_first = truth.loc[truth["split"].eq("test"), "date"].min()
     assert validation_first > pd.Timestamp("2019-01-20", tz="UTC")
     assert test_first > pd.Timestamp("2022-01-20", tz="UTC")
+    assert len(prices) - len(truth) == 40 * prices["ticker"].nunique()
 
 
 def test_weekly_monthly_quarterly_masks_hide_truth_from_inputs() -> None:

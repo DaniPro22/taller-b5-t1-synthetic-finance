@@ -37,10 +37,15 @@ scaled = (transformed - median_train) / IQR_train
 ```
 
 El estado persiste mediana, Q1, Q3, IQR, escala, fallback, observaciones train y
-flag de constancia. Si IQR es cero se prueba `1.4826 × MAD`; si tampoco existe
-dispersión se usa escala 1 y `constant_feature=true`. La inversión aplica primero
-la inversa robusta y después `expm1`, `sinh` o identidad. Validation y test nunca
-participan en el fit.
+flag de constancia. Si IQR es cero se prueba `1.4826 × MAD`. Si ambos son cero
+por la repetición diaria de un estado pero existen valores diferentes, se usa el
+IQR de valores únicos. Solo una feature sin dispersión real usa escala 1 y
+`constant_feature=true`. La inversión aplica primero la inversa robusta y después
+`expm1`, `sinh` o identidad. Validation y test nunca participan en el fit.
+
+El round-trip se audita sobre el `float32` realmente persistido, con atribución
+de ticker, feature, split, fecha y fila. La tolerancia combinada es
+`atol=1e-5 + rtol=5e-6 × |valor_original|`.
 
 Missing observado se representa con valor escalado neutro 0 y
 `observed_mask=0`. `applicable_mask=0` identifica variables del sector contrario

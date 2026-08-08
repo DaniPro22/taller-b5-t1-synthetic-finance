@@ -109,9 +109,14 @@ def fit_robust_scale(values: pd.Series, mad_scale: float = 1.4826) -> RobustScal
         scale = mad_scale * mad
         fallback = "scaled_mad"
     if not np.isfinite(scale) or scale <= 0:
-        scale = 1.0
-        fallback = "unit_constant"
-        constant = True
+        unique = clean.drop_duplicates().sort_values(ignore_index=True)
+        if len(unique) > 1:
+            scale = float(unique.quantile(0.75) - unique.quantile(0.25))
+            fallback = "unique_value_iqr"
+        else:
+            scale = 1.0
+            fallback = "unit_constant"
+            constant = True
     return RobustScaleState(
         median=median,
         q1=q1,
@@ -198,11 +203,84 @@ def transform_panel(
     train_mask = panel["split"].eq("train")
     neutral = float(config["missing"]["neutral_value"])
     mad_scale = float(config["scaling"]["mad_scale"])
+    roundtrip_rtol = float(config["scaling"].get("roundtrip_relative_tolerance", 5.0e-6))
+    roundtrip_atol = float(config["scaling"].get("roundtrip_absolute_tolerance", 1.0e-5))
     parameters: list[dict[str, Any]] = []
     model_values: list[str] = []
     model_masks: list[str] = []
     copied_context: list[str] = []
-    roundtrip_errors: dict[str, float] = {}
+    roundtrip_max_absolute: dict[str, Any] | None = None
+    roundtrip_max_relative: dict[str, Any] | None = None
+    roundtrip_max_tolerance_ratio: dict[str, Any] | None = None
+
+    def audit_persisted_roundtrip(
+        *,
+        family: str,
+        feature_id: str,
+        row_index: pd.Index,
+        original: np.ndarray,
+        persisted_scaled: pd.Series,
+        scaler: RobustScaleState,
+        semantic_method: str,
+        ticker: str | None = None,
+    ) -> None:
+        nonlocal roundtrip_max_absolute, roundtrip_max_relative, roundtrip_max_tolerance_ratio
+        restored_semantic = robust_inverse(persisted_scaled, scaler)
+        restored = (
+            restored_semantic
+            if semantic_method == "log_return"
+            else semantic_inverse(restored_semantic, semantic_method)
+        )
+        absolute = np.abs(restored - original)
+        relative = np.divide(
+            absolute,
+            np.abs(original),
+            out=np.full_like(absolute, np.nan),
+            where=np.abs(original) > 0,
+        )
+        tolerance_ratio = absolute / (roundtrip_atol + roundtrip_rtol * np.abs(original))
+        for metric, errors in (
+            ("absolute", absolute),
+            ("relative", relative),
+            ("tolerance_ratio", tolerance_ratio),
+        ):
+            if not len(errors):
+                continue
+            position = int(np.nanargmax(errors))
+            source_index = int(row_index[position])
+            record = {
+                "metric": metric,
+                "error": float(errors[position]),
+                "absolute_error": float(absolute[position]),
+                "relative_error": (
+                    float(relative[position]) if np.isfinite(relative[position]) else None
+                ),
+                "tolerance_ratio": float(tolerance_ratio[position]),
+                "family": family,
+                "ticker": ticker or str(panel.loc[source_index, "ticker"]),
+                "cik": str(panel.loc[source_index, "cik"]),
+                "feature_id": feature_id,
+                "source_row": source_index,
+                "split": str(panel.loc[source_index, "split"]),
+                "decision_date": str(panel.loc[source_index, "decision_date"]),
+                "original_value": float(original[position]),
+                "restored_value": float(restored[position]),
+                "persisted_scaled_value": float(persisted_scaled.iloc[position]),
+                "persisted_dtype": str(persisted_scaled.dtype),
+            }
+            if metric == "absolute" and (
+                roundtrip_max_absolute is None or record["error"] > roundtrip_max_absolute["error"]
+            ):
+                roundtrip_max_absolute = record
+            if metric == "relative" and (
+                roundtrip_max_relative is None or record["error"] > roundtrip_max_relative["error"]
+            ):
+                roundtrip_max_relative = record
+            if metric == "tolerance_ratio" and (
+                roundtrip_max_tolerance_ratio is None
+                or record["error"] > roundtrip_max_tolerance_ratio["error"]
+            ):
+                roundtrip_max_tolerance_ratio = record
 
     def require_feature_role(column: str) -> None:
         if roles.get(column) != config["role_policy"]["source_trainable_role"]:
@@ -224,7 +302,8 @@ def transform_panel(
         scaler = fit_robust_scale(transformed[train_mask & valid], mad_scale)
         target = f"macro_{feature_id}__scaled"
         scaled = robust_scale(transformed, scaler)
-        output[target] = scaled.where(valid, neutral).fillna(neutral).astype("float32")
+        persisted = scaled.where(valid, neutral).fillna(neutral).astype("float32")
+        output[target] = persisted
         parameters.append(
             _scale_record(
                 scope="macro_feature",
@@ -233,10 +312,15 @@ def transform_panel(
                 state=scaler,
             )
         )
-        restored = semantic_inverse(robust_inverse(scaled[valid], scaler), spec["transform"])
         original = pd.to_numeric(panel.loc[valid, source], errors="coerce").to_numpy()
-        roundtrip_errors[target] = (
-            float(np.nanmax(np.abs(restored - original))) if len(original) else 0.0
+        audit_persisted_roundtrip(
+            family="macro",
+            feature_id=feature_id,
+            row_index=panel.index[valid],
+            original=original,
+            persisted_scaled=persisted[valid],
+            scaler=scaler,
+            semantic_method=spec["transform"],
         )
         model_values.append(target)
 
@@ -252,13 +336,16 @@ def transform_panel(
             panel[source].where(valid), spec["transform"], bool(spec["non_negative"])
         )
         target = f"fundamental_{feature_id}__scaled"
-        output[target] = np.float32(neutral)
+        output[target] = pd.Series(
+            np.full(len(output), neutral, dtype="float32"), index=output.index
+        )
         for ticker in sorted(panel["ticker"].unique()):
             ticker_mask = panel["ticker"].eq(ticker)
             scaler = fit_robust_scale(transformed[train_mask & valid & ticker_mask], mad_scale)
             subset = valid & ticker_mask
             scaled = robust_scale(transformed[subset], scaler)
-            output.loc[subset, target] = scaled.astype("float32")
+            persisted = scaled.astype("float32")
+            output.loc[subset, target] = persisted
             parameters.append(
                 _scale_record(
                     scope="ticker_fundamental_feature",
@@ -268,10 +355,16 @@ def transform_panel(
                     state=scaler,
                 )
             )
-            restored = semantic_inverse(robust_inverse(scaled, scaler), spec["transform"])
             original = pd.to_numeric(panel.loc[subset, source], errors="coerce").to_numpy()
-            roundtrip_errors[f"{ticker}:{target}"] = (
-                float(np.nanmax(np.abs(restored - original))) if len(original) else 0.0
+            audit_persisted_roundtrip(
+                family="fundamental",
+                feature_id=feature_id,
+                ticker=str(ticker),
+                row_index=panel.index[subset],
+                original=original,
+                persisted_scaled=persisted,
+                scaler=scaler,
+                semantic_method=spec["transform"],
             )
         model_values.append(target)
 
@@ -281,9 +374,10 @@ def transform_panel(
         scaler = fit_robust_scale(values[train_mask & observed], mad_scale)
         target = f"market_{feature_id}__scaled"
         mask_column = f"market_{feature_id}__observed_mask"
-        output[target] = (
+        persisted = (
             robust_scale(values, scaler).where(observed, neutral).fillna(neutral).astype("float32")
         )
+        output[target] = persisted
         output[mask_column] = observed.astype("int8")
         parameters.append(
             _scale_record(
@@ -293,7 +387,15 @@ def transform_panel(
                 state=scaler,
             )
         )
-        roundtrip_errors[target] = 0.0
+        audit_persisted_roundtrip(
+            family="market",
+            feature_id=feature_id,
+            row_index=panel.index[observed],
+            original=values[observed].to_numpy(),
+            persisted_scaled=persisted[observed],
+            scaler=scaler,
+            semantic_method="log_return",
+        )
         model_values.append(target)
         model_masks.append(mask_column)
 
@@ -329,6 +431,7 @@ def transform_panel(
         "model_input_columns": model_input_columns,
         "label_columns": labels,
         "inverse_supported": True,
+        "persisted_value_dtype": "float32",
     }
     missing_by_feature_split: list[dict[str, Any]] = []
     for feature in model_values:
@@ -358,7 +461,18 @@ def transform_panel(
             for row in parameters
             if row["constant_feature"]
         ],
-        "max_roundtrip_absolute_error": max(roundtrip_errors.values(), default=0.0),
+        "roundtrip": {
+            "persisted_dtype": "float32",
+            "relative_tolerance": float(
+                config["scaling"].get("roundtrip_relative_tolerance", 5.0e-6)
+            ),
+            "absolute_tolerance": float(
+                config["scaling"].get("roundtrip_absolute_tolerance", 1.0e-5)
+            ),
+            "max_absolute": roundtrip_max_absolute,
+            "max_relative": roundtrip_max_relative,
+            "max_tolerance_ratio": roundtrip_max_tolerance_ratio,
+        },
         "missing_by_feature_split": missing_by_feature_split,
         "gates": {
             "fit_split_is_train": True,
@@ -373,11 +487,17 @@ def transform_panel(
                 for feature in model_values
                 if feature.replace("__scaled", "__observed_mask") in output
             ),
+            "roundtrip_relative_tolerance": bool(
+                roundtrip_max_tolerance_ratio and roundtrip_max_tolerance_ratio["error"] <= 1.0
+            ),
         },
     }
     if quality["gates"]["targets_in_model_inputs"]:
         quality["status"] = "FAILED"
         raise TransformBuildError("a target entered the model input registry")
+    if not quality["gates"]["roundtrip_relative_tolerance"]:
+        quality["status"] = "FAILED"
+        raise TransformBuildError("persisted float32 round-trip exceeds configured tolerance")
     return output, state, quality
 
 

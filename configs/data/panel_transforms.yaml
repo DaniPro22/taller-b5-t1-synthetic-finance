@@ -22,8 +22,11 @@ scaling:
   macro_scope: feature
   market_scope: feature
   zero_iqr_fallback: scaled_mad
+  zero_mad_with_dispersion_fallback: unique_value_iqr
   mad_scale: 1.4826
   constant_scale: 1.0
+  roundtrip_relative_tolerance: 5.0e-6
+  roundtrip_absolute_tolerance: 1.0e-5
 
 missing:
   neutral_value: 0.0

@@ -19,10 +19,10 @@
 | Targets de mercado | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/targets/market_targets_20d.parquet` | `adjClose` | 48.468 × 12; `611751ec…8cd` | Fase 5 cerrada |
 | Panel original wide | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_asof.parquet` | macro + fundamentales + mercado | 48.468 × 395; `6368e793…a44` | Fase 6 fusionada mediante PR #8 |
 | Diccionario del panel | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_column_dictionary.json` | registry 1.0.0 | 395 roles; `c703f067…91dc` | Fuente de verdad de roles |
-| Panel transformado | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transformed.parquet` | panel original | 48.468 × 145; `99c34945…da51` | PR y CI de Fase 7 |
-| Estado de transformaciones | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transform_state.json` | fit train-only | 138 scalers; `3f8c9a42…1332` | PR y CI de Fase 7 |
-| Índice generativo | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/generative_window_index.parquet` | panel transformado | 1.968 × 11; `0342c48d…acdd` | Consumir en Fase 8+ |
-| Índice downstream | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/downstream_window_index.parquet` | panel transformado | 45.144 × 15; `670b255e…23ea` | Consumir después de generación |
+| Panel transformado | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transformed.parquet` | panel original | 48.468 × 145; `c060875b…bc38` | PR y CI de Fase 7 |
+| Estado de transformaciones | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transform_state.json` | fit train-only | 138 scalers; `63dc7ef8…23d4` | PR y CI de Fase 7 |
+| Índice generativo | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/generative_window_index.parquet` | panel transformado | 1.968 × 11; `f24141bf…6117` | Consumir en Fase 8+ |
+| Índice downstream | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/downstream_window_index.parquet` | panel transformado | 45.144 × 15; `a848248a…c733` | Consumir después de generación |
 | Verdad diaria benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_truth_daily.parquet` | Tiingo `adjClose` | 59.985 × 6; `53c92ed5…b1c4` | Evaluación futura únicamente |
 | Inputs benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/masked_daily_benchmark.parquet` | retorno causal enmascarado | 179.955 × 6; `c0e6916c…8c8e` | PR y CI de Fase 7 |
 | Máscaras benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_masks.parquet` | calendario determinista | 179.955 × 6; `e729feb7…0d2e` | Congeladas para todos los métodos |

@@ -32,6 +32,25 @@ def test_frozen_benchmark_registry_has_exact_series_and_seed() -> None:
     ]
     assert config["test_policy"]["frozen"] is True
     assert config["test_policy"]["regenerate_during_tuning"] is False
+    assert config["cardinality"] == {
+        "source_symbols": 15,
+        "source_sessions": 4039,
+        "embargo_sessions_per_boundary": 20,
+        "embargo_boundaries": 2,
+        "expected_output_sessions": 3999,
+        "expected_output_rows": 59985,
+    }
+
+
+def test_frozen_benchmark_cardinality_is_exact_after_embargo() -> None:
+    cardinality = load_benchmark_config(Path("configs/benchmark/masked_daily.yaml"))["cardinality"]
+    retained_sessions = cardinality["source_sessions"] - (
+        cardinality["embargo_sessions_per_boundary"] * cardinality["embargo_boundaries"]
+    )
+
+    assert retained_sessions == cardinality["expected_output_sessions"] == 3999
+    assert retained_sessions * cardinality["source_symbols"] == 59985
+    assert cardinality["expected_output_rows"] == 59985
 
 
 def test_hash_is_reproducible_and_complete_outputs_are_ignored() -> None:

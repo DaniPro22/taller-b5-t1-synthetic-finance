@@ -37,6 +37,18 @@ def test_zero_iqr_uses_documented_constant_fallback() -> None:
     assert state.constant_feature is True
 
 
+def test_ctra_ocf_pattern_is_variable_despite_zero_daily_iqr_and_mad() -> None:
+    # A stale filing value can dominate >75% of daily states even when later
+    # filing events contain genuine variation, as occurred for CTRA OCF.
+    values = pd.Series([19.0] * 90 + [18.2, 18.8, 19.4, 19.8, 20.1])
+    state = fit_robust_scale(values)
+
+    assert state.iqr == 0.0
+    assert state.fallback == "unique_value_iqr"
+    assert state.scale > 0.0
+    assert state.constant_feature is False
+
+
 def test_asinh_preserves_negative_capex_and_roundtrips() -> None:
     capex = pd.Series([-100.0, 0.0, 25.0])
     transformed = semantic_transform(capex, "asinh", non_negative=False)
@@ -124,3 +136,14 @@ def test_panel_roles_missing_masks_labels_and_train_only_fit() -> None:
     assert state["parameter_hash"] == changed_state["parameter_hash"]
     assert quality["gates"]["labels_unchanged"] is True
     assert quality["gates"]["raw_and_adjusted_price_levels_trainable"] is False
+
+
+def test_roundtrip_audit_uses_persisted_float32_and_attributes_maximum() -> None:
+    panel, dictionary, config = _small_panel_and_contract()
+    output, _, quality = transform_panel(panel, dictionary, config)
+
+    assert quality["gates"]["roundtrip_relative_tolerance"] is True
+    assert quality["roundtrip"]["persisted_dtype"] == "float32"
+    assert quality["roundtrip"]["max_absolute"]["source_row"] in output.index
+    assert quality["roundtrip"]["max_relative"]["persisted_dtype"] == "float32"
+    assert quality["roundtrip"]["max_tolerance_ratio"]["tolerance_ratio"] <= 1.0

@@ -19,8 +19,8 @@
 - Panel transformado: 48.468 filas × 145 columnas; conserva los 720 labels
   inválidos y excluye niveles de precios y targets de los inputs entrenables.
 - 28 valores transformados: 15 macro, 10 fundamentales y 3 retornos de mercado.
-- 138 scalers ajustados solo con train: 137 por IQR y un fallback constante
-  (`CTRA × operating_cash_flow`, escala 1).
+- 138 scalers ajustados solo con train: 137 por IQR y un fallback
+  `unique_value_iqr` para CTRA × operating cash flow; cero features constantes.
 - Ventanas generativas: 1.968 (train 1.212, validation 300, test 456).
 - Ventanas downstream: 45.144 (train 26.220, validation 7.896, test 11.028).
 - Benchmark: 15 series, 59.985 verdades diarias y 179.955 filas por los tres
@@ -31,12 +31,14 @@
   `64b652e6316806e082fea737d6147cd915e4e9c68d07d20060b4c8737029fbc9`.
 - Outputs completos, quality, manifests y estados locales e ignorados.
 
-## Warnings explícitos
+## Auditoría correctiva previa a PR
 
-- La inversión numérica tiene error absoluto máximo `5,4931640625e-4` sobre
-  importes fundamentales de gran escala; el round-trip relativo es estable.
-- Un scaler fundamental de CTRA carece de dispersión en train y usa escala 1,
-  marcado como `constant_feature=true`.
+- CTRA operating cash flow contiene 17 valores y 17 filings distintos en train;
+  el antiguo flag constante era incorrecto y queda corregido.
+- Las 59.985 filas del benchmark son 60.585 filas fuente menos 40 sesiones de
+  embargo por 15 símbolos.
+- El round-trip se mide ahora sobre el `float32` persistido y pasa la tolerancia
+  combinada; la observación responsable queda registrada en quality.
 - Macro mantiene la limitación `release_aware_latest_vintage` documentada.
 
 ## Próxima acción

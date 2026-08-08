@@ -6,6 +6,13 @@ market_prices: data/processed/market/native/market_prices_daily.parquet
 market_manifest: data/processed/market/market_manifest.json
 output_root: data/processed/benchmark
 series: [CVX, DVN, OXY, CTRA, OKE, HAL, CNP, D, PEG, AEE, EIX, AEP, XLE, XLU, SPY]
+cardinality:
+  source_symbols: 15
+  source_sessions: 4039
+  embargo_sessions_per_boundary: 20
+  embargo_boundaries: 2
+  expected_output_sessions: 3999
+  expected_output_rows: 59985
 value_source: adjClose
 truth_transform: causal_log_return
 scaling: median_iqr_train_only_per_series

@@ -37,6 +37,9 @@ def load_benchmark_config(path: Path) -> dict[str, Any]:
         raise BenchmarkBuildError("benchmark configuration must be frozen")
     if len(payload.get("series", [])) != 15 or payload.get("seed") != 20260731:
         raise BenchmarkBuildError("benchmark registry or seed differs from ADR 0005")
+    cardinality = payload.get("cardinality", {})
+    if cardinality.get("expected_output_rows") != 59985:
+        raise BenchmarkBuildError("benchmark cardinality contract must freeze 59,985 rows")
     return payload
 
 
@@ -120,6 +123,26 @@ def build_masked_benchmark_artifacts(config_path: Path) -> BenchmarkBuildResult:
         )
     except MaskBuildError as exc:
         raise BenchmarkBuildError(str(exc)) from exc
+    cardinality = config["cardinality"]
+    source_sessions = int(prices["date"].nunique())
+    source_symbols = int(prices["ticker"].nunique())
+    output_sessions = int(truth["date"].nunique())
+    expected = {
+        "source_sessions": int(cardinality["source_sessions"]),
+        "source_symbols": int(cardinality["source_symbols"]),
+        "output_sessions": int(cardinality["expected_output_sessions"]),
+        "output_rows": int(cardinality["expected_output_rows"]),
+    }
+    actual = {
+        "source_sessions": source_sessions,
+        "source_symbols": source_symbols,
+        "output_sessions": output_sessions,
+        "output_rows": len(truth),
+    }
+    if actual != expected:
+        raise BenchmarkBuildError(
+            f"benchmark cardinality differs from its frozen contract: {actual} != {expected}"
+        )
     config_hash = file_sha256(config_path)
     test_manifest = _test_manifest(masks, truth, config, config_hash, input_hash)
     output_root = absolute_path(config["output_root"])
@@ -145,6 +168,7 @@ def build_masked_benchmark_artifacts(config_path: Path) -> BenchmarkBuildResult:
         "truth_rows": len(truth),
         "masked_rows": len(masked),
         "mask_rows": len(masks),
+        "cardinality": {"expected": expected, "actual": actual, "matches": True},
         **quality_details,
         "gates": {
             "hidden_truth_in_input": False,

@@ -25,7 +25,9 @@ permita medir reconstrucción bajo observación artificial de baja frecuencia.
    se usa una sola vez; no se vuelven a sumar dividendos.
 4. Todo scaler usa mediana e IQR de train. Macro y mercado se ajustan por
    feature; fundamentales por ticker y feature. Si IQR es cero se usa MAD
-   escalada; si tampoco hay dispersión, escala uno y flag de constante.
+   escalada. Si la repetición diaria de un estado hace cero también el MAD pero
+   existen valores distintos, se usa el IQR de valores únicos. Solo la ausencia
+   real de dispersión permite escala uno y flag de constante.
 5. Los nulos model-ready se representan con valor neutro cero y
    `observed_mask=0`. La no aplicabilidad sectorial conserva
    `applicable_mask=0` y nunca se trata como missing imputable.
