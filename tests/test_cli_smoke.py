@@ -289,7 +289,7 @@ def test_build_macro_mvp_rejects_incomplete_fixture_without_opt_in(
     assert not output_dir.exists()
 
 
-def test_help_lists_commands_through_phase_7() -> None:
+def test_help_lists_commands_through_phase_8() -> None:
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
@@ -302,7 +302,22 @@ def test_help_lists_commands_through_phase_7() -> None:
     assert "build-original-panel" in result.output
     assert "build-common-windows" in result.output
     assert "build-masked-benchmark" in result.output
+    assert "validate-constraints" in result.output
     assert "train-generator" not in result.output
+
+
+def test_validate_constraints_uses_data_independent_fixtures() -> None:
+    output = Path("data/processed/constraints/cli-smoke")
+    result = runner.invoke(
+        app,
+        ["validate-constraints", "--output-root", str(output), "--json-output"],
+    )
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["status"] == "CERTIFIED"
+    assert payload["variables"]["total"] == 25
+    assert payload["gates"]["models_trained"] == 0
 
 
 def test_build_original_panel_dry_run_is_read_only(minimal_config: Path, tmp_path: Path) -> None:
