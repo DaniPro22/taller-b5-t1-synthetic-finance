@@ -343,3 +343,17 @@ anchor.available_at_ts <= as_of_timestamp
 
 `bridge_reconstruction` puede violar deliberadamente esa dirección temporal
 solo para reconstrucción retrospectiva y queda bloqueado para downstream.
+
+## Contratos generativos de Fase 9
+
+El orden de ejes es `WindowBatch=[B,T,F]` y
+`RawGeneratedBatch/GeneratedBatch=[S,B,T,F]`. Valores model-ready usan
+`float32`; originales/proyectados `float64`; máscaras y event flags `int8`;
+seeds `uint64`; timestamps `datetime64[ns]`.
+
+`WindowBatch` conserva values, observed/applicable masks, staleness, event
+flags, timestamps, identidades, split, calendario, modo, features, hashes y
+lineage. No admite labels, targets ni niveles de precio. `RawGeneratedBatch`
+solo contiene muestras raw. `GeneratedBatch` conserva raw y projected en
+espacios model-ready y original. El detalle está en
+`docs/GENERATOR_INTERFACE.md` y `configs/models/common_contract.yaml`.

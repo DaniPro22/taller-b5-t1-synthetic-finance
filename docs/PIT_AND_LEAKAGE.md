@@ -128,3 +128,15 @@ con `available_at_ts > decision_timestamp` y cero staleness negativa.
   día no observado/no aplicable falla de forma visible.
 - La inversión de transforms ocurre antes de aplicar constraints, evitando que
   una igualdad en espacio escalado se confunda con una igualdad económica.
+
+## Aplicación en la interfaz generativa
+
+- El materializador rechaza índices que mezclen splits y no carga test cuando
+  `for_fit=true`.
+- `fit` acepta train y opcionalmente validation; test se rechaza antes de
+  invocar código de un framework.
+- Causal valida anchors contra `as_of_timestamp`; bridge no entra downstream.
+- Calendario y modo son obligatorios en batch, contexto, output y checkpoint.
+- Feature order, timestamps y hashes se validan antes y después del muestreo.
+- El conditioning batch es inmutable; solo la capa común invierte transforms y
+  aplica constraints.
