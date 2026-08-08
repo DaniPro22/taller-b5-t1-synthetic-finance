@@ -15,7 +15,9 @@ def write_json(path: Path, payload: dict[str, Any], guard: SplitAccessGuard | No
     guard = guard or SplitAccessGuard()
     guard.validate_output_path(path.name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    serialized = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(serialized)
 
 
 def write_parquet(path: Path, frame: pd.DataFrame, guard: SplitAccessGuard | None = None) -> None:

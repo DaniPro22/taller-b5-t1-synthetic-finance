@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -11,6 +13,7 @@ from synthfinance.downstream.contracts import (
 )
 from synthfinance.downstream.dataset import WindowRecord
 from synthfinance.downstream.pipeline import adapt_causal_synthetic_record
+from synthfinance.downstream.storage import write_json
 
 
 def _schema() -> DownstreamFeatureSchema:
@@ -126,3 +129,12 @@ def test_productive_adapter_rejects_missing_sample_schema_and_return_substitutio
             schema=schema,
             metadata=metadata,
         )
+
+
+def test_json_artifact_bytes_are_portable_and_hashable(tmp_path) -> None:
+    payload = {"semantic_schema_hash": "stable", "feature_names": ["a", "b"]}
+    output = tmp_path / "schema.json"
+    write_json(output, payload)
+    expected = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    assert output.read_bytes() == expected
+    assert b"\r\n" not in output.read_bytes()

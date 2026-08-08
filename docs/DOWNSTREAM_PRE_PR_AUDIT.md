@@ -22,9 +22,9 @@ su consumidor actual sea contractual, porque save/load es un requisito congelado
 encontró código de mezclas, reporting comparativo ni Fase 12/13.
 
 Antes de la auditoría había 1.541 líneas productivas downstream y 282 líneas en
-`test_downstream_*.py`; después hay 1.896 y 520, respectivamente. No se eliminó ni fusionó ningún
+`test_downstream_*.py`; después hay 1.898 y 529, respectivamente. No se eliminó ni fusionó ningún
 archivo completo porque todos tienen consumidores productivos o contractuales. El aumento neto
-de 355 líneas productivas y 238 líneas de tests corresponde a gates computadas, provenance,
+de 357 líneas productivas y 247 líneas de tests corresponde a gates computadas, provenance,
 diagnósticos y pruebas adversariales exigidos, no a nuevas arquitecturas o abstracciones
 anticipadas. Los cuatro miembros muertos enumerados arriba sí fueron eliminados y no dejaron
 consumidores rotos.
@@ -53,6 +53,11 @@ precios en nivel, metadata, lineage, `generator_id`, `run_id` ni `sample_id`. Pa
 binario del JSON anterior. Se persisten ahora nombres inequívocos:
 `semantic_schema_hash` y `schema_file_sha256`. El último cambia si cambia la serialización; el
 primero no cambia por whitespace y sí cambia por orden o semántica.
+
+La auditoría final detectó además que Windows podía convertir LF a CRLF al escribir el JSON: el
+contenido semántico seguía siendo correcto, pero el SHA calculado antes de escribir no coincidía
+con los bytes físicos. El escritor común fija ahora LF en todas las plataformas y un test compara
+los bytes exactos; por tanto, `schema_file_sha256` coincide con el archivo realmente persistido.
 
 ## Train mean
 
