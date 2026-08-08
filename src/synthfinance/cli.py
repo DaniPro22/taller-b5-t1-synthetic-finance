@@ -88,6 +88,7 @@ from synthfinance.data.validation import DataContractError
 from synthfinance.data.windows import WindowBuildError, build_window_artifacts
 from synthfinance.diagnostics import run_doctor
 from synthfinance.logging_utils import configure_logging
+from synthfinance.models.baseline.pipeline import BaselineBuildError, build_simple_baseline
 from synthfinance.models.validation import validate_generator_contract
 from synthfinance.reproducibility import seed_everything
 from synthfinance.settings import (
@@ -106,6 +107,34 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
+
+
+@app.command("build-simple-baseline")
+def build_simple_baseline_command(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "models" / "baseline.yaml",
+) -> None:
+    """Build the Phase-10 civil reference generator certification artifacts."""
+
+    try:
+        result = build_simple_baseline(config)
+    except (BaselineBuildError, OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Simple baseline build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        yaml.safe_dump(
+            {
+                "status": result.quality["status"],
+                "civil_windows": result.quality["civil_windows"],
+                "selected_noise_multiplier": result.calibration.selected_noise_multiplier,
+                "input_shape": result.smoke["input_shape"],
+                "output_shape": result.smoke["output_shape"],
+            },
+            sort_keys=False,
+        ).rstrip()
+    )
 
 
 @app.command("validate-generator-contract")
