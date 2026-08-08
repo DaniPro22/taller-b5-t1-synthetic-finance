@@ -310,3 +310,36 @@ El input enmascarado no contiene columnas de verdad o retorno. La unión futura
 con verdad se hará únicamente durante evaluación mediante `(ticker, date,
 mask_scheme)`. El primer retorno de cada split es ausente para impedir calcular
 diferencias a través de fronteras.
+## Contrato de restricciones de Fase 8
+
+Los 25 `ConstraintSpec` se resuelven desde:
+
+- `configs/constraints/macro.yaml`;
+- `configs/constraints/fundamentals.yaml`;
+- `configs/constraints/projection.yaml`.
+
+Cada spec fija `variable_id`, dominio, tipo, unidad, transformación inversa,
+bounds, `abs_tol`, `rel_tol`, resolución, justificación y calendario. El loader
+compara IDs, tipos y unidades con los registries de datos congelados.
+
+Una proyección devuelve como mínimo:
+
+```text
+raw_value, projected_value, raw_residual, projected_residual,
+projection_cost, constraint_ids, tolerance, converged, warnings,
+lineage, mode, projected_model_value (opcional)
+```
+
+`raw_value` y `projected_value` están siempre en unidades originales y
+`float64`. `projected_model_value` solo existe cuando la entrada era
+model-ready. Missing y no aplicabilidad se conservan mediante máscaras y no se
+tratan como observaciones. Toda incompatibilidad es un error explícito.
+
+La clave semántica del modo causal es:
+
+```text
+anchor.available_at_ts <= as_of_timestamp
+```
+
+`bridge_reconstruction` puede violar deliberadamente esa dirección temporal
+solo para reconstrucción retrospectiva y queda bloqueado para downstream.

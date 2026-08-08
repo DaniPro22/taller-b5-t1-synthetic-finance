@@ -1,7 +1,7 @@
 # Registro de datasets
 
-- Fecha de actualización: 2026-07-31
-- Fase actual: Fase 7 certificada en rama; pendiente de PR, CI y merge
+- Fecha de actualización: 2026-08-08
+- Fase actual: Fase 8 certificada en rama; pendiente de PR, CI y merge
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -19,18 +19,21 @@
 | Targets de mercado | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/market/targets/market_targets_20d.parquet` | `adjClose` | 48.468 × 12; `611751ec…8cd` | Fase 5 cerrada |
 | Panel original wide | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_asof.parquet` | macro + fundamentales + mercado | 48.468 × 395; `6368e793…a44` | Fase 6 fusionada mediante PR #8 |
 | Diccionario del panel | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/panel/original/panel_original_column_dictionary.json` | registry 1.0.0 | 395 roles; `c703f067…91dc` | Fuente de verdad de roles |
-| Panel transformado | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transformed.parquet` | panel original | 48.468 × 145; `c060875b…bc38` | PR y CI de Fase 7 |
-| Estado de transformaciones | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/transforms/panel_transform_state.json` | fit train-only | 138 scalers; `63dc7ef8…23d4` | PR y CI de Fase 7 |
-| Índice generativo | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/generative_window_index.parquet` | panel transformado | 1.968 × 11; `f24141bf…6117` | Consumir en Fase 8+ |
-| Índice downstream | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/windows/downstream_window_index.parquet` | panel transformado | 45.144 × 15; `a848248a…c733` | Consumir después de generación |
-| Verdad diaria benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_truth_daily.parquet` | Tiingo `adjClose` | 59.985 × 6; `53c92ed5…b1c4` | Evaluación futura únicamente |
-| Inputs benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/masked_daily_benchmark.parquet` | retorno causal enmascarado | 179.955 × 6; `c0e6916c…8c8e` | PR y CI de Fase 7 |
-| Máscaras benchmark | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_masks.parquet` | calendario determinista | 179.955 × 6; `e729feb7…0d2e` | Congeladas para todos los métodos |
-| Manifest test benchmark | `FROZEN_LOCAL_IGNORED_PENDING_PR` | `data/processed/benchmark/benchmark_test_manifest.json` | config Fase 7 | identidad `64b652e6…fbc9` | No regenerar durante tuning |
+| Panel transformado | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/transforms/panel_transformed.parquet` | panel original | 48.468 × 145; `c060875b…bc38` | Fase 7 cerrada por PR #9 |
+| Estado de transformaciones | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/transforms/panel_transform_state.json` | fit train-only | 138 scalers; `63dc7ef8…23d4` | Fase 7 cerrada |
+| Índice generativo | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/windows/generative_window_index.parquet` | panel transformado | 1.968 × 11; `f24141bf…6117` | Entrada futura; no consumida en Fase 8 |
+| Índice downstream | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/windows/downstream_window_index.parquet` | panel transformado | 45.144 × 15; `a848248a…c733` | Consumir después de generación |
+| Verdad diaria benchmark | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/benchmark_truth_daily.parquet` | Tiingo `adjClose` | 59.985 × 6; `53c92ed5…b1c4` | Evaluación futura únicamente |
+| Inputs benchmark | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/masked_daily_benchmark.parquet` | retorno causal enmascarado | 179.955 × 6; `c0e6916c…8c8e` | Fase 7 cerrada |
+| Máscaras benchmark | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/benchmark_masks.parquet` | calendario determinista | 179.955 × 6; `e729feb7…0d2e` | Congeladas para todos los métodos |
+| Manifest test benchmark | `FROZEN_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/benchmark_test_manifest.json` | config Fase 7 | identidad `64b652e6…fbc9` | No regenerar durante tuning |
+| Resultados de fixtures de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/projection_fixture_results.parquet` | registries congelados + fixtures | 15 escenarios; 15 passed | PR y CI de Fase 8 |
+| Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | PR y CI de Fase 8 |
+| Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | PR y CI de Fase 8 |
 
 ## Garantías vigentes
 
-- PR #8 cerró la Fase 6; no queda ningún texto operativo que la declare pendiente.
+- PR #9 cerró la Fase 7; transformaciones, ventanas y máscaras están fusionadas.
 - El panel transformado conserva cardinalidad y labels, pero no registra targets
   ni niveles de precios dentro de `model_input_columns`.
 - Los parámetros provienen solo de train; validation y test únicamente se
@@ -39,3 +42,4 @@
 - Missing y no aplicabilidad permanecen separados mediante dos máscaras.
 - La verdad diaria oculta vive en un artefacto distinto del input benchmark.
 - `.env`, secretos, históricos completos y manifests de ejecución no se versionan.
+- Fase 8 no consume datos locales, no genera datos sintéticos y no entrena modelos.
