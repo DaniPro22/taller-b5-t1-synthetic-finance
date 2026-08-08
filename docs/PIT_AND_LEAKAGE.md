@@ -97,3 +97,19 @@ Los flags de macro y filing valen uno solo en la primera sesión que puede
 consumir la publicación. El carry-forward del estado no mantiene el flag activo.
 El quality gate recorre todas las columnas de disponibilidad y exige cero casos
 con `available_at_ts > decision_timestamp` y cero staleness negativa.
+
+## Aplicación en transformaciones, ventanas y benchmark
+
+- Todos los parámetros de transformación y escalado se ajustan exclusivamente
+  con filas `split=train` y observadas/aplicables.
+- Los retornos de mercado se calculan dentro de cada `(ticker, split)`; el
+  primer valor de cada partición queda ausente.
+- Las primeras 20 sesiones de validation y test se excluyen de los índices de
+  ventanas conforme al embargo congelado.
+- Ninguna ventana puede contener más de un split y los labels se referencian
+  fuera del registro de features.
+- Los 720 labels inválidos permanecen en el panel transformado, pero no pueden
+  ser endpoints de ventanas downstream.
+- Las máscaras dependen solo del calendario. La verdad oculta se guarda en otro
+  Parquet y el input oculto contiene cero más `observed_mask=0`.
+- El manifest de test congelado impide regenerar máscaras durante tuning.

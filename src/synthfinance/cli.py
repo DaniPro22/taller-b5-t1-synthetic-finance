@@ -12,6 +12,10 @@ import yaml
 from pydantic import ValidationError
 
 from synthfinance import __version__
+from synthfinance.data.benchmark_pipeline import (
+    BenchmarkBuildError,
+    build_masked_benchmark_artifacts,
+)
 from synthfinance.data.calendars import build_civil_calendar, build_nyse_calendar
 from synthfinance.data.fundamentals_adapter import (
     FundamentalsSourceError,
@@ -73,7 +77,12 @@ from synthfinance.data.splits import (
     SplitConfigError,
     load_split_config,
 )
+from synthfinance.data.transformations import (
+    TransformBuildError,
+    build_transformed_panel_artifacts,
+)
 from synthfinance.data.validation import DataContractError
+from synthfinance.data.windows import WindowBuildError, build_window_artifacts
 from synthfinance.diagnostics import run_doctor
 from synthfinance.logging_utils import configure_logging
 from synthfinance.reproducibility import seed_everything
@@ -827,6 +836,69 @@ def build_original_panel(
         json.dumps(payload, indent=2, sort_keys=True)
         if json_output
         else yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip()
+    )
+
+
+@app.command("build-common-windows")
+def build_common_windows(
+    transform_config: Annotated[
+        Path,
+        typer.Option("--transform-config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "data" / "panel_transforms.yaml",
+    window_config: Annotated[
+        Path,
+        typer.Option("--window-config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "windows" / "common.yaml",
+) -> None:
+    """Build train-only transformed panel and split-safe window indices."""
+
+    try:
+        transformed = build_transformed_panel_artifacts(transform_config)
+        windows = build_window_artifacts(window_config)
+    except (TransformBuildError, WindowBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Phase 7 common-window build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        yaml.safe_dump(
+            {
+                "status": "CERTIFIED",
+                "transformed_panel": {
+                    "rows": len(transformed.panel),
+                    "columns": len(transformed.panel.columns),
+                },
+                "generative_windows": windows.quality["generative"]["by_split"],
+                "downstream_windows": windows.quality["downstream"]["by_split"],
+            },
+            sort_keys=False,
+        ).rstrip()
+    )
+
+
+@app.command("build-masked-benchmark")
+def build_masked_benchmark(
+    benchmark_config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "benchmark" / "masked_daily.yaml",
+) -> None:
+    """Build the deterministic masked daily benchmark and frozen test manifest."""
+
+    try:
+        result = build_masked_benchmark_artifacts(benchmark_config)
+    except (BenchmarkBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Phase 7 benchmark build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        yaml.safe_dump(
+            {
+                "status": result.quality["status"],
+                "truth_rows": len(result.truth),
+                "masked_rows": len(result.masked),
+                "mask_rows": len(result.masks),
+                "test_manifest_hash": result.test_manifest["manifest_hash"],
+            },
+            sort_keys=False,
+        ).rstrip()
     )
 
 

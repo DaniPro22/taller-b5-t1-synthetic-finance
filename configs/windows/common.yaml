@@ -1,0 +1,20 @@
+registry_version: 1.0.0
+status: frozen
+split_config: configs/splits/default.yaml
+input_panel: data/processed/transforms/panel_transformed.parquet
+input_manifest: data/processed/transforms/transform_manifest.json
+output_root: data/processed/windows
+generative:
+  filename: generative_window_index.parquet
+  lookback_sessions: 252
+  stride: 20
+  padding: none
+  require_target_valid: false
+downstream:
+  filename: downstream_window_index.parquet
+  lookback_sessions: 60
+  stride: 1
+  padding: none
+  require_target_valid: true
+quality_filename: window_quality.json
+manifest_filename: window_manifest.json

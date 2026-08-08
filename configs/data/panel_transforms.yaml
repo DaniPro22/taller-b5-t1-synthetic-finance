@@ -1,0 +1,70 @@
+registry_version: 1.0.0
+status: frozen
+input_panel: data/processed/panel/original/panel_original_asof.parquet
+input_dictionary: data/processed/panel/original/panel_original_column_dictionary.json
+input_manifest: data/processed/panel/original/panel_original_manifest.json
+split_config: configs/splits/default.yaml
+outputs:
+  root: data/processed/transforms
+  state: panel_transform_state.json
+  panel: panel_transformed.parquet
+  quality: transform_quality.json
+  manifest: transform_manifest.json
+
+role_policy:
+  source_trainable_role: feature
+  allowed_model_roles: [feature, mask, staleness, event_flag]
+  excluded_roles: [identifier, label, trace_only, lineage, quality, technical_timestamp]
+
+scaling:
+  method: median_iqr_train_only
+  fundamental_scope: ticker_feature
+  macro_scope: feature
+  market_scope: feature
+  zero_iqr_fallback: scaled_mad
+  zero_mad_with_dispersion_fallback: unique_value_iqr
+  mad_scale: 1.4826
+  constant_scale: 1.0
+  roundtrip_relative_tolerance: 5.0e-6
+  roundtrip_absolute_tolerance: 1.0e-5
+
+missing:
+  neutral_value: 0.0
+  preserve_observed_mask: true
+  preserve_applicable_mask: true
+  forward_fill: false
+  interpolation: false
+
+macro:
+  - {series_id: initial_jobless_claims, variable_type: count, transform: log1p, non_negative: true}
+  - {series_id: core_cpi, variable_type: index, transform: log1p, non_negative: true}
+  - {series_id: industrial_production, variable_type: index, transform: log1p, non_negative: true}
+  - {series_id: nonfarm_payrolls, variable_type: count, transform: log1p, non_negative: true}
+  - {series_id: real_gdp, variable_type: flow_average, transform: log1p, non_negative: true}
+  - {series_id: commercial_crude_stocks_ex_spr_lease, variable_type: stock, transform: log1p, non_negative: true}
+  - {series_id: crude_field_production, variable_type: flow_average, transform: log1p, non_negative: true}
+  - {series_id: working_natural_gas_storage, variable_type: stock, transform: log1p, non_negative: true}
+  - {series_id: dry_natural_gas_production, variable_type: flow_sum, transform: log1p, non_negative: true}
+  - {series_id: final_demand_energy_ppi, variable_type: index, transform: log1p, non_negative: true}
+  - {series_id: retail_electricity_sales, variable_type: flow_sum, transform: log1p, non_negative: true}
+  - {series_id: average_retail_electricity_price, variable_type: price, transform: identity, non_negative: true}
+  - {series_id: industrial_production_utilities, variable_type: index, transform: log1p, non_negative: true}
+  - {series_id: utilities_value_added_share_gdp, variable_type: ratio, transform: identity, non_negative: true}
+  - {series_id: utility_scale_net_generation, variable_type: flow_sum, transform: log1p, non_negative: true}
+
+fundamentals:
+  - {feature_id: assets, transform: log1p, non_negative: true}
+  - {feature_id: equity, transform: asinh, non_negative: false}
+  - {feature_id: cash, transform: log1p, non_negative: true}
+  - {feature_id: long_term_debt, transform: log1p, non_negative: true}
+  - {feature_id: current_assets, transform: log1p, non_negative: true}
+  - {feature_id: current_liabilities, transform: log1p, non_negative: true}
+  - {feature_id: revenue, transform: log1p, non_negative: true}
+  - {feature_id: net_income, transform: asinh, non_negative: false}
+  - {feature_id: operating_cash_flow, transform: asinh, non_negative: false}
+  - {feature_id: capex, transform: asinh, non_negative: false}
+
+market:
+  - {feature_id: own_log_return, source: price__adjClose, transform: log_return, scaler_scope: feature}
+  - {feature_id: sector_etf_log_return, source_energy: benchmark_xle__adjClose, source_utilities: benchmark_xlu__adjClose, transform: log_return, scaler_scope: feature}
+  - {feature_id: spy_log_return, source: benchmark_spy__adjClose, transform: log_return, scaler_scope: feature}
