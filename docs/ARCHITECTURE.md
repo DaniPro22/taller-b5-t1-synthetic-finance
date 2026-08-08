@@ -142,3 +142,21 @@ eventos oficiales train --> calibración robusta y fallbacks
 Los retornos XNYS se alinean hacia atrás como contexto conocido, registrando
 staleness y evento nuevo, pero nunca se generan. Bridge y causal se materializan
 por separado; solo causal train puede alimentar futuras mezclas.
+
+## Fase 11 — Downstream común
+
+El downstream consume exclusivamente ventanas originales train/validation de 60 sesiones. Un
+lector PyArrow aplica el filtro de split antes de materializar y un guard central impide que test
+entre en dataset, transforms, fit, early stopping, selección, evaluación o escritura.
+
+```text
+panel transformado + índice 60/1 --filtro train/validation--> [B,60,156]
+                                                               |
+                         train_mean / Ridge / causal TCN pequeña
+                                                               |
+                           selección independiente por dos tareas
+```
+
+El schema contiene 28 valores, contextos certificados y 25 `generated_mask`. Ticker/sector son
+one-hot estáticos. La selección es real-only; el adapter sintético se valida solo como contrato
+causal y no participa en el fit. PyTorch está aislado en el extra `downstream`.

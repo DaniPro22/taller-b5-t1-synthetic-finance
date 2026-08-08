@@ -1,7 +1,7 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-08-08
-- Fase actual: Fase 10 certificada en rama; PR #11 fusionó y cerró la Fase 9
+- Fase actual: Fase 11 certificada en rama; PR #12 fusionó y cerró la Fase 10
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -39,6 +39,9 @@
 | Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | contrato 2.0.0; 300 proyecciones; cero no convergencias | Preparado para PR |
 | Manifest baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_manifest.json` | configs y lineage congelados | hashes de inputs, outputs, transforms y constraints | Preparado para PR |
 | Panel simple causal | `SMOKE_ONLY_LOCAL_IGNORED_PHASE_10` | `data/processed/panel/simple/panel_simple_causal/` | causal train únicamente | conserva sample_id, modo, split y ticker | Fase experimental posterior |
+| Schema downstream | `FROZEN_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/downstream_feature_schema.json` | contratos Fases 7–10 | 156 canales; hash registrado | Congelado para mezclas |
+| Selección downstream | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/model_selection_results.parquet` | original train/validation | 54 filas; nueve candidatos × tres seeds × dos tareas | Revisar en PR |
+| Predicciones validation real-only | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/real_only_validation_predictions.parquet` | candidatos seleccionados | validation únicamente | Test continúa sellado |
 
 ## Garantías vigentes
 
@@ -64,4 +67,6 @@
   binario Parquet se conserva de forma adicional y no gobierna reproducibilidad.
 - Los percentiles NLL por dominio, constraint y feature, junto con la escala
   predictiva de cada evento, quedan auditados en la calibración local ignorada.
-- Los cuatro slots avanzados permanecen stubs intactos y la Fase 11 no se ha iniciado.
+- Los cuatro slots avanzados permanecen stubs intactos.
+- Fase 11 usa lectura filtrada PyArrow y conserva `test_status=sealed_not_evaluated`; no existen
+  predicciones ni métricas de test.
