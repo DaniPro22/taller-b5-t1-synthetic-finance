@@ -6,6 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from synthfinance.models.contracts import CalendarId, GenerationMode, WindowBatch
+from synthfinance.models.materialization import materialize_windows
+from synthfinance.models.validation import contract_fixture
+
 
 @pytest.fixture
 def minimal_config(tmp_path: Path) -> Path:
@@ -59,3 +63,17 @@ def minimal_split_config(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     return config
+
+
+@pytest.fixture
+def generator_batch() -> WindowBatch:
+    """Materialize the small Phase 9 XNYS contract fixture."""
+
+    panel, index, source_hash = contract_fixture()
+    return materialize_windows(
+        panel,
+        index,
+        source_manifest_hash=source_hash,
+        calendar_id=CalendarId.XNYS,
+        mode=GenerationMode.CAUSAL,
+    )
