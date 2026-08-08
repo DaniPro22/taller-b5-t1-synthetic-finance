@@ -2,8 +2,8 @@
 
 ## Estado actual
 
-Las Fases 0–6 están fusionadas en `develop`. La Fase 7 está técnicamente
-certificada en `feature/common-benchmark` y pendiente de PR, CI y merge.
+Las Fases 0–7 están fusionadas en `develop`. La Fase 8 está técnicamente
+certificada en `feature/common-constraints` y pendiente de PR, CI y merge.
 
 ```text
 macro native 5/5/5 ───────────┐
@@ -74,3 +74,27 @@ test queda congelado por hash y seed 20260731.
 
 La Fase 8 y todas las fases posteriores quedan fuera de alcance hasta PR, CI y
 merge de esta fase.
+## Fase 8 — Motor de restricciones
+
+La capa `synthfinance.constraints` se sitúa después de la inversión de las
+transformaciones y antes de cualquier generador futuro. Sus dependencias son
+unidireccionales: lee los registries congelados de macro, fundamentales y
+transformaciones; no lee ventanas, no descarga datos y no conoce modelos.
+
+```text
+registry congelado
+        │
+        ▼
+ConstraintSpec (25/25) ──► inversión a unidades originales / float64
+        │                                  │
+        ├── bridge_reconstruction          ├── bounds explícitos
+        └── causal_nowcast                 ├── endpoint/suma/promedio/referencia
+                                           └── residual, coste, warnings, lineage
+```
+
+Bridge es retrospectivo y un guard impide su uso downstream. Causal rechaza
+anchors futuros. Las agregaciones usan calendario civil; NYSE solo reaparecerá
+cuando una trayectoria ya construida se alinee con fechas de decisión.
+
+No existe una identidad dura assets/liabilities/equity. Implied liabilities es
+un diagnóstico no entrenable que nunca modifica magnitudes.

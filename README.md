@@ -6,9 +6,9 @@ a 20 sesiones de empresas Energy–Utilities.
 
 ## Estado
 
-Las Fases 0–6 están fusionadas. La **Fase 7: transformaciones, ventanas,
-máscaras y benchmark** está técnicamente certificada en rama y pendiente de PR,
-CI y merge.
+Las Fases 0–7 están fusionadas. La **Fase 8: restricciones económicas y
+contables** está técnicamente certificada en rama y pendiente de PR, CI y
+merge.
 
 - Python soportado: 3.11.
 - Macro: 15 variables congeladas, distribución 5/5/5.
@@ -95,6 +95,17 @@ El panel separa explícitamente:
 
 ## Límite de esta rama
 
-La rama transforma y escala train-only, construye índices de ventanas y congela
-el benchmark enmascarado. No entrena generadores, produce datos sintéticos,
-implementa constraints, crea mezclas ni entrena modelos downstream.
+La rama registra y valida restricciones y proyecciones deterministas mediante
+fixtures. No crea interfaces de generadores, entrena modelos, produce datos
+sintéticos, crea mezclas ni entrena modelos downstream.
+
+### Validar restricciones económicas y contables
+
+```powershell
+python -m synthfinance.cli validate-constraints
+```
+
+El comando de Fase 8 valida las 15 variables macro y diez fundamentales con
+fixtures independientes de datos locales. Genera quality, manifest y resultados
+de proyección únicamente en `data/processed/constraints/`, que permanece
+ignorado. No entrena modelos ni genera datos sintéticos.

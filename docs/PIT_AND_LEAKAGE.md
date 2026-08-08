@@ -113,3 +113,18 @@ con `available_at_ts > decision_timestamp` y cero staleness negativa.
 - Las máscaras dependen solo del calendario. La verdad oculta se guarda en otro
   Parquet y el input oculto contiene cero más `observed_mask=0`.
 - El manifest de test congelado impide regenerar máscaras durante tuning.
+
+## Aplicación en restricciones económicas
+
+- `causal_nowcast` rechaza la petición completa si contiene un anchor con
+  `available_at_ts > as_of_timestamp`; no lo ignora silenciosamente.
+- Un total mensual o trimestral solo puede imponerse en causal después de su
+  publicación. El próximo release o filing no puede cerrar el periodo actual.
+- `bridge_reconstruction` puede usar ambos extremos, queda marcado como
+  retrospectivo y un guard impide entregarlo al downstream causal.
+- Sumatorias y promedios usan días civiles consecutivos. No se compactan gaps
+  ni se sustituyen por sesiones bursátiles.
+- Missing y `applicable_mask=0` no se proyectan. Una agregación que necesite un
+  día no observado/no aplicable falla de forma visible.
+- La inversión de transforms ocurre antes de aplicar constraints, evitando que
+  una igualdad en espacio escalado se confunda con una igualdad económica.

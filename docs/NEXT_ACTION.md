@@ -1,8 +1,9 @@
 # Siguiente acción autorizada
 
-> Abrir y revisar la PR de Fase 7 contra `develop`. Tras CI verde y merge,
-> planificar la Fase 8 de constraints e interfaz común de generadores.
+> Abrir y revisar la PR de Fase 8 contra `develop`. Tras CI verde y merge,
+> planificar la Fase 9 de interfaz común de generadores, sin implementar todavía
+> modelos avanzados sin autorización expresa.
 
-Hasta el merge no está autorizado iniciar la Fase 8, entrenar generadores,
-generar datos sintéticos, implementar modelos avanzados, construir mezclas ni
+Hasta el merge no está autorizado iniciar la Fase 9, crear interfaces o stubs
+de generadores, entrenar modelos, generar datos sintéticos, construir mezclas ni
 entrenar el downstream.
