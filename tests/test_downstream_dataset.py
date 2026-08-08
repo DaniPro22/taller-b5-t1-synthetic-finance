@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pandas as pd
@@ -65,3 +66,22 @@ def test_feature_schema_freezes_28_values_25_generated_and_no_targets(tmp_path: 
     assert len(schema.generated_feature_names) == 25
     assert schema.feature_count == 156
     assert not any("target" in item for item in schema.feature_names)
+
+
+def test_semantic_schema_hash_is_stable_while_file_sha_covers_serialization(tmp_path: Path) -> None:
+    values = (
+        [f"macro_f{i}__scaled" for i in range(15)]
+        + [f"fundamental_f{i}__scaled" for i in range(10)]
+        + [f"market_f{i}__scaled" for i in range(3)]
+    )
+    model_inputs = values + [f"context_{i}" for i in range(103)]
+    compact = tmp_path / "compact.json"
+    pretty = tmp_path / "pretty.json"
+    payload = {"model_value_columns": values, "model_input_columns": model_inputs}
+    compact.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    pretty.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    assert (
+        build_feature_schema(compact).semantic_schema_hash
+        == build_feature_schema(pretty).semantic_schema_hash
+    )
+    assert sha256(compact.read_bytes()).hexdigest() != sha256(pretty.read_bytes()).hexdigest()

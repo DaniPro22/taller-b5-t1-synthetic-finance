@@ -7,7 +7,7 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 
-from synthfinance.downstream.contracts import SplitAccessGuard
+from synthfinance.downstream.contracts import DownstreamContractError, SplitAccessGuard
 
 
 def _spearman(actual: np.ndarray, predicted: np.ndarray) -> float:
@@ -22,7 +22,12 @@ def _spearman(actual: np.ndarray, predicted: np.ndarray) -> float:
 
 def _r2(actual: np.ndarray, predicted: np.ndarray) -> float:
     denominator = float(np.sum((actual - np.mean(actual)) ** 2))
-    return 0.0 if denominator == 0 else 1.0 - float(np.sum((actual - predicted) ** 2)) / denominator
+    scale = max(1.0, float(np.sum(actual**2)))
+    return (
+        0.0
+        if denominator <= np.finfo(np.float64).eps * scale
+        else 1.0 - float(np.sum((actual - predicted) ** 2)) / denominator
+    )
 
 
 def equal_ticker_metrics(
@@ -40,6 +45,10 @@ def equal_ticker_metrics(
     tickers_array = np.asarray(tickers, dtype=str)
     actual = np.asarray(actual_raw, dtype=np.float64)
     predicted = np.asarray(predicted_raw, dtype=np.float64)
+    if actual.shape != predicted.shape or actual.shape != tickers_array.shape:
+        raise DownstreamContractError("metric arrays and tickers must have identical shape")
+    if actual.size == 0 or not np.isfinite(actual).all() or not np.isfinite(predicted).all():
+        raise DownstreamContractError("metrics require finite, non-empty arrays")
     for ticker in sorted(set(tickers_array)):
         mask = tickers_array == ticker
         y = actual[mask]

@@ -28,6 +28,7 @@ def _schema() -> DownstreamFeatureSchema:
         filing,
         (),
         canonical_hash(names),
+        canonical_hash(values[:25]),
     )
 
 
@@ -46,6 +47,7 @@ def test_summary_scaler_is_train_only_and_roundtrips() -> None:
     values = np.asarray([[1.0, 2.0], [3.0, 2.0]])
     scaler = SummaryScaler.fit(values, ["x", "constant"], ["train", "train"])
     assert np.allclose(scaler.inverse(scaler.transform(values)), values)
+    assert scaler.constant_feature_names == ("constant",)
 
 
 def test_static_one_hot_is_deterministic_and_not_ordinal() -> None:

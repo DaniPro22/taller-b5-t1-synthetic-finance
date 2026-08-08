@@ -95,6 +95,7 @@ class SummaryScaler:
     mean: np.ndarray
     std: np.ndarray
     feature_names: tuple[str, ...]
+    constant_feature_names: tuple[str, ...]
     fit_split: str = "train"
 
     @classmethod
@@ -105,9 +106,17 @@ class SummaryScaler:
             raise DownstreamContractError("summary scaler fit requires train only")
         array = np.asarray(values, dtype=np.float64)
         mean = np.mean(array, axis=0)
-        std = np.std(array, axis=0, ddof=0)
-        std = np.where(std > 0, std, 1.0)
-        return cls(mean=mean, std=std, feature_names=tuple(feature_names))
+        raw_std = np.std(array, axis=0, ddof=0)
+        constant = tuple(
+            name for name, scale in zip(feature_names, raw_std, strict=True) if scale == 0.0
+        )
+        std = np.where(raw_std > 0, raw_std, 1.0)
+        return cls(
+            mean=mean,
+            std=std,
+            feature_names=tuple(feature_names),
+            constant_feature_names=constant,
+        )
 
     def transform(self, values: np.ndarray) -> np.ndarray:
         return (np.asarray(values, dtype=np.float64) - self.mean) / self.std
@@ -121,9 +130,5 @@ class SummaryScaler:
             "feature_names": list(self.feature_names),
             "mean": self.mean.tolist(),
             "std": self.std.tolist(),
-            "constant_features": [
-                name
-                for name, scale in zip(self.feature_names, self.std, strict=True)
-                if scale == 1.0
-            ],
+            "constant_features": list(self.constant_feature_names),
         }

@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from synthfinance.downstream.contracts import DownstreamContractError, SplitAccessGuard
+from synthfinance.downstream.contracts import DownstreamContractError
 
 
 def derive_downstream_seed(
@@ -145,10 +145,13 @@ def build_causal_tcn(
             self.blocks = nn.Sequential(_ResidualBlock(channels, 1), _ResidualBlock(channels, 2))
             self.head = nn.Linear(channels + static_features, 1)
 
-        def forward(self, dynamic: Any, static: Any) -> Any:
+        def encode_sequence(self, dynamic: Any) -> Any:
             hidden = self.input_projection(dynamic.transpose(1, 2))
-            hidden = self.blocks(hidden)[:, :, -1]
-            return self.head(torch.cat([hidden, static], dim=1)).squeeze(1)
+            return self.blocks(hidden).transpose(1, 2)
+
+        def forward(self, dynamic: Any, static: Any) -> Any:
+            last_hidden = self.encode_sequence(dynamic)[:, -1, :]
+            return self.head(torch.cat([last_hidden, static], dim=1)).squeeze(1)
 
     return _CausalTCN()
 
@@ -195,8 +198,3 @@ def load_tcn(
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     model.eval()
     return model
-
-
-def assert_fit_splits(splits: np.ndarray) -> None:
-    guard = SplitAccessGuard()
-    guard.validate_materialized(splits, ["train"], operation="model fit")

@@ -9,7 +9,8 @@ from synthfinance.downstream.contracts import (
     DownstreamFeatureSchema,
     canonical_hash,
 )
-from synthfinance.downstream.pipeline import adapt_causal_synthetic_window
+from synthfinance.downstream.dataset import WindowRecord
+from synthfinance.downstream.pipeline import adapt_causal_synthetic_record
 
 
 def _schema() -> DownstreamFeatureSchema:
@@ -19,8 +20,41 @@ def _schema() -> DownstreamFeatureSchema:
     masks = tuple(item.replace("__scaled", "__generated_mask") for item in generated)
     names = values + contexts + masks
     return DownstreamFeatureSchema(
-        "1", names, values, generated, masks, (), (), (), (), (), (), canonical_hash(names)
+        "1",
+        names,
+        values,
+        generated,
+        masks,
+        (),
+        (),
+        (),
+        (),
+        (),
+        (),
+        canonical_hash(names),
+        canonical_hash(generated),
     )
+
+
+def _record(values: np.ndarray, timestamp: pd.Timestamp) -> WindowRecord:
+    return WindowRecord(values, 0.2, -0.1, "CVX", "Energy", "validation", "w1", timestamp)
+
+
+def _metadata(schema: DownstreamFeatureSchema, timestamp: pd.Timestamp) -> dict[str, object]:
+    return {
+        "data_origin": "synthetic",
+        "generator_id": "baseline_simple",
+        "generator_run_id": "run-1",
+        "sample_id": 4,
+        "mode": "causal_nowcast",
+        "generation_as_of_timestamp": timestamp,
+        "max_available_at_used": timestamp,
+        "generated_feature_names": list(schema.generated_feature_names),
+        "generated_feature_schema_hash": schema.generated_feature_schema_hash,
+        "source_generation_hash": "source",
+        "constraint_hash": "constraints",
+        "transform_hash": "transforms",
+    }
 
 
 def test_adapter_substitutes_25_preserves_three_returns_and_sample_identity() -> None:
@@ -29,21 +63,18 @@ def test_adapter_substitutes_25_preserves_three_returns_and_sample_identity() ->
     original[:, 25:28] = 7.0
     generated = np.ones((60, 25), dtype=np.float32)
     timestamp = pd.Timestamp("2020-01-02T21:00:01Z")
-    output = adapt_causal_synthetic_window(
-        original_values=original,
+    output = adapt_causal_synthetic_record(
+        original=_record(original, timestamp),
         generated_values=generated,
         schema=schema,
-        metadata={
-            "mode": "causal_nowcast",
-            "sample_id": 4,
-            "generation_as_of_timestamp": timestamp,
-            "max_available_at_used": timestamp,
-        },
-        decision_timestamp=timestamp,
+        metadata=_metadata(schema, timestamp),
     )
-    assert np.all(output[:, :25] == 1)
-    assert np.all(output[:, 25:28] == 7)
-    assert np.all(output[:, -25:] == 1)
+    assert np.all(output.values[:, :25] == 1)
+    assert np.all(output.values[:, 25:28] == 7)
+    assert np.all(output.values[:, -25:] == 1)
+    assert output.sample_id == 4
+    assert output.label_volatility == 0.2
+    assert output.label_return == -0.1
 
 
 def test_adapter_rejects_bridge_and_future_generation() -> None:
@@ -52,26 +83,46 @@ def test_adapter_rejects_bridge_and_future_generation() -> None:
     generated = np.zeros((60, 25), dtype=np.float32)
     decision = pd.Timestamp("2020-01-02T21:00:01Z")
     with pytest.raises(DownstreamContractError):
-        adapt_causal_synthetic_window(
-            original_values=values,
+        metadata = _metadata(schema, decision)
+        metadata["mode"] = "bridge_reconstruction"
+        adapt_causal_synthetic_record(
+            original=_record(values, decision),
             generated_values=generated,
             schema=schema,
-            metadata={
-                "mode": "bridge_reconstruction",
-                "generation_as_of_timestamp": decision,
-                "max_available_at_used": decision,
-            },
-            decision_timestamp=decision,
+            metadata=metadata,
         )
     with pytest.raises(DownstreamContractError):
-        adapt_causal_synthetic_window(
-            original_values=values,
+        metadata = _metadata(schema, decision)
+        metadata["generation_as_of_timestamp"] = decision + pd.Timedelta(days=1)
+        adapt_causal_synthetic_record(
+            original=_record(values, decision),
             generated_values=generated,
             schema=schema,
-            metadata={
-                "mode": "causal_nowcast",
-                "generation_as_of_timestamp": decision + pd.Timedelta(days=1),
-                "max_available_at_used": decision,
-            },
-            decision_timestamp=decision,
+            metadata=metadata,
+        )
+
+
+def test_productive_adapter_rejects_missing_sample_schema_and_return_substitution() -> None:
+    schema = _schema()
+    timestamp = pd.Timestamp("2020-01-02T21:00:01Z")
+    original = np.zeros((60, 156), dtype=np.float32)
+    generated = np.zeros((60, 25), dtype=np.float32)
+    for mutation in ("sample_id", "generated_feature_schema_hash"):
+        metadata = _metadata(schema, timestamp)
+        metadata.pop(mutation)
+        with pytest.raises(DownstreamContractError):
+            adapt_causal_synthetic_record(
+                original=_record(original, timestamp),
+                generated_values=generated,
+                schema=schema,
+                metadata=metadata,
+            )
+    metadata = _metadata(schema, timestamp)
+    metadata["generated_feature_names"] = [*schema.generated_feature_names[:-1], "market_return"]
+    with pytest.raises(DownstreamContractError):
+        adapt_causal_synthetic_record(
+            original=_record(original, timestamp),
+            generated_values=generated,
+            schema=schema,
+            metadata=metadata,
         )

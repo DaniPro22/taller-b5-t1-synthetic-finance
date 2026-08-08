@@ -101,7 +101,7 @@ class SplitAccessGuard:
 class ParquetMetadata:
     path_name: str
     columns: tuple[str, ...]
-    schema_hash: str
+    structural_schema_hash: str
     registered_rows: int | None
     metadata_only_access: bool = True
     test_value_access: bool = False
@@ -121,7 +121,8 @@ class DownstreamFeatureSchema:
     release_flag_names: tuple[str, ...]
     filing_flag_names: tuple[str, ...]
     market_new_observation_flag_names: tuple[str, ...]
-    schema_hash: str
+    semantic_schema_hash: str
+    generated_feature_schema_hash: str
 
     @property
     def feature_count(self) -> int:
@@ -143,6 +144,7 @@ class DownstreamFeatureSchema:
             "release_flag_names": list(self.release_flag_names),
             "filing_flag_names": list(self.filing_flag_names),
             "market_new_observation_flag_names": list(self.market_new_observation_flag_names),
+            "generated_feature_schema_hash": self.generated_feature_schema_hash,
             "forbidden": [
                 "labels",
                 "targets",
@@ -158,7 +160,7 @@ class DownstreamFeatureSchema:
                 "projection_cost",
                 "warnings",
             ],
-            "schema_hash": self.schema_hash,
+            "semantic_schema_hash": self.semantic_schema_hash,
         }
 
 
@@ -198,7 +200,12 @@ class TargetTransform:
 
     def inverse(self, standardized: np.ndarray) -> np.ndarray:
         transformed = np.asarray(standardized, dtype=np.float64) * self.std + self.mean
-        return np.exp(transformed) if self.task == "volatility" else transformed
+        if self.task != "volatility":
+            return transformed
+        maximum_log = float(np.log(np.finfo(np.float64).max))
+        if not np.isfinite(transformed).all() or (transformed > maximum_log).any():
+            raise DownstreamContractError("volatility inverse would overflow float64")
+        return np.exp(transformed)
 
     def inverse_transformed(self, standardized: np.ndarray) -> np.ndarray:
         return np.asarray(standardized, dtype=np.float64) * self.std + self.mean

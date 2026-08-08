@@ -130,7 +130,12 @@ def _train_tcn(
     spec: dict[str, Any],
     tcn_config: dict[str, Any],
     seed: int,
-) -> tuple[np.ndarray, int, list[dict[str, float]]]:
+) -> tuple[
+    np.ndarray,
+    int,
+    list[dict[str, float]],
+    dict[str, float | bool],
+]:
     torch = configure_torch_determinism(seed)
     static_width = len(tickers) + len(sectors)
     model = build_causal_tcn(
@@ -149,8 +154,11 @@ def _train_tcn(
     batch_size = int(tcn_config["batch_size"])
     best_state: dict[str, Any] | None = None
     best_loss = math.inf
+    best_epoch = 0
     wait = 0
     history: list[dict[str, float]] = []
+    first_grad_norm: float | None = None
+    last_grad_norm = 0.0
 
     def batch(indices: np.ndarray) -> tuple[Any, Any, Any]:
         records = [store.get(int(item)) for item in indices]
@@ -176,13 +184,24 @@ def _train_tcn(
         model.train()
         shuffled = rng.permutation(train_indices)
         train_losses: list[float] = []
+        epoch_grad_norms: list[float] = []
         for start in range(0, len(shuffled), batch_size):
             dynamic, static, target = batch(shuffled[start : start + batch_size])
             optimizer.zero_grad(set_to_none=True)
             loss = loss_fn(model(dynamic, static), target)
             loss.backward()
+            grad_norm = float(
+                np.sqrt(
+                    sum(
+                        float(torch.sum(parameter.grad.detach() ** 2))
+                        for parameter in model.parameters()
+                        if parameter.grad is not None
+                    )
+                )
+            )
             optimizer.step()
             train_losses.append(float(loss.detach()))
+            epoch_grad_norms.append(grad_norm)
         model.eval()
         validation_losses: list[float] = []
         with torch.no_grad():
@@ -195,10 +214,15 @@ def _train_tcn(
                 "epoch": float(epoch + 1),
                 "train_loss": float(np.mean(train_losses)),
                 "validation_loss": validation_loss,
+                "grad_norm": float(np.mean(epoch_grad_norms)),
             }
         )
+        if first_grad_norm is None:
+            first_grad_norm = float(np.mean(epoch_grad_norms))
+        last_grad_norm = float(np.mean(epoch_grad_norms))
         if validation_loss < best_loss - float(tcn_config["min_delta"]):
             best_loss = validation_loss
+            best_epoch = epoch + 1
             best_state = {key: value.detach().clone() for key, value in model.state_dict().items()}
             wait = 0
         else:
@@ -209,13 +233,30 @@ def _train_tcn(
         raise DownstreamContractError("TCN failed to produce a validation checkpoint")
     model.load_state_dict(best_state)
     model.eval()
-    predictions: list[np.ndarray] = []
-    with torch.no_grad():
-        for start in range(0, len(validation_indices), batch_size):
-            dynamic, static, _ = batch(validation_indices[start : start + batch_size])
-            predictions.append(model(dynamic, static).numpy())
+    checkpoint_restored = all(
+        torch.equal(model.state_dict()[key], value) for key, value in best_state.items()
+    )
+
+    def predict(indices: np.ndarray) -> np.ndarray:
+        predictions: list[np.ndarray] = []
+        with torch.no_grad():
+            for start in range(0, len(indices), batch_size):
+                dynamic, static, _ = batch(indices[start : start + batch_size])
+                predictions.append(model(dynamic, static).numpy())
+        return np.concatenate(predictions)
+
+    validation_predictions = predict(validation_indices)
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
-    return np.concatenate(predictions), int(parameter_count), history
+    diagnostics = {
+        "initial_train_loss": history[0]["train_loss"],
+        "final_train_loss": history[-1]["train_loss"],
+        "best_validation_loss": best_loss,
+        "best_epoch": float(best_epoch),
+        "initial_grad_norm": float(first_grad_norm or 0.0),
+        "final_grad_norm": last_grad_norm,
+        "checkpoint_restored": checkpoint_restored,
+    }
+    return validation_predictions, int(parameter_count), history, diagnostics
 
 
 def select_task(
@@ -261,18 +302,42 @@ def select_task(
                 run_id=run_id,
             )
             history: list[dict[str, float]] = []
+            diagnostics: dict[str, object] = {}
+            standardized_train: np.ndarray | None = None
             if spec["family"] == "train_mean":
                 model = TrainMeanRegressor().fit(y[train_mask], splits=summaries.splits[train_mask])
+                standardized_train = model.predict(int(train_mask.sum()))
                 standardized = model.predict(int(validation_mask.sum()))
                 parameter_count = model.parameter_count
+                diagnostics = {"intercept": float(model.mean_), "coefficient_norm": 0.0}
             elif spec["family"] == "ridge_summary":
                 model = NumpyRidgeRegressor(alpha=spec["alpha"]).fit(
                     x[train_mask], y[train_mask], splits=summaries.splits[train_mask]
                 )
+                standardized_train = model.predict(x[train_mask])
                 standardized = model.predict(x[validation_mask])
                 parameter_count = model.parameter_count
+                centered = x[train_mask] - np.mean(x[train_mask], axis=0)
+                gram = centered.T @ centered
+                gram.flat[:: gram.shape[0] + 1] += float(spec["alpha"])
+                eigenvalues = np.linalg.eigvalsh(gram)
+                diagnostics = {
+                    "intercept": float(model.intercept_),
+                    "coefficient_norm": float(np.linalg.norm(model.coefficients_)),
+                    "condition_number": float(eigenvalues[-1] / eigenvalues[0]),
+                    "constant_summary_features": int(
+                        np.sum(np.std(x[train_mask], axis=0, ddof=0) == 0)
+                    ),
+                    "nonfinite_summary_values": int(np.size(x) - np.isfinite(x).sum()),
+                    "max_abs_summary_value": float(np.max(np.abs(x))),
+                }
             else:
-                standardized, parameter_count, history = _train_tcn(
+                (
+                    standardized,
+                    parameter_count,
+                    history,
+                    diagnostics,
+                ) = _train_tcn(
                     store=store,
                     train_indices=train_indices,
                     validation_indices=validation_indices,
@@ -285,12 +350,24 @@ def select_task(
                     seed=seed,
                 )
             predicted_raw = target_transform.inverse(standardized)
+            train_metrics = (
+                equal_ticker_metrics(
+                    task=task,
+                    actual_raw=target_raw[train_mask],
+                    predicted_raw=target_transform.inverse(standardized_train),
+                    tickers=summaries.tickers[train_mask],
+                    split="train",
+                )
+                if standardized_train is not None
+                else {}
+            )
             metrics = equal_ticker_metrics(
                 task=task,
                 actual_raw=target_raw[validation_mask],
                 predicted_raw=predicted_raw,
                 tickers=validation_tickers,
             )
+            validation_percentiles = np.quantile(predicted_raw, [0.01, 0.5, 0.99])
             table_rows.append(
                 {
                     "task": task,
@@ -301,6 +378,19 @@ def select_task(
                     "parameter_count": parameter_count,
                     "primary_metric": _primary_metric(task, metrics),
                     **metrics,
+                    **{f"train_{key}": value for key, value in train_metrics.items()},
+                    **{f"validation_{key}": value for key, value in metrics.items()},
+                    "validation_prediction_mean": float(np.mean(predicted_raw)),
+                    "validation_prediction_std": float(np.std(predicted_raw, ddof=0)),
+                    "validation_prediction_min": float(np.min(predicted_raw)),
+                    "validation_prediction_p01": float(validation_percentiles[0]),
+                    "validation_prediction_p50": float(validation_percentiles[1]),
+                    "validation_prediction_p99": float(validation_percentiles[2]),
+                    "validation_prediction_max": float(np.max(predicted_raw)),
+                    "validation_prediction_nonfinite": int(
+                        np.size(predicted_raw) - np.isfinite(predicted_raw).sum()
+                    ),
+                    **diagnostics,
                     "epochs_completed": len(history),
                     "test_status": "sealed_not_evaluated",
                 }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def parquet_metadata_only(path: Path, *, registered_rows: int | None = None) -> 
     return ParquetMetadata(
         path_name=path.name,
         columns=columns,
-        schema_hash=canonical_hash([(field.name, str(field.type)) for field in schema]),
+        structural_schema_hash=canonical_hash([(field.name, str(field.type)) for field in schema]),
         registered_rows=registered_rows if registered_rows is not None else metadata.num_rows,
     )
 
@@ -99,7 +99,10 @@ def build_feature_schema(transform_state_path: Path) -> DownstreamFeatureSchema:
         market_new_observation_flag_names=tuple(
             x for x in model_inputs if x.endswith("__market_new_observation_flag")
         ),
-        schema_hash=canonical_hash(payload),
+        semantic_schema_hash=canonical_hash(payload),
+        generated_feature_schema_hash=canonical_hash(
+            {"version": "1.0.0", "feature_names": list(generated)}
+        ),
     )
 
 
@@ -112,7 +115,6 @@ class WindowRecord:
     sector: str
     split: str
     window_id: str
-    decision_date: pd.Timestamp
     decision_timestamp: pd.Timestamp
 
 
@@ -138,15 +140,15 @@ class DownstreamWindowStore:
         )
         self.schema = schema
         self.windows = windows.reset_index(drop=True).copy()
-        self._groups: dict[tuple[str, str], pd.DataFrame] = {}
         self._group_values: dict[tuple[str, str], np.ndarray] = {}
         self._group_sectors: dict[tuple[str, str], str] = {}
         self._date_positions: dict[tuple[str, str], dict[pd.Timestamp, int]] = {}
         self._window_cache: dict[int, WindowRecord] = {}
+        self.session_dates = tuple(sorted(pd.to_datetime(panel["decision_date"]).dt.date.unique()))
+        self.context_integrity = self._context_integrity(panel)
         for (ticker, split), group in panel.groupby(["ticker", "split"], sort=False):
             ordered = group.sort_values("decision_date").reset_index(drop=True)
             key = (str(ticker), str(split))
-            self._groups[key] = ordered
             self._group_values[key] = ordered.loc[
                 :, list(self.schema.feature_names[:131])
             ].to_numpy(dtype=np.float32, copy=True)
@@ -164,6 +166,25 @@ class DownstreamWindowStore:
                 raise DownstreamContractError(f"window index lacks {required}")
         if not self.windows["target_is_valid"].astype(bool).all():
             raise DownstreamContractError("downstream window endpoint must always be target-valid")
+
+    def _context_integrity(self, panel: pd.DataFrame) -> dict[str, int]:
+        nonbinary = 0
+        for name in (*self.schema.observed_mask_names, *self.schema.applicable_mask_names):
+            values = pd.to_numeric(panel[name], errors="coerce")
+            nonbinary += int((~values.isin([0, 1])).sum())
+        staleness_when_not_applicable = 0
+        for staleness_name in self.schema.staleness_names:
+            base = staleness_name.removesuffix("__staleness_calendar_days")
+            applicable_name = f"{base}__applicable_mask"
+            if applicable_name not in panel:
+                continue
+            staleness = pd.to_numeric(panel[staleness_name], errors="coerce").fillna(0.0)
+            applicable = pd.to_numeric(panel[applicable_name], errors="coerce").fillna(0.0)
+            staleness_when_not_applicable += int(((applicable == 0) & (staleness != 0)).sum())
+        return {
+            "nonbinary_masks": nonbinary,
+            "nonzero_staleness_when_not_applicable": staleness_when_not_applicable,
+        }
 
     def subset_indices(self, split: str) -> np.ndarray:
         self.guard.validate_requested(
@@ -207,15 +228,10 @@ class DownstreamWindowStore:
             sector=self._group_sectors[key],
             split=split,
             window_id=str(row["window_id"]),
-            decision_date=pd.Timestamp(row["end_date"]),
             decision_timestamp=pd.Timestamp(row["decision_timestamp"]),
         )
         self._window_cache[int(index)] = record
         return record
-
-    def iter_records(self, indices: Sequence[int]) -> Iterator[WindowRecord]:
-        for index in indices:
-            yield self.get(int(index))
 
 
 def load_downstream_store(

@@ -180,7 +180,7 @@ def validate_downstream_contract_command(
         yaml.safe_dump(
             {
                 "status": result["quality"]["status"],
-                "schema_hash": result["quality"]["schema_hash"],
+                "semantic_schema_hash": result["quality"]["semantic_schema_hash"],
                 "test_status": result["quality"]["test_status"],
                 "synthetic_smoke": result["synthetic_smoke"]["status"],
             },

@@ -11,6 +11,8 @@ inputs:
   window_index: data/processed/windows/downstream_window_index.parquet
   transform_state: data/processed/transforms/panel_transform_state.json
   window_manifest: data/processed/windows/window_manifest.json
+  fundamentals_energy: data/processed/fundamentals/native/fundamentals_energy_native.parquet
+  fundamentals_utilities: data/processed/fundamentals/native/fundamentals_utilities_native.parquet
   split_config: configs/splits/default.yaml
   generator_contract: configs/models/common_contract.yaml
 
@@ -66,3 +68,5 @@ metadata_access_audit:
   test_label_access: false
   test_decision_influence: false
 
+quality:
+  fundamental_event_warning_threshold: 20

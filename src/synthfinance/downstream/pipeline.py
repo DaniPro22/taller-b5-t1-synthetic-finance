@@ -11,8 +11,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import pyarrow.dataset as pads
 import yaml
 
+from synthfinance import __version__
+from synthfinance.data.splits import load_split_config, split_for_date
 from synthfinance.downstream.contracts import (
     DownstreamContractError,
     SplitAccessGuard,
@@ -20,11 +23,13 @@ from synthfinance.downstream.contracts import (
 )
 from synthfinance.downstream.dataset import (
     DownstreamWindowStore,
+    WindowRecord,
     load_downstream_store,
     parquet_metadata_only,
 )
 from synthfinance.downstream.storage import write_json, write_parquet
 from synthfinance.downstream.trainer import prepare_summaries, select_task
+from synthfinance.reproducibility import code_fingerprint, git_identity
 from synthfinance.settings import PROJECT_ROOT
 
 
@@ -40,19 +45,148 @@ class DownstreamBuildResult:
     predictions: pd.DataFrame
 
 
+@dataclass(frozen=True)
+class SyntheticWindowRecord:
+    """A single causal sample with immutable original labels and identity."""
+
+    values: np.ndarray
+    label_volatility: float
+    label_return: float
+    ticker: str
+    sector: str
+    split: str
+    window_id: str
+    decision_timestamp: pd.Timestamp
+    generator_id: str
+    generator_run_id: str
+    sample_id: int
+    metadata: dict[str, Any]
+
+
 def _file_hash(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
-def _git_commit() -> str:
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=PROJECT_ROOT,
-        check=True,
-        capture_output=True,
-        text=True,
+def _git_ignores(path: Path) -> bool:
+    return (
+        subprocess.run(
+            ["git", "check-ignore", "--quiet", str(path)],
+            cwd=PROJECT_ROOT,
+            check=False,
+            capture_output=True,
+        ).returncode
+        == 0
     )
-    return result.stdout.strip()
+
+
+def _downstream_provenance(config_path: Path, input_manifest_path: Path) -> dict[str, Any]:
+    sources = [
+        *sorted((PROJECT_ROOT / "src" / "synthfinance" / "downstream").glob("*.py")),
+        PROJECT_ROOT / "src" / "synthfinance" / "reproducibility.py",
+    ]
+    commit, dirty = git_identity(PROJECT_ROOT)
+    return {
+        "git_commit": commit,
+        "git_dirty": dirty,
+        "package_version": __version__,
+        "implementation_id": "phase11_common_downstream_v1",
+        "config_hash": _file_hash(config_path),
+        "input_manifest_hash": _file_hash(input_manifest_path),
+        "code_fingerprint": code_fingerprint(PROJECT_ROOT, sources),
+    }
+
+
+def _fundamental_coverage(
+    paths: list[Path], *, warning_threshold_events: int
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    frames: list[pd.DataFrame] = []
+    for path in paths:
+        dataset = pads.dataset(path, format="parquet")
+        table = dataset.to_table(
+            columns=["ticker", "feature_id", "period_end", "split"],
+            filter=pads.field("split").isin(["train", "validation"]),
+        )
+        frames.append(table.to_pandas())
+    events = pd.concat(frames, ignore_index=True)
+    rows: list[dict[str, Any]] = []
+    for (ticker, feature), group in events.groupby(["ticker", "feature_id"], sort=True):
+        counts = group["split"].astype(str).value_counts().to_dict()
+        event_count = len(group)
+        rows.append(
+            {
+                "ticker": str(ticker),
+                "feature_id": str(feature),
+                "events_train_validation": event_count,
+                "events_train": int(counts.get("train", 0)),
+                "events_validation": int(counts.get("validation", 0)),
+                "last_period_end_train_validation": str(
+                    pd.to_datetime(group["period_end"]).max().date()
+                ),
+                "below_warning_threshold": event_count < warning_threshold_events,
+            }
+        )
+    warnings = [item for item in rows if item["below_warning_threshold"]]
+    return rows, warnings
+
+
+def _window_integrity(store: DownstreamWindowStore, split_config_path: Path) -> dict[str, Any]:
+    windows = store.windows.copy()
+    config = load_split_config(split_config_path)
+    starts = pd.to_datetime(windows["start_date"]).dt.date
+    ends = pd.to_datetime(windows["end_date"]).dt.date
+    start_splits = [split_for_date(value, config) for value in starts]
+    end_splits = [split_for_date(value, config) for value in ends]
+    declared = windows["split"].astype(str).tolist()
+    split_crossings = sum(
+        start != declared_split or end != declared_split
+        for start, end, declared_split in zip(start_splits, end_splits, declared, strict=True)
+    )
+    validation_sessions = [
+        value
+        for value in store.session_dates
+        if config.validation_start <= value <= config.validation_end
+    ]
+    if len(validation_sessions) < config.embargo_sessions:
+        raise DownstreamBuildError("validation metadata cannot verify the frozen embargo")
+    embargoed = set(validation_sessions[: config.embargo_sessions])
+    embargo_violations = int(sum(value in embargoed for value in ends))
+    endpoint_duplicates = int(windows.duplicated(["ticker", "split", "end_date"]).sum())
+    train_ids = set(windows.loc[windows["split"].eq("train"), "window_id"])
+    validation_ids = set(windows.loc[windows["split"].eq("validation"), "window_id"])
+    return {
+        "lookback_sessions": 60,
+        "stride_sessions": 1,
+        "adjacent_window_overlap_sessions": 59,
+        "adjacent_window_overlap_fraction": 59 / 60,
+        "split_crossings": int(split_crossings),
+        "embargo_endpoint_violations": embargo_violations,
+        "duplicate_endpoints": endpoint_duplicates,
+        "window_ids_shared_train_validation": len(train_ids & validation_ids),
+    }
+
+
+def _channel_categories(schema: Any) -> list[dict[str, Any]]:
+    categories = (
+        ("model_ready_values", schema.value_feature_names, True),
+        ("observed_mask", schema.observed_mask_names, False),
+        ("applicable_mask", schema.applicable_mask_names, False),
+        ("staleness_calendar_days", schema.staleness_names, False),
+        ("release_flag", schema.release_flag_names, False),
+        ("filing_flag", schema.filing_flag_names, False),
+        ("market_new_observation_flag", schema.market_new_observation_flag_names, False),
+        ("generated_mask", schema.generated_mask_names, False),
+    )
+    return [
+        {
+            "category": name,
+            "channel_count": len(columns),
+            "first_channel": columns[0] if columns else None,
+            "last_channel": columns[-1] if columns else None,
+            "dtype": "float32",
+            "scaled": scaled,
+        }
+        for name, columns, scaled in categories
+    ]
 
 
 def _write_run_directory(
@@ -62,7 +196,9 @@ def _write_run_directory(
     selection: Any,
     config: dict[str, Any],
     candidates: dict[str, Any],
-    schema_hash: str,
+    semantic_schema_hash: str,
+    schema_file_sha256: str,
+    provenance: dict[str, Any],
     predictions: pd.DataFrame,
 ) -> dict[str, Any]:
     guard = SplitAccessGuard()
@@ -111,7 +247,9 @@ def _write_run_directory(
         "candidate_id": selection.selected_candidate,
         "standardized_prediction": 0.0,
         "target_transform": selection.target_transform.to_dict(),
-        "schema_hash": schema_hash,
+        "schema_hash": semantic_schema_hash,
+        "schema_hash_kind": "semantic_feature_contract",
+        "schema_file_sha256": schema_file_sha256,
         "test_status": "sealed_not_evaluated",
     }
     write_json(root / "checkpoints" / "selected_model.json", checkpoint, guard)
@@ -131,8 +269,10 @@ def _write_run_directory(
     manifest = {
         "run_id": run_id,
         "task": task,
-        "git_commit": _git_commit(),
-        "schema_hash": schema_hash,
+        **provenance,
+        "schema_hash": semantic_schema_hash,
+        "schema_hash_kind": "semantic_feature_contract",
+        "schema_file_sha256": schema_file_sha256,
         "selected_candidate": selection.selected_candidate,
         "splits": ["train", "validation"],
         "data_origin": "original",
@@ -150,24 +290,47 @@ def _write_run_directory(
     }
 
 
-def adapt_causal_synthetic_window(
+def adapt_causal_synthetic_record(
     *,
-    original_values: np.ndarray,
+    original: WindowRecord,
     generated_values: np.ndarray,
     schema: Any,
     metadata: dict[str, Any],
-    decision_timestamp: pd.Timestamp,
-) -> np.ndarray:
-    """Replace exactly 25 generated channels while preserving market and masks."""
+) -> SyntheticWindowRecord:
+    """Productive entry point: validate lineage then replace exactly 25 channels."""
 
+    required = {
+        "data_origin",
+        "generator_id",
+        "generator_run_id",
+        "sample_id",
+        "mode",
+        "generation_as_of_timestamp",
+        "max_available_at_used",
+        "generated_feature_names",
+        "generated_feature_schema_hash",
+        "source_generation_hash",
+        "constraint_hash",
+        "transform_hash",
+    }
+    if missing := sorted(required.difference(metadata)):
+        raise DownstreamContractError(f"synthetic adapter metadata missing {missing}")
+    if metadata["data_origin"] != "synthetic":
+        raise DownstreamContractError("synthetic adapter requires data_origin=synthetic")
+    if isinstance(metadata["sample_id"], bool) or not isinstance(metadata["sample_id"], int):
+        raise DownstreamContractError("synthetic adapter requires one integer sample_id")
     if metadata.get("mode") != "causal_nowcast":
         raise DownstreamContractError("bridge_reconstruction is forbidden downstream")
+    if tuple(metadata["generated_feature_names"]) != schema.generated_feature_names:
+        raise DownstreamContractError("generated feature order differs from downstream schema")
+    if metadata["generated_feature_schema_hash"] != schema.generated_feature_schema_hash:
+        raise DownstreamContractError("generated feature schema hash mismatch")
     generation_as_of = pd.Timestamp(metadata["generation_as_of_timestamp"])
     max_available = pd.Timestamp(metadata["max_available_at_used"])
-    decision = pd.Timestamp(decision_timestamp)
+    decision = pd.Timestamp(original.decision_timestamp)
     if generation_as_of > decision or max_available > decision:
         raise DownstreamContractError("synthetic representation uses information after endpoint")
-    raw = np.asarray(original_values, dtype=np.float32)
+    raw = np.asarray(original.values, dtype=np.float32)
     generated = np.asarray(generated_values, dtype=np.float32)
     if raw.shape != (60, schema.feature_count) or generated.shape != (60, 25):
         raise DownstreamContractError("synthetic adapter shape mismatch")
@@ -184,7 +347,20 @@ def adapt_causal_synthetic_window(
             output[not_applicable, lookup[mask_name]] = 0.0
     if not np.array_equal(output[:, 25:28], raw[:, 25:28]):
         raise DownstreamContractError("market context was modified")
-    return output
+    return SyntheticWindowRecord(
+        values=output,
+        label_volatility=original.label_volatility,
+        label_return=original.label_return,
+        ticker=original.ticker,
+        sector=original.sector,
+        split=original.split,
+        window_id=original.window_id,
+        decision_timestamp=original.decision_timestamp,
+        generator_id=str(metadata["generator_id"]),
+        generator_run_id=str(metadata["generator_run_id"]),
+        sample_id=int(metadata["sample_id"]),
+        metadata=dict(metadata),
+    )
 
 
 def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
@@ -199,26 +375,29 @@ def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
         "mode": "causal_nowcast",
         "generation_as_of_timestamp": record.decision_timestamp.isoformat(),
         "max_available_at_used": record.decision_timestamp.isoformat(),
+        "generated_feature_names": list(store.schema.generated_feature_names),
+        "generated_feature_schema_hash": store.schema.generated_feature_schema_hash,
         "source_generation_hash": canonical_hash(generated.tolist()),
         "constraint_hash": "fixture-certified",
-        "transform_hash": store.schema.schema_hash,
+        "transform_hash": store.schema.semantic_schema_hash,
     }
-    adapted = adapt_causal_synthetic_window(
-        original_values=record.values,
+    adapted = adapt_causal_synthetic_record(
+        original=record,
         generated_values=generated,
         schema=store.schema,
         metadata=metadata,
-        decision_timestamp=record.decision_timestamp,
     )
     return {
         "status": "PASSED",
         "generator_id": "baseline_simple",
         "mode": "causal_nowcast",
         "split": "validation",
-        "shape": list(adapted.shape),
+        "shape": list(adapted.values.shape),
         "generated_channels": 25,
         "preserved_market_channels": 3,
-        "sample_id_preserved": True,
+        "sample_id_preserved": adapted.sample_id == metadata["sample_id"],
+        "targets_preserved": adapted.label_volatility == record.label_volatility
+        and adapted.label_return == record.label_return,
         "bridge_rejected": True,
         "causal_timestamp_gate": True,
         "metadata": metadata,
@@ -227,6 +406,8 @@ def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
 
 def build_downstream_dataset(
     config_path: Path = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+    *,
+    persist: bool = True,
 ) -> tuple[DownstreamWindowStore, dict[str, Any], dict[str, Any]]:
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     guard = SplitAccessGuard(authorized_test_evaluation=False)
@@ -251,6 +432,71 @@ def build_downstream_dataset(
         "panel": parquet_metadata_only(panel_path).__dict__,
         "window_index": parquet_metadata_only(windows_path).__dict__,
     }
+    output_root = PROJECT_ROOT / config["outputs"]["root"]
+    schema_path = output_root / config["schema"]["output"].split("/")[-1]
+    schema_bytes = (json.dumps(schema.to_dict(), indent=2, sort_keys=True) + "\n").encode("utf-8")
+    schema_file_sha256 = sha256(schema_bytes).hexdigest()
+    if persist:
+        write_json(schema_path, schema.to_dict(), guard)
+    provenance = _downstream_provenance(config_path, PROJECT_ROOT / inputs["window_manifest"])
+    coverage, coverage_warnings = _fundamental_coverage(
+        [
+            PROJECT_ROOT / inputs["fundamentals_energy"],
+            PROJECT_ROOT / inputs["fundamentals_utilities"],
+        ],
+        warning_threshold_events=int(config["quality"]["fundamental_event_warning_threshold"]),
+    )
+    capex_coverage_warnings = [
+        {
+            **item,
+            "handling": "preserve missing via observed_mask and staleness; no imputation",
+            "model_risk": "long post-coverage interval may weaken ticker-specific signals",
+        }
+        for item in coverage
+        if item["feature_id"] == "capex" and item["ticker"] in {"CTRA", "D"}
+    ]
+    capex_audit = {
+        item["ticker"]: (item["events_train_validation"], item["last_period_end_train_validation"])
+        for item in capex_coverage_warnings
+    }
+    window_integrity = _window_integrity(store, PROJECT_ROOT / inputs["split_config"])
+    output_paths = [
+        output_root / value for key, value in config["outputs"].items() if key != "root"
+    ]
+    output_paths.append(schema_path)
+    gates = {
+        "exact_156_channels": schema.feature_count == 156,
+        "exact_28_values": len(schema.value_feature_names) == 28,
+        "exact_103_context_channels": (
+            len(schema.observed_mask_names)
+            + len(schema.applicable_mask_names)
+            + len(schema.staleness_names)
+            + len(schema.release_flag_names)
+            + len(schema.filing_flag_names)
+            + len(schema.market_new_observation_flag_names)
+        )
+        == 103,
+        "exact_25_generated_masks": len(schema.generated_mask_names) == 25,
+        "zero_split_crossings": window_integrity["split_crossings"] == 0,
+        "zero_embargo_endpoint_violations": window_integrity["embargo_endpoint_violations"] == 0,
+        "zero_duplicate_endpoints": window_integrity["duplicate_endpoints"] == 0,
+        "zero_shared_train_validation_windows": (
+            window_integrity["window_ids_shared_train_validation"] == 0
+        ),
+        "binary_masks": store.context_integrity["nonbinary_masks"] == 0,
+        "staleness_only_when_applicable": (
+            store.context_integrity["nonzero_staleness_when_not_applicable"] == 0
+        ),
+        "targets_absent_from_features": not any("target" in name for name in schema.feature_names),
+        "price_levels_absent_from_features": not any(
+            name.startswith(("price__", "benchmark_")) for name in schema.feature_names
+        ),
+        "outputs_ignored": all(_git_ignores(path) for path in output_paths),
+        "known_capex_gaps_visible": capex_audit
+        == {"CTRA": (5, "2016-12-31"), "D": (41, "2020-03-31")},
+    }
+    if not all(gates.values()):
+        raise DownstreamBuildError(f"computed downstream dataset gate failed: {gates}")
     quality = {
         "status": "DATASET_CERTIFIED",
         "test_status": "sealed_not_evaluated",
@@ -270,19 +516,33 @@ def build_downstream_dataset(
         },
         "window_contract": {"sessions": 60, "stride": 1, "padding": "none", "endpoint_valid": True},
         "upstream_invalid_target_rows_preserved": 720,
-        "schema_hash": schema.schema_hash,
+        "semantic_schema_hash": schema.semantic_schema_hash,
+        "schema_file_sha256": schema_file_sha256,
         "feature_count": schema.feature_count,
         "value_count": 28,
+        "context_channel_count": 103,
         "generated_mask_count": 25,
+        "channel_categories": _channel_categories(schema),
         "targets_in_features": 0,
         "price_levels_in_features": 0,
+        "window_overlap": window_integrity,
+        "context_integrity": store.context_integrity,
+        "fundamental_coverage_warning_threshold_events": int(
+            config["quality"]["fundamental_event_warning_threshold"]
+        ),
+        "fundamental_coverage_train_validation": coverage,
+        "fundamental_coverage_warnings": coverage_warnings,
+        "capex_coverage_warnings": capex_coverage_warnings,
+        "quality_gates": gates,
+        "provenance": provenance,
         "metadata": metadata,
     }
     manifest = {
         "status": "DATASET_CERTIFIED",
         "config": str(config_path.relative_to(PROJECT_ROOT)).replace("\\", "/"),
-        "config_hash": _file_hash(config_path),
-        "schema_hash": schema.schema_hash,
+        **provenance,
+        "semantic_schema_hash": schema.semantic_schema_hash,
+        "schema_file_sha256": schema_file_sha256,
         "inputs": {
             "panel": {"path": inputs["panel"], "sha256": _file_hash(panel_path)},
             "window_index": {"path": inputs["window_index"], "sha256": _file_hash(windows_path)},
@@ -294,40 +554,11 @@ def build_downstream_dataset(
         "allowed_splits": ["train", "validation"],
         "test_status": "sealed_not_evaluated",
     }
-    output_root = PROJECT_ROOT / config["outputs"]["root"]
     quality_path = output_root / config["outputs"]["dataset_quality"]
     manifest_path = output_root / config["outputs"]["dataset_manifest"]
-    if quality_path.exists() and manifest_path.exists():
-        previous_quality = json.loads(quality_path.read_text(encoding="utf-8"))
-        previous_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        same_contract = (
-            previous_quality.get("schema_hash") == schema.schema_hash
-            and previous_manifest.get("config_hash") == manifest["config_hash"]
-        )
-        if same_contract and previous_quality.get("status") == "CERTIFIED":
-            for key in (
-                "status",
-                "selected_models",
-                "candidate_rows",
-                "validation_prediction_rows",
-                "synthetic_adapter_smoke",
-                "run_directories",
-                "quality_gates",
-            ):
-                if key in previous_quality:
-                    quality[key] = previous_quality[key]
-            for key in (
-                "status",
-                "run_id",
-                "candidate_config_hash",
-                "run_directories",
-                "outputs",
-            ):
-                if key in previous_manifest:
-                    manifest[key] = previous_manifest[key]
-    write_json(output_root / config["schema"]["output"].split("/")[-1], schema.to_dict(), guard)
-    write_json(quality_path, quality, guard)
-    write_json(manifest_path, manifest, guard)
+    if persist:
+        write_json(quality_path, quality, guard)
+        write_json(manifest_path, manifest, guard)
     return store, quality, manifest
 
 
@@ -342,6 +573,13 @@ def run_downstream_selection(
     sectors = tuple(config["static_covariates"]["sectors"])
     summaries = prepare_summaries(store, tickers=tickers, sectors=sectors)
     run_id = f"phase11-real-only-{canonical_hash([config, candidates])[:12]}"
+    schema_path = (
+        PROJECT_ROOT / config["outputs"]["root"] / config["schema"]["output"].split("/")[-1]
+    )
+    schema_file_sha256 = _file_hash(schema_path)
+    provenance = _downstream_provenance(
+        config_path, PROJECT_ROOT / config["inputs"]["window_manifest"]
+    )
     selections = [
         select_task(
             task=task,
@@ -387,7 +625,9 @@ def run_downstream_selection(
             selection=item,
             config=config,
             candidates=candidates,
-            schema_hash=store.schema.schema_hash,
+            semantic_schema_hash=store.schema.semantic_schema_hash,
+            schema_file_sha256=schema_file_sha256,
+            provenance=provenance,
             predictions=predictions,
         )
         for item in selections
@@ -401,6 +641,7 @@ def run_downstream_selection(
             "synthetic_adapter_smoke": smoke["status"],
             "run_directories": run_directories,
             "quality_gates": {
+                **quality["quality_gates"],
                 "two_tasks": True,
                 "identical_candidate_set": True,
                 "independent_selection": True,
@@ -417,6 +658,7 @@ def run_downstream_selection(
     manifest["status"] = "CERTIFIED"
     manifest["run_id"] = run_id
     manifest["candidate_config_hash"] = _file_hash(candidates_path)
+    manifest.update(provenance)
     manifest["run_directories"] = run_directories
     manifest["outputs"] = {}
     for key in (
@@ -441,6 +683,6 @@ def run_downstream_selection(
 def validate_downstream_contract(
     config_path: Path = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
 ) -> dict[str, Any]:
-    store, quality, manifest = build_downstream_dataset(config_path)
+    store, quality, manifest = build_downstream_dataset(config_path, persist=False)
     smoke = _synthetic_smoke(store)
     return {"quality": quality, "manifest": manifest, "synthetic_smoke": smoke}
