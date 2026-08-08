@@ -74,6 +74,6 @@ def generator_batch() -> WindowBatch:
         panel,
         index,
         source_manifest_hash=source_hash,
-        calendar_id=CalendarId.XNYS,
+        calendar_id=CalendarId.CIVIL_DAILY,
         mode=GenerationMode.CAUSAL,
     )

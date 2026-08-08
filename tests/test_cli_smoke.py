@@ -314,7 +314,8 @@ def test_validate_generator_contract_uses_fixtures_only() -> None:
     payload = json.loads(result.output)
     assert payload["status"] == "CERTIFIED"
     assert payload["batch_shape"] == [2, 3, 28]
-    assert payload["generated_shape"] == [2, 2, 3, 28]
+    assert payload["generated_shape"] == [2, 2, 3, 25]
+    assert payload["input_feature_schema_hash"] != payload["generated_feature_schema_hash"]
 
 
 def test_validate_constraints_uses_data_independent_fixtures() -> None:

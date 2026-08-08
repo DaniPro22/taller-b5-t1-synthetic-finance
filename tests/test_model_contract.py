@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from synthfinance.constraints.registry import load_constraint_registry
 from synthfinance.data.schemas import SplitName
 from synthfinance.models.base import BaseSyntheticGenerator
 from synthfinance.models.contracts import (
@@ -23,6 +24,7 @@ from synthfinance.models.contracts import (
     assert_downstream_compatible,
     finalize_generated_batch,
 )
+from synthfinance.models.materialization import load_feature_schema
 from synthfinance.models.seeding import seed_matrix
 
 HASH = "0" * 64
@@ -41,14 +43,15 @@ def context(batch: WindowBatch, *, split: SplitName | None = None) -> RunContext
         data_manifest_hashes=(("panel", batch.source_manifest_hash),),
         transform_state_hash=HASH,
         constraint_registry_hash=HASH,
-        feature_schema_hash=batch.feature_schema_hash,
+        input_feature_schema_hash=batch.input_feature_schema_hash,
+        generated_feature_schema_hash=batch.generated_feature_schema_hash,
         run_dir=Path("artifacts/runs/contract-test/models/test_generator"),
     )
 
 
 class ContractGenerator(BaseSyntheticGenerator):
     generator_id = "test_generator"
-    contract_version = "1.0.0"
+    contract_version = "2.0.0"
 
     def _fit_impl(self, train_batch, validation_batch, context):  # type: ignore[no-untyped-def]
         return TrainingResult(
@@ -63,7 +66,8 @@ class ContractGenerator(BaseSyntheticGenerator):
             train_split_hash=train_batch.content_hash(),
             validation_split_hash=validation_batch.content_hash() if validation_batch else HASH,
             config_hash=context.config_hash,
-            feature_schema_hash=train_batch.feature_schema_hash,
+            input_feature_schema_hash=train_batch.input_feature_schema_hash,
+            generated_feature_schema_hash=train_batch.generated_feature_schema_hash,
             framework_metadata={"framework": "numpy"},
             duration_seconds=0.1,
         )
@@ -77,14 +81,20 @@ class ContractGenerator(BaseSyntheticGenerator):
             window_ids=batch.window_ids,
             num_samples=num_samples,
         )
-        samples = np.repeat(batch.values[None, ...], num_samples, axis=0).astype("float32")
+        generated_values = batch.values[:, :, batch.generated_feature_indices]
+        samples = np.repeat(generated_values[None, ...], num_samples, axis=0).astype("float32")
         return RawGeneratedBatch(
             generator_id=self.generator_id,
             run_id=context.run_id,
             raw_model_values=samples,
             sample_seeds=seeds,
-            feature_names=batch.feature_names,
-            feature_schema_hash=batch.feature_schema_hash,
+            input_feature_names=batch.input_feature_names,
+            conditioning_feature_names=batch.conditioning_feature_names,
+            generated_feature_names=batch.generated_feature_names,
+            input_feature_schema_hash=batch.input_feature_schema_hash,
+            generated_feature_schema_hash=batch.generated_feature_schema_hash,
+            generated_feature_indices=batch.generated_feature_indices,
+            input_feature_calendar_ids=batch.input_feature_calendar_ids,
             timestamps=batch.timestamps,
             window_ids=batch.window_ids,
             mode=batch.mode,
@@ -115,9 +125,16 @@ def test_window_batch_shape_dtypes_masks_and_order(generator_batch: WindowBatch)
     assert generator_batch.applicable_mask.dtype == np.dtype("int8")
     assert set(np.unique(generator_batch.observed_mask)) <= {0, 1}
     assert not generator_batch.values.flags.writeable
-    assert generator_batch.feature_names[0] == "macro_initial_jobless_claims__scaled"
-    assert all("target" not in name for name in generator_batch.feature_names)
-    assert all("adjclose" not in name.lower() for name in generator_batch.feature_names)
+    assert generator_batch.input_feature_names[0] == "macro_initial_jobless_claims__scaled"
+    assert len(generator_batch.input_feature_names) == 28
+    assert len(generator_batch.conditioning_feature_names) == 28
+    assert len(generator_batch.generated_feature_names) == 25
+    assert generator_batch.generated_feature_indices == tuple(range(25))
+    assert generator_batch.input_feature_calendar_ids[:25] == (CalendarId.CIVIL_DAILY,) * 25
+    assert generator_batch.input_feature_calendar_ids[25:] == (CalendarId.XNYS,) * 3
+    assert all("target" not in name for name in generator_batch.input_feature_names)
+    assert all("adjclose" not in name.lower() for name in generator_batch.input_feature_names)
+    assert not any(name.startswith("market_") for name in generator_batch.generated_feature_names)
 
 
 def test_window_batch_rejects_wrong_dtype_and_nonbinary(generator_batch: WindowBatch) -> None:
@@ -134,13 +151,19 @@ def test_timestamps_must_increase_and_calendar_is_explicit(generator_batch: Wind
     invalid[0, 1] = invalid[0, 0]
     with pytest.raises(ModelContractError, match="strictly increasing"):
         replace(generator_batch, timestamps=invalid)
-    assert generator_batch.calendar_id is CalendarId.XNYS
+    assert generator_batch.calendar_id is CalendarId.CIVIL_DAILY
 
 
 def test_raw_and_generated_batch_axes_are_distinct(generator_batch: WindowBatch) -> None:
     generator = ContractGenerator()
     raw = generator.sample_raw(generator_batch, 2, context(generator_batch))
-    assert raw.raw_model_values.shape == (2, 2, 3, 28)
+    assert raw.raw_model_values.shape == (2, 2, 3, 25)
+    assert raw.input_feature_names == generator_batch.input_feature_names
+    assert raw.conditioning_feature_names == generator_batch.conditioning_feature_names
+    assert raw.generated_feature_names == generator_batch.generated_feature_names
+    assert raw.input_feature_calendar_ids == generator_batch.input_feature_calendar_ids
+    with pytest.raises(ModelContractError, match="F_generated"):
+        replace(raw, raw_model_values=np.zeros((2, 2, 3, 28), dtype="float32"))
     assert not hasattr(raw, "quantiles")
     final: GeneratedBatch = finalize_generated_batch(
         raw,
@@ -154,7 +177,7 @@ def test_raw_and_generated_batch_axes_are_distinct(generator_batch: WindowBatch)
     )
     assert final.raw_model_values.dtype == np.dtype("float32")
     assert final.raw_original_values.dtype == np.dtype("float64")
-    assert final.projected_original_values.shape == raw.raw_model_values.shape
+    assert final.projected_original_values.shape == (2, 2, 3, 25)
 
 
 def test_fit_accepts_train_validation_and_rejects_test(generator_batch: WindowBatch) -> None:
@@ -176,3 +199,26 @@ def test_causal_future_anchor_and_bridge_downstream_are_blocked() -> None:
         )
     with pytest.raises(ModelContractError, match="forbidden for downstream"):
         assert_downstream_compatible(GenerationMode.BRIDGE)
+
+
+def test_generator_rejects_xnys_grid_for_civil_generated_trajectories(
+    generator_batch: WindowBatch,
+) -> None:
+    generator = ContractGenerator()
+    xnys = replace(generator_batch, calendar_id=CalendarId.XNYS)
+    with pytest.raises(ValueError, match="civil_daily"):
+        generator.sample_raw(xnys, 2, context(xnys))
+
+
+def test_generated_schema_matches_exact_constraint_domains_and_excludes_market() -> None:
+    feature_contract = load_feature_schema()
+    macro, fundamentals = load_constraint_registry()
+    expected = tuple(
+        [f"macro_{entry.variable_id}__scaled" for entry in macro.entries]
+        + [f"fundamental_{entry.variable_id}__scaled" for entry in fundamentals.entries]
+    )
+    assert len(macro.entries) == 15
+    assert len(fundamentals.entries) == 10
+    assert feature_contract.generated_feature_names == expected
+    assert feature_contract.generated_feature_indices == tuple(range(25))
+    assert not any(name.startswith("market_") for name in expected)

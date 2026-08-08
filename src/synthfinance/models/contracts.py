@@ -80,8 +80,13 @@ class WindowBatch:
     split: SplitName
     calendar_id: CalendarId
     mode: GenerationMode
-    feature_names: tuple[str, ...]
-    feature_schema_hash: str
+    input_feature_names: tuple[str, ...]
+    conditioning_feature_names: tuple[str, ...]
+    generated_feature_names: tuple[str, ...]
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
+    generated_feature_indices: tuple[int, ...]
+    input_feature_calendar_ids: tuple[CalendarId, ...]
     source_manifest_hash: str
     modality_indices: dict[str, tuple[int, ...]]
     lineage: tuple[dict[str, Any], ...]
@@ -106,8 +111,8 @@ class WindowBatch:
 
         if values.ndim != 3:
             raise ModelContractError("values must have canonical shape [B,T,F]")
-        batch, steps, features = values.shape
-        expected = (batch, steps, features)
+        batch, steps, input_features = values.shape
+        expected = (batch, steps, input_features)
         for field_name, array in (
             ("observed_mask", observed),
             ("applicable_mask", applicable),
@@ -130,11 +135,39 @@ class WindowBatch:
         _validate_binary(observed, "observed_mask")
         _validate_binary(applicable, "applicable_mask")
         _validate_binary(events, "event_flags")
-        if len(self.feature_names) != features or len(set(self.feature_names)) != features:
-            raise ModelContractError("feature_names must be unique and match axis F")
-        if feature_schema_hash(self.feature_names) != self.feature_schema_hash:
-            raise ModelContractError("feature order differs from feature_schema_hash")
-        _require_hash(self.feature_schema_hash, "feature_schema_hash")
+        if (
+            len(self.input_feature_names) != input_features
+            or len(set(self.input_feature_names)) != input_features
+        ):
+            raise ModelContractError("input_feature_names must be unique and match axis F_input")
+        if self.conditioning_feature_names != self.input_feature_names:
+            raise ModelContractError("conditioning_feature_names must match all delivered inputs")
+        if feature_schema_hash(self.input_feature_names) != self.input_feature_schema_hash:
+            raise ModelContractError("input feature order differs from its schema hash")
+        if feature_schema_hash(self.generated_feature_names) != self.generated_feature_schema_hash:
+            raise ModelContractError("generated feature order differs from its schema hash")
+        if len(self.generated_feature_names) != len(set(self.generated_feature_names)):
+            raise ModelContractError("generated_feature_names must be unique")
+        if any(index < 0 or index >= input_features for index in self.generated_feature_indices):
+            raise ModelContractError("generated_feature_indices contain an invalid input index")
+        if (
+            tuple(self.input_feature_names[index] for index in self.generated_feature_indices)
+            != self.generated_feature_names
+        ):
+            raise ModelContractError("generated_feature_indices do not map input to output order")
+        if len(self.generated_feature_names) != 25:
+            raise ModelContractError("generated feature axis must contain exactly 25 features")
+        if any(name.startswith("market_") for name in self.generated_feature_names):
+            raise ModelContractError("market returns are conditioning-only and cannot be generated")
+        if len(self.input_feature_calendar_ids) != input_features:
+            raise ModelContractError("input_feature_calendar_ids must match axis F_input")
+        if any(
+            self.input_feature_calendar_ids[index] is not CalendarId.CIVIL_DAILY
+            for index in self.generated_feature_indices
+        ):
+            raise ModelContractError("all generated features must originate on civil_daily")
+        _require_hash(self.input_feature_schema_hash, "input_feature_schema_hash")
+        _require_hash(self.generated_feature_schema_hash, "generated_feature_schema_hash")
         _require_hash(self.source_manifest_hash, "source_manifest_hash")
         for field_name, items in (
             ("window_ids", self.window_ids),
@@ -150,13 +183,14 @@ class WindowBatch:
         for modality, indices in self.modality_indices.items():
             if modality not in {"macro", "fundamentals", "market"}:
                 raise ModelContractError(f"unknown modality: {modality}")
-            if any(index < 0 or index >= features for index in indices):
+            if any(index < 0 or index >= input_features for index in indices):
                 raise ModelContractError(f"modality {modality} contains an invalid feature index")
             covered.extend(indices)
-        if sorted(covered) != list(range(features)) or len(set(covered)) != features:
+        if sorted(covered) != list(range(input_features)) or len(set(covered)) != input_features:
             raise ModelContractError("modality_indices must partition the feature axis exactly")
         if any(
-            "target" in name.lower() or "adjclose" in name.lower() for name in self.feature_names
+            "target" in name.lower() or "adjclose" in name.lower()
+            for name in self.input_feature_names
         ):
             raise ModelContractError("labels, targets and adjusted price levels are forbidden")
 
@@ -174,7 +208,7 @@ class WindowBatch:
             "applicable_mask": self.applicable_mask[:, :, indices],
             "staleness": self.staleness[:, :, indices],
             "event_flags": self.event_flags[:, :, indices],
-            "feature_names": tuple(self.feature_names[index] for index in indices),
+            "feature_names": tuple(self.input_feature_names[index] for index in indices),
         }
 
     def content_hash(self) -> str:
@@ -195,8 +229,15 @@ class WindowBatch:
             "split": self.split.value,
             "calendar_id": self.calendar_id.value,
             "mode": self.mode.value,
-            "feature_names": self.feature_names,
-            "feature_schema_hash": self.feature_schema_hash,
+            "input_feature_names": self.input_feature_names,
+            "conditioning_feature_names": self.conditioning_feature_names,
+            "generated_feature_names": self.generated_feature_names,
+            "input_feature_schema_hash": self.input_feature_schema_hash,
+            "generated_feature_schema_hash": self.generated_feature_schema_hash,
+            "generated_feature_indices": self.generated_feature_indices,
+            "input_feature_calendar_ids": tuple(
+                calendar.value for calendar in self.input_feature_calendar_ids
+            ),
             "source_manifest_hash": self.source_manifest_hash,
         }
         digest.update(json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode())
@@ -205,14 +246,19 @@ class WindowBatch:
 
 @dataclass(frozen=True)
 class RawGeneratedBatch:
-    """Raw model samples with canonical axes ``[S,B,T,F]`` and no constraints."""
+    """Raw samples with axes ``[S,B,T,F_generated]`` and no constraints."""
 
     generator_id: str
     run_id: str
     raw_model_values: np.ndarray
     sample_seeds: np.ndarray
-    feature_names: tuple[str, ...]
-    feature_schema_hash: str
+    input_feature_names: tuple[str, ...]
+    conditioning_feature_names: tuple[str, ...]
+    generated_feature_names: tuple[str, ...]
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
+    generated_feature_indices: tuple[int, ...]
+    input_feature_calendar_ids: tuple[CalendarId, ...]
     timestamps: np.ndarray
     window_ids: tuple[str, ...]
     mode: GenerationMode
@@ -232,8 +278,8 @@ class RawGeneratedBatch:
         object.__setattr__(self, "sample_seeds", seeds)
         object.__setattr__(self, "timestamps", timestamps)
         if raw.ndim != 4:
-            raise ModelContractError("raw_model_values must have shape [S,B,T,F]")
-        samples, batch, steps, features = raw.shape
+            raise ModelContractError("raw_model_values must have shape [S,B,T,F_generated]")
+        samples, batch, steps, generated_features = raw.shape
         if samples < 1:
             raise ModelContractError("at least one generated sample is required")
         if seeds.shape != (samples, batch):
@@ -242,11 +288,27 @@ class RawGeneratedBatch:
             raise ModelContractError("generated timestamps must have shape [B,T]")
         if len(self.window_ids) != batch or len(self.lineage) != samples:
             raise ModelContractError("generated metadata axes do not match S and B")
-        if len(self.feature_names) != features:
-            raise ModelContractError("generated feature_names do not match axis F")
-        if feature_schema_hash(self.feature_names) != self.feature_schema_hash:
-            raise ModelContractError("generated feature order differs from schema hash")
-        _require_hash(self.feature_schema_hash, "feature_schema_hash")
+        if len(self.generated_feature_names) != generated_features:
+            raise ModelContractError("generated_feature_names do not match axis F_generated")
+        if self.conditioning_feature_names != self.input_feature_names:
+            raise ModelContractError("conditioning feature order differs from model inputs")
+        if (
+            tuple(self.input_feature_names[index] for index in self.generated_feature_indices)
+            != self.generated_feature_names
+        ):
+            raise ModelContractError("generated indices do not map input to output order")
+        if feature_schema_hash(self.input_feature_names) != self.input_feature_schema_hash:
+            raise ModelContractError("raw output input schema hash is incompatible")
+        if feature_schema_hash(self.generated_feature_names) != self.generated_feature_schema_hash:
+            raise ModelContractError("raw output generated schema hash is incompatible")
+        if any(name.startswith("market_") for name in self.generated_feature_names):
+            raise ModelContractError("market returns cannot appear in generated output")
+        if len(self.input_feature_calendar_ids) != len(self.input_feature_names):
+            raise ModelContractError("raw input feature calendars do not match input features")
+        if self.calendar_id is not CalendarId.CIVIL_DAILY:
+            raise ModelContractError("generated trajectories must use civil_daily")
+        _require_hash(self.input_feature_schema_hash, "input_feature_schema_hash")
+        _require_hash(self.generated_feature_schema_hash, "generated_feature_schema_hash")
         _require_hash(self.source_manifest_hash, "source_manifest_hash")
         if not ID_PATTERN.fullmatch(self.generator_id) or not ID_PATTERN.fullmatch(self.run_id):
             raise ModelContractError("generator_id and run_id must be portable identifiers")
@@ -266,8 +328,13 @@ class GeneratedBatch:
     constraint_spec_hash: str
     transform_state_hash: str
     sample_seeds: np.ndarray
-    feature_names: tuple[str, ...]
-    feature_schema_hash: str
+    input_feature_names: tuple[str, ...]
+    conditioning_feature_names: tuple[str, ...]
+    generated_feature_names: tuple[str, ...]
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
+    generated_feature_indices: tuple[int, ...]
+    input_feature_calendar_ids: tuple[CalendarId, ...]
     timestamps: np.ndarray
     window_ids: tuple[str, ...]
     mode: GenerationMode
@@ -302,22 +369,36 @@ class GeneratedBatch:
         object.__setattr__(self, "timestamps", timestamps)
         shape = raw_model.shape
         if raw_model.ndim != 4 or raw_original.shape != shape or projected_original.shape != shape:
-            raise ModelContractError("all generated representations must share [S,B,T,F]")
+            raise ModelContractError("all generated representations must share [S,B,T,F_generated]")
         if projected_model is not None and projected_model.shape != shape:
-            raise ModelContractError("projected_model_values must share [S,B,T,F]")
-        samples, batch, steps, features = shape
+            raise ModelContractError("projected_model_values must share [S,B,T,F_generated]")
+        samples, batch, steps, generated_features = shape
         if seeds.shape != (samples, batch) or timestamps.shape != (batch, steps):
             raise ModelContractError("generated seeds or timestamps have incompatible axes")
-        if len(self.feature_names) != features or len(self.window_ids) != batch:
+        if len(self.generated_feature_names) != generated_features or len(self.window_ids) != batch:
             raise ModelContractError("generated feature/window metadata has incompatible axes")
         if len(self.projection_metadata) != samples or len(self.lineage) != samples:
             raise ModelContractError("projection metadata and lineage require one entry per sample")
-        if feature_schema_hash(self.feature_names) != self.feature_schema_hash:
+        if feature_schema_hash(self.generated_feature_names) != self.generated_feature_schema_hash:
             raise ModelContractError("final generated feature order differs from schema hash")
+        if feature_schema_hash(self.input_feature_names) != self.input_feature_schema_hash:
+            raise ModelContractError("final input feature order differs from schema hash")
+        if self.conditioning_feature_names != self.input_feature_names:
+            raise ModelContractError("final conditioning feature order differs from inputs")
+        if (
+            tuple(self.input_feature_names[index] for index in self.generated_feature_indices)
+            != self.generated_feature_names
+        ):
+            raise ModelContractError("final generated indices do not map input to output")
+        if len(self.input_feature_calendar_ids) != len(self.input_feature_names):
+            raise ModelContractError("final input feature calendars do not match inputs")
+        if self.calendar_id is not CalendarId.CIVIL_DAILY:
+            raise ModelContractError("final generated trajectories must use civil_daily")
         for field_name, value in (
             ("constraint_spec_hash", self.constraint_spec_hash),
             ("transform_state_hash", self.transform_state_hash),
-            ("feature_schema_hash", self.feature_schema_hash),
+            ("input_feature_schema_hash", self.input_feature_schema_hash),
+            ("generated_feature_schema_hash", self.generated_feature_schema_hash),
         ):
             _require_hash(value, field_name)
 
@@ -334,7 +415,8 @@ class RunContext:
     data_manifest_hashes: tuple[tuple[str, str], ...]
     transform_state_hash: str
     constraint_registry_hash: str
-    feature_schema_hash: str
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
     run_dir: Path
     as_of_timestamp: datetime | None = None
 
@@ -347,7 +429,8 @@ class RunContext:
             ("config_hash", self.config_hash),
             ("transform_state_hash", self.transform_state_hash),
             ("constraint_registry_hash", self.constraint_registry_hash),
-            ("feature_schema_hash", self.feature_schema_hash),
+            ("input_feature_schema_hash", self.input_feature_schema_hash),
+            ("generated_feature_schema_hash", self.generated_feature_schema_hash),
         ):
             _require_hash(value, field_name)
         for name, value in self.data_manifest_hashes:
@@ -377,7 +460,8 @@ class TrainingResult:
     train_split_hash: str
     validation_split_hash: str
     config_hash: str
-    feature_schema_hash: str
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
     framework_metadata: dict[str, str]
     duration_seconds: float
 
@@ -392,13 +476,24 @@ class TrainingResult:
             ("train_split_hash", self.train_split_hash),
             ("validation_split_hash", self.validation_split_hash),
             ("config_hash", self.config_hash),
-            ("feature_schema_hash", self.feature_schema_hash),
+            ("input_feature_schema_hash", self.input_feature_schema_hash),
+            ("generated_feature_schema_hash", self.generated_feature_schema_hash),
         ):
             _require_hash(value, field_name)
 
 
 def assert_batches_compatible(left: WindowBatch, right: WindowBatch) -> None:
-    fields = ("feature_names", "feature_schema_hash", "calendar_id", "mode")
+    fields = (
+        "input_feature_names",
+        "conditioning_feature_names",
+        "generated_feature_names",
+        "input_feature_schema_hash",
+        "generated_feature_schema_hash",
+        "generated_feature_indices",
+        "input_feature_calendar_ids",
+        "calendar_id",
+        "mode",
+    )
     for field_name in fields:
         if getattr(left, field_name) != getattr(right, field_name):
             raise ModelContractError(f"batches differ in {field_name}")
@@ -444,8 +539,13 @@ def finalize_generated_batch(
         constraint_spec_hash=constraint_spec_hash,
         transform_state_hash=transform_state_hash,
         sample_seeds=raw.sample_seeds,
-        feature_names=raw.feature_names,
-        feature_schema_hash=raw.feature_schema_hash,
+        input_feature_names=raw.input_feature_names,
+        conditioning_feature_names=raw.conditioning_feature_names,
+        generated_feature_names=raw.generated_feature_names,
+        input_feature_schema_hash=raw.input_feature_schema_hash,
+        generated_feature_schema_hash=raw.generated_feature_schema_hash,
+        generated_feature_indices=raw.generated_feature_indices,
+        input_feature_calendar_ids=raw.input_feature_calendar_ids,
         timestamps=raw.timestamps,
         window_ids=raw.window_ids,
         mode=raw.mode,

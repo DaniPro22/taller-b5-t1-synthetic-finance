@@ -37,13 +37,14 @@ class CheckpointProbe:
             checkpoint_dir=checkpoint_dir,
             payload_paths=(payload,),
             metadata={
-                "contract_version": "1.0.0",
+                "contract_version": "2.0.0",
                 "generator_id": "checkpoint_probe",
                 "implementation_version": "test-1",
                 "framework": "numpy",
                 "framework_version": np.__version__,
                 "config_hash": HASH,
-                "feature_schema_hash": HASH,
+                "input_feature_schema_hash": HASH,
+                "generated_feature_schema_hash": HASH,
                 "transform_state_hash": HASH,
                 "constraint_registry_hash": HASH,
                 "train_split_hash": HASH,
@@ -60,8 +61,9 @@ class CheckpointProbe:
         load_manifest(
             checkpoint_dir,
             expected_generator_id="checkpoint_probe",
-            expected_contract_version="1.0.0",
-            expected_feature_schema_hash=HASH,
+            expected_contract_version="2.0.0",
+            expected_input_feature_schema_hash=HASH,
+            expected_generated_feature_schema_hash=HASH,
         )
         with np.load(checkpoint_dir / "weights.npz", allow_pickle=False) as payload:
             return cls(payload["weights"])
@@ -81,8 +83,8 @@ def test_checkpoint_rejects_schema_mismatch_and_corrupt_hash(tmp_path: Path) -> 
     run = Path("artifacts/runs/test-run/models/checkpoint_probe")
     checkpoint = checkpoint_directory(run, "best", project_root=tmp_path)
     CheckpointProbe(np.array([1.0], dtype="float32")).save(checkpoint)
-    with pytest.raises(CheckpointError, match="feature_schema_hash"):
-        load_manifest(checkpoint, expected_feature_schema_hash="2" * 64)
+    with pytest.raises(CheckpointError, match="generated_feature_schema_hash"):
+        load_manifest(checkpoint, expected_generated_feature_schema_hash="2" * 64)
     (checkpoint / "weights.npz").write_bytes(b"corrupt")
     with pytest.raises(CheckpointError, match="corrupt"):
         load_manifest(checkpoint)
@@ -122,7 +124,8 @@ def test_run_skeleton_is_portable_and_rejects_secrets(tmp_path: Path) -> None:
         data_manifest_hashes=(("panel", HASH),),
         transform_state_hash=HASH,
         constraint_registry_hash=HASH,
-        feature_schema_hash=HASH,
+        input_feature_schema_hash=HASH,
+        generated_feature_schema_hash=HASH,
         run_dir=Path("artifacts/runs/test-run/models/generator_a"),
     )
     run_dir = initialize_run_directory(context, {"learning_rate": 0.01}, project_root=tmp_path)

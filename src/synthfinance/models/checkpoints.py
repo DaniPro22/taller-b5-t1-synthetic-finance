@@ -49,7 +49,8 @@ class CheckpointManifest(BaseModel):
     framework: str
     framework_version: str
     config_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-    feature_schema_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    input_feature_schema_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    generated_feature_schema_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     transform_state_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     constraint_registry_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     train_split_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -148,7 +149,8 @@ def initialize_run_directory(
         "data_manifest_hashes": dict(context.data_manifest_hashes),
         "transform_state_hash": context.transform_state_hash,
         "constraint_registry_hash": context.constraint_registry_hash,
-        "feature_schema_hash": context.feature_schema_hash,
+        "input_feature_schema_hash": context.input_feature_schema_hash,
+        "generated_feature_schema_hash": context.generated_feature_schema_hash,
         "as_of_timestamp": (
             context.as_of_timestamp.isoformat() if context.as_of_timestamp else None
         ),
@@ -231,7 +233,8 @@ def load_manifest(
     *,
     expected_generator_id: str | None = None,
     expected_contract_version: str | None = None,
-    expected_feature_schema_hash: str | None = None,
+    expected_input_feature_schema_hash: str | None = None,
+    expected_generated_feature_schema_hash: str | None = None,
 ) -> CheckpointManifest:
     path = checkpoint_dir / CHECKPOINT_MANIFEST_NAME
     if not path.is_file():
@@ -243,7 +246,8 @@ def load_manifest(
     expected = (
         ("generator_id", expected_generator_id),
         ("contract_version", expected_contract_version),
-        ("feature_schema_hash", expected_feature_schema_hash),
+        ("input_feature_schema_hash", expected_input_feature_schema_hash),
+        ("generated_feature_schema_hash", expected_generated_feature_schema_hash),
     )
     for field_name, value in expected:
         if value is not None and getattr(manifest, field_name) != value:

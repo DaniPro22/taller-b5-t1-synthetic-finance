@@ -4,7 +4,7 @@
 
 La Fase 9 congela el límite entre datos comunes y cuatro implementaciones
 futuras. No asigna arquitecturas, no entrena modelos y no persiste muestras
-sintéticas productivas. El contrato `1.0.0` depende de NumPy y tipos estándar;
+sintéticas productivas. El contrato `2.0.0` depende de NumPy y tipos estándar;
 PyTorch, TensorFlow y JAX no son dependencias comunes.
 
 Los slots son exactamente `generator_a`, `generator_b`, `generator_c` y
@@ -19,7 +19,7 @@ Fase 7. Interpreta `source_row` mediante el orden canónico estable
 ticker, split, longitud y features. No regenera índices, imputa, interpola ni
 carga test durante fit.
 
-El orden inmutable tiene 28 features —15 macro, diez fundamentales y tres
+El input inmutable tiene 28 features —15 macro, diez fundamentales y tres
 retornos— y hash:
 
 ```text
@@ -28,6 +28,16 @@ retornos— y hash:
 
 Identificadores, labels, targets, lineage, quality y niveles raw/adjusted de
 precio están excluidos.
+
+Las 25 features generadas son las primeras 25 del input —15 macro y diez
+fundamentales—, con hash:
+
+```text
+8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6
+```
+
+Los tres retornos de mercado son conditioning-only. `F_output` no tiene que
+ser igual a `F_input`.
 
 ## WindowBatch
 
@@ -45,13 +55,17 @@ Ejes canónicos `[B,T,F]`:
 | `split` | escalar | un solo split |
 | `calendar_id` | escalar | `civil_daily` o `XNYS` |
 | `mode` | escalar | causal o bridge |
-| `feature_names` | longitud F | orden inmutable |
+| `input_feature_names` | 28 | orden del tensor de entrada |
+| `conditioning_feature_names` | 28 | canales entregados al modelo |
+| `generated_feature_names` | 25 | macro y fundamentales exclusivamente |
+| `generated_feature_indices` | 25 | mapping determinista input→output |
+| hashes de input/output | SHA-256 | órdenes certificados por separado |
 | hashes y lineage | metadata | schema y fuente auditables |
 
 ## Salidas
 
 `RawGeneratedBatch` es la única salida propia del modelo. Contiene
-`raw_model_values [S,B,T,F] float32`, `sample_seeds [S,B] uint64`, features,
+`raw_model_values [S,B,T,25] float32`, `sample_seeds [S,B] uint64`, features,
 timestamps, ventanas, modo, calendario, hashes y lineage. No exige cuantiles.
 
 La capa común crea `GeneratedBatch`, que distingue:
@@ -71,11 +85,16 @@ constraints por su cuenta.
 `bridge_reconstruction` admite extremos conocidos solo para evaluación
 retrospectiva.
 
-Cada batch declara un solo calendario. Las trayectorias latentes macro y
-fundamentales usan `civil_daily`; mercado y decisiones usan `XNYS`. La
-alineación común es as-of hacia atrás. El artifact productivo de Fase 7 es
-XNYS; la materialización civil completa queda pendiente y aquí solo se
-certifica el contrato con fixtures, sin inventar datos.
+La rejilla generativa es siempre `civil_daily`. Las 25 variables generadas
+pertenecen a esa rejilla. Los tres retornos proceden de XNYS y se incorporan al
+conditioning civil exclusivamente con `align_market_to_civil`, un as-of hacia
+atrás. En una fecha no bursátil puede conservarse el último retorno conocido
+como contexto causal, pero `market_observed_on_civil_timestamp=0`: no se crea
+un nuevo retorno de fin de semana o festivo. El batch mantiene una sola rejilla
+y declara el calendario fuente por feature.
+
+El artifact productivo de Fase 7 sigue en XNYS. La materialización civil
+completa queda diferida; contrato, utilidad y fixtures sí quedan certificados.
 
 ## Seeds
 
@@ -117,3 +136,21 @@ python -m synthfinance.cli validate-generator-contract
 
 Usa fixtures y un probe NumPy determinista. Solo produce metadatos ignorados en
 `data/processed/models/interface/`; no entrena ni conserva muestras sintéticas.
+
+## Auditoría contractual previa a PR
+
+La auditoría corrigió el contrato inicial `1.0.0`, que imponía por error
+`F_output == F_input`. La versión `2.0.0` certifica:
+
+- `F_input=28` y `F_generated=25`;
+- tres retornos de mercado exclusivamente como conditioning;
+- 15 constraints macro + diez fundamentales + cero de mercado;
+- smoke `[2,3,28] → [2,2,3,25]`;
+- hashes separados de input y output;
+- rejilla generativa civil y alineación causal XNYS→civil.
+
+La instalación desde cero con Python 3.11 y `requirements-lock.txt` resolvió
+`numpy==2.4.6`, instaló el paquete editable con `--no-deps` y cargó el contrato
+2.0.0 con cuatro slots. El lock ya contenía exactamente esa versión y no
+necesitó cambios. En Windows debe usarse una ruta de venv suficientemente corta
+para evitar el límite de paths de headers de NumPy.

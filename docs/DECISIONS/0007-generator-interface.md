@@ -24,14 +24,16 @@ sus fixtures sin inventar datos ni reabrir Fase 7.
    NumPy, dataclasses/Pydantic y paths portables.
 2. Los cuatro IDs son `generator_a`, `generator_b`, `generator_c` y
    `generator_d`; permanecen neutrales y en estado `stub`.
-3. `WindowBatch` usa ejes `[B,T,F]`; `RawGeneratedBatch` y `GeneratedBatch`
-   usan `[S,B,T,F]`. Los valores model-ready son `float32`, las unidades
+3. `WindowBatch` usa ejes `[B,T,F_input]`; `RawGeneratedBatch` y
+   `GeneratedBatch` usan `[S,B,T,F_generated]`. Los valores model-ready son `float32`, las unidades
    originales proyectadas son `float64` y las máscaras/flags son `int8`.
-4. El orden de 28 features se toma de `model_value_columns`, se congela en
-   configuración y se valida mediante SHA-256. Targets, labels, identifiers,
-   lineage, quality y niveles de precio quedan fuera.
-5. El materializador común consume el panel transformado y los índices de
-   Fase 7; no ordena, imputa, interpola ni reconstruye ventanas por su cuenta.
+4. `F_input=28`: 25 macro/fundamentales más tres retornos de mercado causales.
+   `F_generated=25`: solo 15 macro y diez fundamentales. Los retornos propios,
+   sectoriales y SPY son conditioning-only, nunca output sintético ni objeto de
+   constraints económicos. Ambos órdenes se congelan con hashes distintos.
+5. El materializador común consume panel e índices de Fase 7 e interpreta
+   `source_row` con su orden canónico estable `(ticker, decision_date)`; no
+   imputa, interpola ni reconstruye ventanas por su cuenta.
 6. Cada batch declara exactamente un calendario (`civil_daily` o `XNYS`) y un
    modo (`causal_nowcast` o `bridge_reconstruction`). Ambos forman parte de
    hashes y lineage.
@@ -78,3 +80,16 @@ sus fixtures sin inventar datos ni reabrir Fase 7.
 La ADR queda **Accepted** tras certificar materialización, schemas, registry,
 stubs, seeds, checkpoints y smoke tests sin modificar las decisiones aceptadas
 de Fases 7–8.
+
+## Corrección contractual previa a PR
+
+La auditoría previa a la PR detectó que la primera implementación exigía
+erróneamente `F_output == F_input == 28`. La corrección cambia campos públicos,
+shapes y hashes; por tanto, el contrato se incrementa de `1.0.0` a `2.0.0`.
+
+La versión 2.0.0 declara `input_feature_names`,
+`conditioning_feature_names`, `generated_feature_names`, hashes separados e
+índices de generación. La rejilla de salida generada es `civil_daily`. Los tres
+retornos proceden de XNYS y solo pueden entrar al conditioning civil mediante
+alineación as-of hacia atrás, manteniendo `observed_mask=0` en fines de semana
+y festivos para no inventar nuevos retornos.

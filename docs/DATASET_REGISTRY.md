@@ -30,9 +30,9 @@
 | Resultados de fixtures de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/projection_fixture_results.parquet` | registries congelados + fixtures | 15 escenarios; 15 passed | Fase 8 cerrada por PR #10 |
 | Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | Fase 8 cerrada |
 | Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | Consumir desde interfaz común |
-| Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 1.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
+| Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
 | Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Preparado para revisión PR |
-| Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,28]` | No es dato sintético productivo |
+| Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,25]` | No es dato sintético productivo |
 
 ## Garantías vigentes
 

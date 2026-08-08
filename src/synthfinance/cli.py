@@ -127,7 +127,8 @@ def validate_generator_contract_command(
         "contract_version": result["quality"]["contract_version"],
         "batch_shape": result["smoke"]["batch_shape"],
         "generated_shape": result["smoke"]["generated_shape"],
-        "feature_schema_hash": result["smoke"]["feature_schema_hash"],
+        "input_feature_schema_hash": result["smoke"]["input_feature_schema_hash"],
+        "generated_feature_schema_hash": result["smoke"]["generated_feature_schema_hash"],
     }
     if json_output:
         typer.echo(json.dumps(payload, indent=2, sort_keys=True))

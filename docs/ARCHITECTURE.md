@@ -105,12 +105,12 @@ un diagnóstico no entrenable que nunca modifica magnitudes.
 capa común de Fase 8:
 
 ```text
-panel transformado + índice ──> materializador ──> WindowBatch [B,T,F]
+panel transformado + índice ──> materializador ──> WindowBatch [B,T,28]
                                                    │
                                             generador (raw only)
                                                    │
                                                    ▼
-                                      RawGeneratedBatch [S,B,T,F]
+                                      RawGeneratedBatch [S,B,T,25]
                                                    │
                                 inverse transform + constraints
                                                    ▼

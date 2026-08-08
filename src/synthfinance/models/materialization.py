@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -29,18 +30,28 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def load_feature_schema(
-    path: Path = DEFAULT_MODEL_CONTRACT_PATH,
-) -> tuple[tuple[str, ...], dict[str, tuple[int, ...]], str]:
+@dataclass(frozen=True)
+class FeatureContract:
+    input_feature_names: tuple[str, ...]
+    conditioning_feature_names: tuple[str, ...]
+    generated_feature_names: tuple[str, ...]
+    input_feature_schema_hash: str
+    generated_feature_schema_hash: str
+    generated_feature_indices: tuple[int, ...]
+    input_feature_calendar_ids: tuple[CalendarId, ...]
+    modality_indices: dict[str, tuple[int, ...]]
+
+
+def load_feature_schema(path: Path = DEFAULT_MODEL_CONTRACT_PATH) -> FeatureContract:
     payload = yaml.safe_load(path.read_text(encoding="utf-8"))
-    schema = payload.get("feature_schema", {})
-    entries = schema.get("features", [])
+    input_schema = payload.get("input_feature_schema", {})
+    entries = input_schema.get("features", [])
     names = tuple(str(entry["name"]) for entry in entries)
     if not names or len(names) != len(set(names)):
         raise ModelContractError("configured feature order is empty or duplicated")
     digest = feature_schema_hash(names)
-    if digest != schema.get("hash"):
-        raise ModelContractError("configured feature schema hash is invalid")
+    if digest != input_schema.get("hash"):
+        raise ModelContractError("configured input feature schema hash is invalid")
     modalities = {
         modality: tuple(
             index for index, entry in enumerate(entries) if entry.get("modality") == modality
@@ -49,7 +60,40 @@ def load_feature_schema(
     }
     if sum(len(indices) for indices in modalities.values()) != len(names):
         raise ModelContractError("every feature needs one supported modality")
-    return names, modalities, digest
+    conditioning = tuple(
+        str(name)
+        for name in payload.get("conditioning_feature_schema", {}).get("feature_names", [])
+    )
+    generated_schema = payload.get("generated_feature_schema", {})
+    generated = tuple(str(name) for name in generated_schema.get("feature_names", []))
+    generated_indices = tuple(
+        int(index) for index in generated_schema.get("generated_feature_indices", [])
+    )
+    generated_hash = feature_schema_hash(generated)
+    if conditioning != names:
+        raise ModelContractError("conditioning feature order must match all model inputs")
+    if feature_schema_hash(conditioning) != payload["conditioning_feature_schema"].get("hash"):
+        raise ModelContractError("configured conditioning feature schema hash is invalid")
+    if generated_hash != generated_schema.get("hash"):
+        raise ModelContractError("configured generated feature schema hash is invalid")
+    if tuple(names[index] for index in generated_indices) != generated:
+        raise ModelContractError("generated feature indices do not map input order to output order")
+    if len(generated) != 25 or any(name.startswith("market_") for name in generated):
+        raise ModelContractError("generated schema must contain only 15 macro and 10 fundamentals")
+    source_calendars = payload.get("conditioning_feature_schema", {}).get(
+        "source_calendar_by_modality", {}
+    )
+    input_calendars = tuple(CalendarId(source_calendars[entry["modality"]]) for entry in entries)
+    return FeatureContract(
+        input_feature_names=names,
+        conditioning_feature_names=conditioning,
+        generated_feature_names=generated,
+        input_feature_schema_hash=digest,
+        generated_feature_schema_hash=generated_hash,
+        generated_feature_indices=generated_indices,
+        input_feature_calendar_ids=input_calendars,
+        modality_indices=modalities,
+    )
 
 
 def _source_column(feature: str, suffix: str) -> str:
@@ -109,7 +153,8 @@ def materialize_windows(
 ) -> WindowBatch:
     """Materialize existing row indices without rebuilding or sorting Phase 7 data."""
 
-    features, modalities, schema_hash = load_feature_schema(contract_path)
+    feature_contract = load_feature_schema(contract_path)
+    features = feature_contract.input_feature_names
     required_panel = {"ticker", "sector", "split", "decision_date", *features}
     required_index = {
         "window_id",
@@ -225,10 +270,15 @@ def materialize_windows(
         split=split,
         calendar_id=calendar_id,
         mode=mode,
-        feature_names=features,
-        feature_schema_hash=schema_hash,
+        input_feature_names=features,
+        conditioning_feature_names=feature_contract.conditioning_feature_names,
+        generated_feature_names=feature_contract.generated_feature_names,
+        input_feature_schema_hash=feature_contract.input_feature_schema_hash,
+        generated_feature_schema_hash=feature_contract.generated_feature_schema_hash,
+        generated_feature_indices=feature_contract.generated_feature_indices,
+        input_feature_calendar_ids=feature_contract.input_feature_calendar_ids,
         source_manifest_hash=source_manifest_hash,
-        modality_indices=modalities,
+        modality_indices=feature_contract.modality_indices,
         lineage=tuple(lineage),
     )
 
@@ -258,4 +308,35 @@ def align_civil_to_market(
     known = result[timestamp_column].notna()
     if (result.loc[known, timestamp_column] > result.loc[known, "market_timestamp"]).any():
         raise ModelContractError("civil-to-market alignment introduced a future value")
+    return result.drop(columns="_order").reset_index(drop=True)
+
+
+def align_market_to_civil(
+    market: pd.DataFrame,
+    civil_timestamps: pd.Series,
+    *,
+    timestamp_column: str = "market_timestamp",
+) -> pd.DataFrame:
+    """Align sparse XNYS context backward onto civil time without inventing returns."""
+
+    if timestamp_column not in market:
+        raise ModelContractError(f"market frame lacks {timestamp_column}")
+    left = pd.DataFrame({"civil_timestamp": pd.to_datetime(civil_timestamps, utc=True)})
+    left["_order"] = range(len(left))
+    right = market.copy()
+    right[timestamp_column] = pd.to_datetime(right[timestamp_column], utc=True)
+    result = pd.merge_asof(
+        left.sort_values("civil_timestamp"),
+        right.sort_values(timestamp_column),
+        left_on="civil_timestamp",
+        right_on=timestamp_column,
+        direction="backward",
+        allow_exact_matches=True,
+    ).sort_values("_order")
+    known = result[timestamp_column].notna()
+    if (result.loc[known, timestamp_column] > result.loc[known, "civil_timestamp"]).any():
+        raise ModelContractError("market-to-civil alignment introduced a future return")
+    result["market_observed_on_civil_timestamp"] = (
+        result[timestamp_column] == result["civil_timestamp"]
+    ).astype("int8")
     return result.drop(columns="_order").reset_index(drop=True)

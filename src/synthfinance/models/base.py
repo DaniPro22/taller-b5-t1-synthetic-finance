@@ -8,6 +8,7 @@ from typing import Any
 
 from synthfinance.data.schemas import SplitName
 from synthfinance.models.contracts import (
+    CalendarId,
     RawGeneratedBatch,
     RunContext,
     TrainingResult,
@@ -54,23 +55,40 @@ class BaseSyntheticGenerator(ABC):
             raise RuntimeError("generator modified the immutable conditioning batch")
         if result.generator_id != self.generator_id:
             raise ValueError("raw output generator_id differs from implementation")
-        if result.feature_names != conditioning_batch.feature_names:
-            raise ValueError("generator silently reordered features")
-        if result.feature_schema_hash != conditioning_batch.feature_schema_hash:
-            raise ValueError("generator output schema hash differs from conditioning")
-        if result.raw_model_values.shape[1:] != conditioning_batch.values.shape:
-            raise ValueError("generator raw output does not preserve [B,T,F]")
+        if result.input_feature_names != conditioning_batch.input_feature_names:
+            raise ValueError("generator silently changed input feature order")
+        if result.conditioning_feature_names != conditioning_batch.conditioning_feature_names:
+            raise ValueError("generator silently changed conditioning feature order")
+        if result.generated_feature_names != conditioning_batch.generated_feature_names:
+            raise ValueError("generator silently changed generated feature order")
+        if result.input_feature_calendar_ids != conditioning_batch.input_feature_calendar_ids:
+            raise ValueError("generator silently changed feature source calendars")
+        if result.input_feature_schema_hash != conditioning_batch.input_feature_schema_hash:
+            raise ValueError("generator output input schema hash differs from conditioning")
+        if result.generated_feature_schema_hash != conditioning_batch.generated_feature_schema_hash:
+            raise ValueError("generator output generated schema hash differs from contract")
+        expected_shape = (
+            conditioning_batch.shape[0],
+            conditioning_batch.shape[1],
+            len(conditioning_batch.generated_feature_names),
+        )
+        if result.raw_model_values.shape[1:] != expected_shape:
+            raise ValueError("generator raw output must preserve [B,T,F_generated]")
         return result
 
     def _validate_context(self, batch: WindowBatch, context: RunContext) -> None:
+        if batch.calendar_id is not CalendarId.CIVIL_DAILY:
+            raise ValueError("common generators require a civil_daily materialized batch")
         if context.generator_id != self.generator_id:
             raise ValueError("RunContext generator_id differs from implementation")
         if context.split is not batch.split:
             raise ValueError("RunContext split differs from batch split")
         if context.mode is not batch.mode or context.calendar_id is not batch.calendar_id:
             raise ValueError("RunContext mode/calendar differs from batch")
-        if context.feature_schema_hash != batch.feature_schema_hash:
-            raise ValueError("RunContext feature schema differs from batch")
+        if context.input_feature_schema_hash != batch.input_feature_schema_hash:
+            raise ValueError("RunContext input feature schema differs from batch")
+        if context.generated_feature_schema_hash != batch.generated_feature_schema_hash:
+            raise ValueError("RunContext generated feature schema differs from batch")
 
     @abstractmethod
     def _fit_impl(
@@ -112,7 +130,7 @@ class BaseSyntheticGenerator(ABC):
 class GeneratorStub(BaseSyntheticGenerator):
     """Importable placeholder that cannot train, sample or persist state."""
 
-    contract_version = "1.0.0"
+    contract_version = "2.0.0"
 
     def _unimplemented(self, operation: str) -> NotImplementedError:
         return NotImplementedError(

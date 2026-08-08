@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from synthfinance.constraints.registry import load_constraint_registry, registry_hash
 from synthfinance.data.schemas import SplitName
 from synthfinance.models.checkpoints import (
     CHECKPOINT_MANIFEST_NAME,
@@ -46,7 +47,8 @@ def _canonical_hash(payload: Any) -> str:
 
 
 def contract_fixture() -> tuple[pd.DataFrame, pd.DataFrame, str]:
-    features, _, _ = load_feature_schema()
+    feature_contract = load_feature_schema()
+    features = feature_contract.input_feature_names
     rows = 6
     panel: dict[str, Any] = {
         "ticker": ["CVX"] * rows,
@@ -54,11 +56,15 @@ def contract_fixture() -> tuple[pd.DataFrame, pd.DataFrame, str]:
         "split": ["train"] * rows,
         "decision_date": pd.date_range("2018-01-02", periods=rows, freq="D").date,
         "decision_timestamp": pd.date_range("2018-01-02 21:00:01Z", periods=rows, freq="D"),
+        "timestamp": pd.date_range("2018-01-02 23:59:59Z", periods=rows, freq="D"),
     }
     for index, feature in enumerate(features):
         panel[feature] = np.linspace(index, index + 0.5, rows, dtype="float32")
         base = feature.removesuffix("__scaled")
         panel[f"{base}__observed_mask"] = np.ones(rows, dtype="int8")
+        if feature.startswith("market_"):
+            is_session = pd.Series(panel["decision_date"]).map(lambda value: value.weekday() < 5)
+            panel[f"{base}__observed_mask"] = is_session.to_numpy(dtype="int8")
         if feature.startswith(("macro_", "fundamental_")):
             panel[f"{base}__applicable_mask"] = np.ones(rows, dtype="int8")
             panel[f"{base}__staleness_calendar_days"] = np.arange(rows, dtype="float32")
@@ -99,31 +105,42 @@ def validate_generator_contract(
     """Run a deterministic CPU-only smoke test and persist only audit metadata."""
 
     registry = load_generator_registry()
+    macro_constraints, fundamental_constraints = load_constraint_registry()
+    if len(macro_constraints.entries) != 15 or len(fundamental_constraints.entries) != 10:
+        raise RuntimeError("constraint registry must cover exactly the 25 generated features")
+    constraint_hash = registry_hash(macro_constraints, fundamental_constraints)
     panel, index, source_hash = contract_fixture()
     batch = materialize_windows(
         panel,
         index,
         source_manifest_hash=source_hash,
-        calendar_id=CalendarId.XNYS,
+        calendar_id=CalendarId.CIVIL_DAILY,
         mode=GenerationMode.CAUSAL,
         for_fit=True,
     )
     seeds = seed_matrix(
         base_seed=BASE_SEED,
         generator_id="contract_probe",
-        run_id="phase9-contract-smoke",
+        run_id="phase9-contract-v2-separation-smoke",
         split=SplitName.TRAIN,
         window_ids=batch.window_ids,
         num_samples=2,
     )
 
     def draw() -> np.ndarray:
-        generated = np.empty((2, *batch.shape), dtype="float32")
+        generated_shape = (
+            2,
+            batch.shape[0],
+            batch.shape[1],
+            len(batch.generated_feature_names),
+        )
+        generated = np.empty(generated_shape, dtype="float32")
+        generated_inputs = batch.values[:, :, batch.generated_feature_indices]
         for sample in range(2):
             for window in range(batch.shape[0]):
                 rng = np.random.default_rng(int(seeds[sample, window]))
-                generated[sample, window] = batch.values[window] + rng.normal(
-                    0, 0.01, size=batch.values[window].shape
+                generated[sample, window] = generated_inputs[window] + rng.normal(
+                    0, 0.01, size=generated_inputs[window].shape
                 ).astype("float32")
         return generated
 
@@ -133,11 +150,16 @@ def validate_generator_contract(
         raise RuntimeError("seed reproducibility smoke gate failed")
     raw = RawGeneratedBatch(
         generator_id="contract_probe",
-        run_id="phase9-contract-smoke",
+        run_id="phase9-contract-v2-separation-smoke",
         raw_model_values=first,
         sample_seeds=seeds,
-        feature_names=batch.feature_names,
-        feature_schema_hash=batch.feature_schema_hash,
+        input_feature_names=batch.input_feature_names,
+        conditioning_feature_names=batch.conditioning_feature_names,
+        generated_feature_names=batch.generated_feature_names,
+        input_feature_schema_hash=batch.input_feature_schema_hash,
+        generated_feature_schema_hash=batch.generated_feature_schema_hash,
+        generated_feature_indices=batch.generated_feature_indices,
+        input_feature_calendar_ids=batch.input_feature_calendar_ids,
         timestamps=batch.timestamps,
         window_ids=batch.window_ids,
         mode=batch.mode,
@@ -152,11 +174,11 @@ def validate_generator_contract(
         projected_original_values=first.astype("float64"),
         projected_model_values=first.copy(),
         projection_metadata=tuple({"common_projection": "identity_fixture"} for _ in range(2)),
-        constraint_spec_hash=fixed_hash,
+        constraint_spec_hash=constraint_hash,
         transform_state_hash=fixed_hash,
         lineage=tuple({"kind": "common_postprocessing_fixture"} for _ in range(2)),
     )
-    run_dir = Path("artifacts/runs/phase9-contract-smoke/models/contract_probe")
+    run_dir = Path("artifacts/runs/phase9-contract-v2-separation-smoke/models/contract_probe")
     checkpoint_dir = checkpoint_directory(run_dir, "smoke")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     payload_path = checkpoint_dir / "weights.npz"
@@ -173,7 +195,8 @@ def validate_generator_contract(
                 "framework": "numpy",
                 "framework_version": np.__version__,
                 "config_hash": file_sha256(DEFAULT_MODEL_CONTRACT_PATH),
-                "feature_schema_hash": batch.feature_schema_hash,
+                "input_feature_schema_hash": batch.input_feature_schema_hash,
+                "generated_feature_schema_hash": batch.generated_feature_schema_hash,
                 "transform_state_hash": fixed_hash,
                 "constraint_registry_hash": fixed_hash,
                 "train_split_hash": batch.content_hash(),
@@ -188,7 +211,8 @@ def validate_generator_contract(
         checkpoint_dir,
         expected_generator_id="contract_probe",
         expected_contract_version=registry.contract_version,
-        expected_feature_schema_hash=batch.feature_schema_hash,
+        expected_input_feature_schema_hash=batch.input_feature_schema_hash,
+        expected_generated_feature_schema_hash=batch.generated_feature_schema_hash,
     )
     outputs = {
         "quality": output_root / "generator_contract_quality.json",
@@ -213,6 +237,12 @@ def validate_generator_contract(
             "mandatory_heavy_frameworks": 0,
             "models_trained": 0,
             "productive_samples_generated": 0,
+            "input_feature_count": len(batch.input_feature_names),
+            "generated_feature_count": len(batch.generated_feature_names),
+            "conditioning_only_market_features": 3,
+            "market_features_projected": 0,
+            "macro_constraints": len(macro_constraints.entries),
+            "fundamental_constraints": len(fundamental_constraints.entries),
         },
         "warnings": [
             "civil_daily productive materialization is pending; contract fixtures are certified"
@@ -224,8 +254,16 @@ def validate_generator_contract(
         "generated_shape": list(final.raw_model_values.shape),
         "values_dtype": str(batch.values.dtype),
         "generated_dtype": str(final.raw_model_values.dtype),
-        "feature_schema_hash": batch.feature_schema_hash,
+        "input_feature_names": list(batch.input_feature_names),
+        "conditioning_feature_names": list(batch.conditioning_feature_names),
+        "generated_feature_names": list(batch.generated_feature_names),
+        "generated_feature_indices": list(batch.generated_feature_indices),
+        "input_feature_schema_hash": batch.input_feature_schema_hash,
+        "generated_feature_schema_hash": batch.generated_feature_schema_hash,
         "calendar_id": batch.calendar_id.value,
+        "market_source_calendar_id": CalendarId.XNYS.value,
+        "market_to_civil_alignment": "asof_backward",
+        "non_session_market_returns_invented": 0,
         "mode": batch.mode.value,
         "seed_algorithm": SEED_ALGORITHM,
         "seed_reproducible": True,
