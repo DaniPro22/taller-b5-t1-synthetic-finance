@@ -1,0 +1,27 @@
+registry_version: "1.0.0"
+status: frozen
+calculation:
+  dtype: float64
+  units: original
+  inverse_transform_before_projection: true
+  forward_transform_after_projection: true
+  preserve_raw_and_projected: true
+  silent_clipping: forbidden
+calendar: calendar_day
+modes:
+  bridge_reconstruction:
+    future_anchors: allowed
+    downstream_allowed: false
+    label: retrospective_only
+  causal_nowcast:
+    future_anchors: forbidden
+    downstream_allowed: true
+    label: point_in_time
+incompatible_constraints: error
+missing_policy: do_not_project_unobserved
+not_applicable_policy: do_not_project
+outputs:
+  root: data/processed/constraints
+  quality: constraint_quality.json
+  manifest: constraint_manifest.json
+  fixtures: projection_fixture_results.parquet

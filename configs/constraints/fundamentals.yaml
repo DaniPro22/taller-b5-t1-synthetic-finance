@@ -1,0 +1,26 @@
+registry_version: "1.0.0"
+status: frozen
+domain: fundamentals
+source_registry: configs/data/fundamentals_pilot.yaml
+transform_registry: configs/data/panel_transforms.yaml
+calendar: calendar_day
+entries:
+  - {variable_id: assets, constraint_type: stock_endpoint, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end asset stock."}
+  - {variable_id: equity, constraint_type: stock_endpoint, unit: USD, transform: asinh, lower_bound: null, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end equity stock may be negative."}
+  - {variable_id: cash, constraint_type: stock_endpoint, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end cash stock."}
+  - {variable_id: long_term_debt, constraint_type: stock_endpoint, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end debt stock; missing remains maskable."}
+  - {variable_id: current_assets, constraint_type: stock_endpoint, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end current-assets stock."}
+  - {variable_id: current_liabilities, constraint_type: stock_endpoint, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Quarter-end current-liabilities stock; this is not total liabilities."}
+  - {variable_id: revenue, constraint_type: flow_sum, unit: USD, transform: log1p, lower_bound: 0.0, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Discrete-quarter revenue is non-negative in the accepted transform contract."}
+  - {variable_id: net_income, constraint_type: flow_sum, unit: USD, transform: asinh, lower_bound: null, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Discrete-quarter net income may be negative."}
+  - {variable_id: operating_cash_flow, constraint_type: flow_sum, unit: USD, transform: asinh, lower_bound: null, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Discrete-quarter operating cash flow may be negative."}
+  - {variable_id: capex, constraint_type: flow_sum, unit: USD, transform: asinh, lower_bound: null, upper_bound: null, abs_tol: 0.5, rel_tol: 1.0e-12, source_resolution: "one reported USD", justification: "Discrete-quarter capex preserves the source sign; abs is forbidden."}
+diagnostics:
+  implied_liabilities:
+    formula: assets - equity
+    trainable: false
+    generated_output_required: false
+    modifies_inputs: false
+    negative_policy: warn
+    extreme_policy: warn
+    hard_constraint: false
