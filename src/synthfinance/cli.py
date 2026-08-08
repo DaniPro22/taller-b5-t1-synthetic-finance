@@ -87,6 +87,12 @@ from synthfinance.data.transformations import (
 from synthfinance.data.validation import DataContractError
 from synthfinance.data.windows import WindowBuildError, build_window_artifacts
 from synthfinance.diagnostics import run_doctor
+from synthfinance.downstream.pipeline import (
+    DownstreamBuildError,
+    build_downstream_dataset,
+    run_downstream_selection,
+    validate_downstream_contract,
+)
 from synthfinance.logging_utils import configure_logging
 from synthfinance.models.baseline.pipeline import BaselineBuildError, build_simple_baseline
 from synthfinance.models.validation import validate_generator_contract
@@ -107,6 +113,80 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
+
+
+@app.command("build-downstream-dataset")
+def build_downstream_dataset_command(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+) -> None:
+    """Build only the sealed train/validation 60-session downstream contract."""
+
+    try:
+        _, quality, _ = build_downstream_dataset(config)
+    except (DownstreamBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Downstream dataset build error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(yaml.safe_dump(quality, sort_keys=False).rstrip())
+
+
+@app.command("select-downstream-models")
+def select_downstream_models_command(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+    candidates: Annotated[
+        Path,
+        typer.Option("--candidates", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "model_candidates.yaml",
+) -> None:
+    """Select both real-only downstream tasks without materializing test."""
+
+    try:
+        result = run_downstream_selection(config, candidates)
+    except (DownstreamBuildError, OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Downstream selection error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        yaml.safe_dump(
+            {
+                "status": result.quality["status"],
+                "selected": result.quality["selected_models"],
+                "test_status": result.quality["test_status"],
+            },
+            sort_keys=False,
+        ).rstrip()
+    )
+
+
+@app.command("validate-downstream-contract")
+def validate_downstream_contract_command(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+) -> None:
+    """Validate Phase-11 sealed access and synthetic-adapter contracts."""
+
+    try:
+        result = validate_downstream_contract(config)
+    except (DownstreamBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Downstream contract error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        yaml.safe_dump(
+            {
+                "status": result["quality"]["status"],
+                "schema_hash": result["quality"]["schema_hash"],
+                "test_status": result["quality"]["test_status"],
+                "synthetic_smoke": result["synthetic_smoke"]["status"],
+            },
+            sort_keys=False,
+        ).rstrip()
+    )
 
 
 @app.command("build-simple-baseline")
