@@ -88,6 +88,7 @@ from synthfinance.data.validation import DataContractError
 from synthfinance.data.windows import WindowBuildError, build_window_artifacts
 from synthfinance.diagnostics import run_doctor
 from synthfinance.logging_utils import configure_logging
+from synthfinance.models.validation import validate_generator_contract
 from synthfinance.reproducibility import seed_everything
 from synthfinance.settings import (
     DEFAULT_CONFIG_PATH,
@@ -105,6 +106,34 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_enable=False,
 )
+
+
+@app.command("validate-generator-contract")
+def validate_generator_contract_command(
+    json_output: Annotated[
+        bool,
+        typer.Option("--json-output", help="Emit machine-readable certification metadata."),
+    ] = False,
+) -> None:
+    """Certify the framework-neutral generator boundary using fixtures only."""
+
+    try:
+        result = validate_generator_contract()
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Generator contract validation error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    payload = {
+        "status": result["quality"]["status"],
+        "contract_version": result["quality"]["contract_version"],
+        "batch_shape": result["smoke"]["batch_shape"],
+        "generated_shape": result["smoke"]["generated_shape"],
+        "input_feature_schema_hash": result["smoke"]["input_feature_schema_hash"],
+        "generated_feature_schema_hash": result["smoke"]["generated_feature_schema_hash"],
+    }
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        typer.echo(yaml.safe_dump(payload, sort_keys=False).rstrip())
 
 
 def _load_or_exit(

@@ -12,6 +12,7 @@ license = { file = "LICENSE" }
 authors = [{ name = "B5-T1 project contributors" }]
 dependencies = [
   "exchange-calendars>=4.13,<5",
+  "numpy>=1.26,<3",
   "pandas>=2.2,<3",
   "pyarrow>=15,<24",
   "pydantic>=2.8,<3",
@@ -25,7 +26,6 @@ dependencies = [
 scientific = [
   "duckdb>=1.0,<2",
   "matplotlib>=3.8,<4",
-  "numpy>=1.26,<3",
   "scikit-learn>=1.4,<2",
 ]
 ml = [

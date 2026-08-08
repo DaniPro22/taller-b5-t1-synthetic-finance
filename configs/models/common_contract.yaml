@@ -1,0 +1,222 @@
+contract_version: "2.0.0"
+status: frozen
+framework_policy: framework_agnostic
+dependencies: [python_stdlib, numpy, pydantic]
+axes:
+  window: [batch, time, feature]
+  generated: [sample, batch, time, generated_feature]
+dtypes:
+  values: float32
+  masks: int8
+  staleness: float32
+  event_flags: int8
+  generated_model_values: float32
+  generated_original_values: float64
+input_feature_schema:
+  source: data/processed/transforms/panel_transform_state.json
+  source_key: model_value_columns
+  hash_algorithm: sha256_canonical_ordered_json_v1
+  hash: 393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f
+  features:
+    - {name: macro_initial_jobless_claims__scaled, modality: macro}
+    - {name: macro_core_cpi__scaled, modality: macro}
+    - {name: macro_industrial_production__scaled, modality: macro}
+    - {name: macro_nonfarm_payrolls__scaled, modality: macro}
+    - {name: macro_real_gdp__scaled, modality: macro}
+    - {name: macro_commercial_crude_stocks_ex_spr_lease__scaled, modality: macro}
+    - {name: macro_crude_field_production__scaled, modality: macro}
+    - {name: macro_working_natural_gas_storage__scaled, modality: macro}
+    - {name: macro_dry_natural_gas_production__scaled, modality: macro}
+    - {name: macro_final_demand_energy_ppi__scaled, modality: macro}
+    - {name: macro_retail_electricity_sales__scaled, modality: macro}
+    - {name: macro_average_retail_electricity_price__scaled, modality: macro}
+    - {name: macro_industrial_production_utilities__scaled, modality: macro}
+    - {name: macro_utilities_value_added_share_gdp__scaled, modality: macro}
+    - {name: macro_utility_scale_net_generation__scaled, modality: macro}
+    - {name: fundamental_assets__scaled, modality: fundamentals}
+    - {name: fundamental_equity__scaled, modality: fundamentals}
+    - {name: fundamental_cash__scaled, modality: fundamentals}
+    - {name: fundamental_long_term_debt__scaled, modality: fundamentals}
+    - {name: fundamental_current_assets__scaled, modality: fundamentals}
+    - {name: fundamental_current_liabilities__scaled, modality: fundamentals}
+    - {name: fundamental_revenue__scaled, modality: fundamentals}
+    - {name: fundamental_net_income__scaled, modality: fundamentals}
+    - {name: fundamental_operating_cash_flow__scaled, modality: fundamentals}
+    - {name: fundamental_capex__scaled, modality: fundamentals}
+    - {name: market_own_log_return__scaled, modality: market}
+    - {name: market_spy_log_return__scaled, modality: market}
+    - {name: market_sector_etf_log_return__scaled, modality: market}
+  forbidden_column_roles: [identifier, label, trace_only, lineage, quality, technical_timestamp]
+  forbidden_name_fragments: [target, adjClose, adjOpen, adjHigh, adjLow, open, high, low, close]
+conditioning_feature_schema:
+  semantics: all_values_masks_and_context_delivered_to_model
+  hash_algorithm: sha256_canonical_ordered_json_v1
+  hash: 393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f
+  feature_names:
+    - macro_initial_jobless_claims__scaled
+    - macro_core_cpi__scaled
+    - macro_industrial_production__scaled
+    - macro_nonfarm_payrolls__scaled
+    - macro_real_gdp__scaled
+    - macro_commercial_crude_stocks_ex_spr_lease__scaled
+    - macro_crude_field_production__scaled
+    - macro_working_natural_gas_storage__scaled
+    - macro_dry_natural_gas_production__scaled
+    - macro_final_demand_energy_ppi__scaled
+    - macro_retail_electricity_sales__scaled
+    - macro_average_retail_electricity_price__scaled
+    - macro_industrial_production_utilities__scaled
+    - macro_utilities_value_added_share_gdp__scaled
+    - macro_utility_scale_net_generation__scaled
+    - fundamental_assets__scaled
+    - fundamental_equity__scaled
+    - fundamental_cash__scaled
+    - fundamental_long_term_debt__scaled
+    - fundamental_current_assets__scaled
+    - fundamental_current_liabilities__scaled
+    - fundamental_revenue__scaled
+    - fundamental_net_income__scaled
+    - fundamental_operating_cash_flow__scaled
+    - fundamental_capex__scaled
+    - market_own_log_return__scaled
+    - market_spy_log_return__scaled
+    - market_sector_etf_log_return__scaled
+  context_only_feature_names:
+    - market_own_log_return__scaled
+    - market_spy_log_return__scaled
+    - market_sector_etf_log_return__scaled
+  source_calendar_by_modality:
+    macro: civil_daily
+    fundamentals: civil_daily
+    market: XNYS
+  market_to_civil_alignment: asof_backward
+  non_session_market_policy: last_known_context_with_observed_mask_zero
+generated_feature_schema:
+  count: 25
+  hash_algorithm: sha256_canonical_ordered_json_v1
+  hash: 8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6
+  generated_feature_indices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+  feature_names:
+    - macro_initial_jobless_claims__scaled
+    - macro_core_cpi__scaled
+    - macro_industrial_production__scaled
+    - macro_nonfarm_payrolls__scaled
+    - macro_real_gdp__scaled
+    - macro_commercial_crude_stocks_ex_spr_lease__scaled
+    - macro_crude_field_production__scaled
+    - macro_working_natural_gas_storage__scaled
+    - macro_dry_natural_gas_production__scaled
+    - macro_final_demand_energy_ppi__scaled
+    - macro_retail_electricity_sales__scaled
+    - macro_average_retail_electricity_price__scaled
+    - macro_industrial_production_utilities__scaled
+    - macro_utilities_value_added_share_gdp__scaled
+    - macro_utility_scale_net_generation__scaled
+    - fundamental_assets__scaled
+    - fundamental_equity__scaled
+    - fundamental_cash__scaled
+    - fundamental_long_term_debt__scaled
+    - fundamental_current_assets__scaled
+    - fundamental_current_liabilities__scaled
+    - fundamental_revenue__scaled
+    - fundamental_net_income__scaled
+    - fundamental_operating_cash_flow__scaled
+    - fundamental_capex__scaled
+  constraint_domains:
+    macro: 15
+    fundamentals: 10
+    market: 0
+  output_calendar_id: civil_daily
+calendars:
+  allowed: [civil_daily, XNYS]
+  latent: [civil_daily]
+  financial_alignment: XNYS
+  mixed_within_batch: false
+  productive_artifact_status:
+    XNYS: available_from_phase_7
+    civil_daily: contract_and_fixtures_only_pending_productive_materialization
+modes:
+  allowed: [causal_nowcast, bridge_reconstruction]
+  downstream_allowed: [causal_nowcast]
+  future_anchors:
+    causal_nowcast: forbidden
+    bridge_reconstruction: allowed
+seed_policy:
+  version: "1.0.0"
+  base_seed: 20260731
+  algorithm: sha256_uint64_big_endian_v1
+  inputs: [base_seed, generator_id, run_id, split, window_id, sample_index]
+  python_hash_forbidden: true
+smoke:
+  num_samples: 2
+  fixture_windows: 2
+  fixture_steps: 3
+quantile_policy: derived_not_model_output
+run_directory:
+  root: artifacts/runs
+  template: artifacts/runs/{run_id}/models/{generator_id}
+  stored_paths: relative_to_run_directory
+  overwrite_incompatible: false
+checkpoint_policy:
+  manifest: checkpoint_manifest.json
+  arbitrary_pickle_forbidden: true
+  pytorch_future_payload: state_dict_only
+  payload_hash: sha256
+  schema_compatibility: strict
+split_access:
+  fit_train: [train]
+  fit_validation: [validation]
+  fit_forbidden: [test]
+constraint_integration:
+  model_output: RawGeneratedBatch
+  common_layer_output: GeneratedBatch
+  projection_registry: configs/constraints/projection.yaml
+  models_may_apply_constraints: false
+  constrained_generated_features: 25
+  context_only_market_features: 3
+generators:
+  - generator_id: generator_a
+    contract_version: "2.0.0"
+    implementation_status: stub
+    supported_modes: [causal_nowcast, bridge_reconstruction]
+    supported_calendars: [civil_daily, XNYS]
+    framework: null
+    capabilities: [fit, sample_raw, save, load]
+    owner: null
+    config_path: configs/models/common_contract.yaml
+    class_path: synthfinance.models.generator_a:GeneratorA
+  - generator_id: generator_b
+    contract_version: "2.0.0"
+    implementation_status: stub
+    supported_modes: [causal_nowcast, bridge_reconstruction]
+    supported_calendars: [civil_daily, XNYS]
+    framework: null
+    capabilities: [fit, sample_raw, save, load]
+    owner: null
+    config_path: configs/models/common_contract.yaml
+    class_path: synthfinance.models.generator_b:GeneratorB
+  - generator_id: generator_c
+    contract_version: "2.0.0"
+    implementation_status: stub
+    supported_modes: [causal_nowcast, bridge_reconstruction]
+    supported_calendars: [civil_daily, XNYS]
+    framework: null
+    capabilities: [fit, sample_raw, save, load]
+    owner: null
+    config_path: configs/models/common_contract.yaml
+    class_path: synthfinance.models.generator_c:GeneratorC
+  - generator_id: generator_d
+    contract_version: "2.0.0"
+    implementation_status: stub
+    supported_modes: [causal_nowcast, bridge_reconstruction]
+    supported_calendars: [civil_daily, XNYS]
+    framework: null
+    capabilities: [fit, sample_raw, save, load]
+    owner: null
+    config_path: configs/models/common_contract.yaml
+    class_path: synthfinance.models.generator_d:GeneratorD
+outputs:
+  root: data/processed/models/interface
+  quality: generator_contract_quality.json
+  manifest: generator_contract_manifest.json
+  smoke: contract_smoke_results.json

@@ -98,3 +98,25 @@ cuando una trayectoria ya construida se alinee con fechas de decisión.
 
 No existe una identidad dura assets/liabilities/equity. Implied liabilities es
 un diagnóstico no entrenable que nunca modifica magnitudes.
+
+## Fase 9 — Frontera generativa común
+
+`synthfinance.models` consume artifacts de Fase 7 y delega la proyección en la
+capa común de Fase 8:
+
+```text
+panel transformado + índice ──> materializador ──> WindowBatch [B,T,28]
+                                                   │
+                                            generador (raw only)
+                                                   │
+                                                   ▼
+                                      RawGeneratedBatch [S,B,T,25]
+                                                   │
+                                inverse transform + constraints
+                                                   ▼
+                                          GeneratedBatch auditable
+```
+
+Registry, seeds y checkpoints no importan frameworks pesados. Los cuatro slots
+son neutrales y stubs. El contrato soporta `civil_daily` y `XNYS`, pero nunca
+mezcla calendarios dentro de un batch.

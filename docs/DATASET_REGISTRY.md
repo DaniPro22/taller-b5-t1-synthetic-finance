@@ -1,7 +1,7 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-08-08
-- Fase actual: Fase 8 certificada en rama; pendiente de PR, CI y merge
+- Fase actual: Fase 9 activa; PR #10 fusionó y cerró la Fase 8
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -27,9 +27,12 @@
 | Inputs benchmark | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/masked_daily_benchmark.parquet` | retorno causal enmascarado | 179.955 × 6; `c0e6916c…8c8e` | Fase 7 cerrada |
 | Máscaras benchmark | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/benchmark_masks.parquet` | calendario determinista | 179.955 × 6; `e729feb7…0d2e` | Congeladas para todos los métodos |
 | Manifest test benchmark | `FROZEN_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/benchmark/benchmark_test_manifest.json` | config Fase 7 | identidad `64b652e6…fbc9` | No regenerar durante tuning |
-| Resultados de fixtures de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/projection_fixture_results.parquet` | registries congelados + fixtures | 15 escenarios; 15 passed | PR y CI de Fase 8 |
-| Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | PR y CI de Fase 8 |
-| Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PENDING_PR` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | PR y CI de Fase 8 |
+| Resultados de fixtures de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/projection_fixture_results.parquet` | registries congelados + fixtures | 15 escenarios; 15 passed | Fase 8 cerrada por PR #10 |
+| Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | Fase 8 cerrada |
+| Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | Consumir desde interfaz común |
+| Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
+| Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Preparado para revisión PR |
+| Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,25]` | No es dato sintético productivo |
 
 ## Garantías vigentes
 
@@ -43,3 +46,6 @@
 - La verdad diaria oculta vive en un artefacto distinto del input benchmark.
 - `.env`, secretos, históricos completos y manifests de ejecución no se versionan.
 - Fase 8 no consume datos locales, no genera datos sintéticos y no entrena modelos.
+- PR #10 cerró la Fase 8 con CI Linux y Windows verde.
+- Fase 9 está certificada en su rama con cuatro stubs neutrales; la Fase 10
+  sigue fuera de alcance hasta PR, CI, merge y autorización explícita.

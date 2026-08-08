@@ -1,37 +1,46 @@
 # Estado de la fase común
 
 - Fecha: 2026-08-08
-- Rama: `feature/common-constraints`
-- Base: `develop@24e54a60b68450cab1d777df494e34c95c610bc7`
-- PR #9: fusionada; Fase 7 cerrada
-- Fase 8: técnicamente certificada en rama; pendiente de PR, CI y merge
+- Rama: `feature/common-generator-interface`
+- Base: `develop@e622512435159c5b17719859361281d3e8a4e444`
+- PR #10: fusionada con CI Linux/Windows verde; Fase 8 cerrada
+- Fase 9: certificada localmente y preparada para PR
+- Fase 10: no iniciada
 
 ## Fases
 
 | Fase | Estado |
 |---|---|
-| 0–7 | Terminadas y fusionadas en `develop` |
-| 8 — Restricciones económicas y contables | Certificada en rama; pendiente de PR |
-| 9 — Interfaces y modelos generativos | No iniciada |
+| 0–8 | Terminadas y fusionadas en `develop` |
+| 9 — Interfaz generativa común | Certificada en rama; PR pendiente |
+| 10 — Método simple compartido | No iniciada |
 
-## Certificación de Fase 8
+## Resultado de Fase 9
 
-- ADR 0006: `Accepted` tras mapping sin contradicciones.
-- Registry: 15 macro + 10 fundamentales, 25/25 con política explícita.
-- Proyección: unidades originales, `float64`, raw/projected, residuales, coste,
-  tolerancia, warnings y lineage.
-- Calendario: civil diario para endpoints, sumas y promedios.
-- Modos: bridge retrospectivo bloqueado para downstream; causal rechaza anchors
-  futuros.
-- Contabilidad: liabilities no existe como feature; implied liabilities es solo
-  diagnóstico no entrenable y no modifica assets/equity.
-- Quince fixtures deterministas certificados; incompatibilidades y futuro se
-  detectan como errores.
-- Outputs: tres artefactos locales ignorados; ningún dataset sintético.
-- Ningún modelo, interfaz generativa ni trabajo de Fase 9 iniciado.
+- ADR 0007 `Accepted`; contrato generativo corregido `2.0.0`.
+- Orden inmutable de 28 features con hash
+  `393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f`.
+- `WindowBatch [B,T,28]`; outputs raw/final `[S,B,T,25]`.
+- Cuatro slots neutrales registrados como stubs, sin framework obligatorio.
+- Materializador validado con fixture y un índice productivo real de 252
+  sesiones, en modo read-only.
+- Seeds SHA-256 reproducibles y checkpoint portable con hashes/path safety.
+- Smoke certificado: `[2,3,28]` → `[2,2,3,25]` con dos muestras.
+- Los tres retornos son conditioning XNYS; no se generan ni se proyectan.
+- Instalación limpia Python 3.11 certificada con NumPy 2.4.6 desde el lock;
+  `requirements-lock.txt` no requiere cambios.
+- La materialización productiva `civil_daily` sigue pendiente; contrato y
+  fixtures sí quedan congelados. No se inventaron datos.
+- Outputs de certificación locales, ignorados; ninguna muestra productiva.
+
+## Garantías
+
+- ADR 0005 y ADR 0006 permanecen aceptadas e inalteradas.
+- Test no puede entrar en fit y bridge no puede entrar downstream.
+- PyTorch, TensorFlow, JAX y otros frameworks no son dependencias comunes.
+- No se entrenó ningún modelo ni se inició la Fase 10.
 
 ## Próxima acción
 
-Abrir y revisar la PR de Fase 8 contra `develop`. Tras CI verde y merge,
-planificar la Fase 9 sin implementar modelos avanzados fuera del alcance que se
-apruebe expresamente.
+Abrir y revisar la PR de Fase 9 contra `develop`. Tras CI verde y merge, revisar
+y autorizar expresamente el alcance de la Fase 10.
