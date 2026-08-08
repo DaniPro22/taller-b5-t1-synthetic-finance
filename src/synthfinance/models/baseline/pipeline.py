@@ -139,6 +139,25 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
     split_config = yaml.safe_load(
         (PROJECT_ROOT / "configs/splits/default.yaml").read_text(encoding="utf-8")
     )
+    utility_train = macro.loc[
+        macro["series_id"].eq("utilities_value_added_share_gdp")
+    ].drop_duplicates(
+        ["series_id", "reference_start", "reference_end", "available_at_ts", "raw_hash"]
+    )
+    utility_train = utility_train.loc[
+        pd.to_datetime(utility_train["available_at_ts"], utc=True).dt.date.le(
+            pd.Timestamp(split_config["train_end"]).date()
+        )
+    ]
+    utility_values = pd.to_numeric(utility_train["value"], errors="coerce").dropna()
+    utility_constant_audit = {
+        "event_count": len(utility_train),
+        "unique_exact_values": int(utility_values.nunique()),
+        "minimum": float(utility_values.min()),
+        "maximum": float(utility_values.max()),
+        "range": float(utility_values.max() - utility_values.min()),
+        "raw_constant": bool(utility_values.nunique() <= 1),
+    }
     noise_grid = tuple(float(item) for item in config["fit"]["noise_multiplier_grid"])
     calibration = calibrate_official_events(
         macro,
@@ -296,6 +315,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         "civil_windows": {"rows": len(civil_index), "by_split": by_split},
         "old_xnys_index_sha256": old_index_hash,
         "calibration": calibration.to_dict(),
+        "constant_feature_audit": {"utilities_value_added_share_gdp": utility_constant_audit},
         "projection": projection_summary,
         "gates": {
             "advanced_slots_unchanged": advanced_ids
@@ -312,6 +332,13 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             "heavy_frameworks": 0,
             "same_seed_reproducible": same_seed_reproducible,
             "checkpoint_round_trip": checkpoint_round_trip,
+            "utilities_value_added_false_constant": int(
+                utility_constant_audit["raw_constant"]
+                or any(
+                    item.feature_id == "utilities_value_added_share_gdp" and item.constant_feature
+                    for item in calibration.parameters
+                )
+            ),
         },
     }
     if any(value is False for value in quality["gates"].values()) or any(
@@ -325,6 +352,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             "bridge_downstream",
             "non_converged_projections",
             "heavy_frameworks",
+            "utilities_value_added_false_constant",
         }
     ):
         raise BaselineBuildError(f"baseline quality gate failed: {quality['gates']}")
@@ -345,6 +373,21 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             "old_xnys_index": old_index_hash,
             "civil_index": file_sha256(PROJECT_ROOT / config["window"]["output_index"]),
             "calibration": calibration_hash,
+        },
+        "calibration_policy": {
+            "grid": list(calibration.noise_grid),
+            "selected_multiplier": calibration.selected_noise_multiplier,
+            "tie_break": calibration.tie_break,
+            "selection_status": (
+                "boundary_selected_after_single_expansion"
+                if calibration.selected_noise_multiplier == max(calibration.noise_grid)
+                else "interior_minimum"
+            ),
+            "validation_event_count": (
+                calibration.validation_diagnostics[0]["event_count"]
+                if calibration.validation_diagnostics
+                else 0
+            ),
         },
         "files": output_files,
         "semantics": config["features"]["generated_semantics"],

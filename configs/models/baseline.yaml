@@ -34,14 +34,18 @@ fit:
   structural_split: train
   validation_role: select_noise_multiplier_only
   test_access: forbidden
-  noise_multiplier_grid: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+  noise_multiplier_grid: [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0]
+  grid_policy: one_time_boundary_audit_expansion
+  boundary_selection_policy: select_best_candidate_and_emit_warning
+  boundary_is_interior_optimum: false
   validation_criterion: normalized_gaussian_nll_on_next_official_event
   tie_break: lowest_multiplier
   robust_drift: median_dailyized_change
   robust_scale: scaled_mad_dailyized_change
   fundamental_fallbacks: [ticker_feature, sector_feature, global_feature]
   macro_scope: feature
-  constant_feature_policy: zero_innovation_with_warning
+  constant_feature_policy: exact_zero_dispersion_only
+  zero_mad_nonconstant_fallback: median_nonzero_residual_scaled_mad
 method:
   bridge_reconstruction:
     stock_endpoint: linear_interpolation_zero_noise_at_anchors

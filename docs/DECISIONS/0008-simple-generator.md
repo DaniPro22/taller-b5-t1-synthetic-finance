@@ -37,12 +37,25 @@ reescribe. No puede reinterpretarse como 252 días civiles.
    utilizable posteriormente en downstream.
 9. El modelo entrega solo `raw_model_values`. La capa común invierte transforms
    y aplica las restricciones de Fase 8 en unidades originales y `float64`.
+10. La auditoría previa a PR demostró que la NLL seguía descendiendo
+    materialmente en 2.0. Al no existir justificación previa para usarlo como
+    cap, la rejilla se amplía una única vez con `2.5`, `3.0` y `4.0`.
+    Validation selecciona 4.0, todavía en el borde. Se conserva como mejor
+    candidato de la rejilla autorizada y se registra un warning de borde; no se
+    presenta como mínimo interior ni se amplía otra vez en esta fase.
+11. Una MAD cero de cambios no basta para declarar una feature constante. Si
+    existen innovaciones no nulas, se usa la MAD escalada de residuos no nulos.
+    Solo la dispersión exactamente cero activa innovación cero.
 
 ## Consecuencias
 
 El baseline es transparente y reproducible, pero deliberadamente limitado. No
 afirma observar verdad diaria macro/contable. Los outputs raw y proyectados,
 masks, seeds, modos, hashes y lineage permanecen auditables.
+
+El multiplicador 4.0 indica que el baseline simple necesita más dispersión que
+la rejilla inicial; no demuestra optimalidad fuera de la rejilla ni autoriza a
+usar test. La limitación queda visible para la evaluación posterior.
 
 ## Alternativas rechazadas
 

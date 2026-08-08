@@ -273,5 +273,7 @@ class BaselineSimpleGenerator(BaseSyntheticGenerator):
             validation_event_count=int(data["validation_event_count"]),
             deduplicated_event_count=int(data["deduplicated_event_count"]),
             warnings=tuple(data["warnings"]),
+            validation_diagnostics=tuple(data.get("validation_diagnostics", ())),
+            tie_break=str(data.get("tie_break", "lowest_multiplier")),
         )
         return cls(calibration)

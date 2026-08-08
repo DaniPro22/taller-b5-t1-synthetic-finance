@@ -26,6 +26,7 @@ class FeatureCalibration:
     event_count: int
     fallback: str
     constant_feature: bool
+    scale_fallback: str = "scaled_mad"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class CalibrationResult:
     validation_event_count: int
     deduplicated_event_count: int
     warnings: tuple[str, ...]
+    validation_diagnostics: tuple[dict[str, Any], ...] = ()
+    tie_break: str = "lowest_multiplier"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -51,6 +54,8 @@ class CalibrationResult:
             "validation_event_count": self.validation_event_count,
             "deduplicated_event_count": self.deduplicated_event_count,
             "warnings": list(self.warnings),
+            "validation_diagnostics": list(self.validation_diagnostics),
+            "tie_break": self.tie_break,
         }
 
 
@@ -67,15 +72,21 @@ def _to_model(values: pd.Series, state: dict[str, Any]) -> np.ndarray:
     return (transformed - float(state["median"])) / float(state["scale"])
 
 
-def _robust_stats(values: np.ndarray) -> tuple[float, float, bool]:
+def _robust_stats(values: np.ndarray) -> tuple[float, float, bool, str]:
     clean = values[np.isfinite(values)]
     if not len(clean):
-        return 0.0, 0.0, True
+        return 0.0, 0.0, True, "no_finite_observations"
     center = float(np.median(clean))
     scale = float(1.4826 * np.median(np.abs(clean - center)))
-    if not np.isfinite(scale) or scale <= 1.0e-12:
-        return center, 0.0, True
-    return center, scale, False
+    if np.isfinite(scale) and scale > 1.0e-12:
+        return center, scale, False, "scaled_mad"
+    residuals = np.abs(clean - center)
+    nonzero = residuals[residuals > 1.0e-12]
+    if len(nonzero):
+        fallback_scale = float(1.4826 * np.median(nonzero))
+        if np.isfinite(fallback_scale) and fallback_scale > 1.0e-12:
+            return center, fallback_scale, False, "nonzero_residual_mad"
+    return center, 0.0, True, "constant_zero_dispersion"
 
 
 def _event_frame(
@@ -110,6 +121,7 @@ def _event_frame(
                 "period_end": period_end,
                 "available_at_ts": pd.Timestamp(row.available_at_ts),
                 "model_value": model,
+                "constraint_type": spec.constraint_type.value,
             }
         )
     fund_keys = [
@@ -147,6 +159,7 @@ def _event_frame(
                 "period_end": period_end,
                 "available_at_ts": pd.Timestamp(row.available_at_ts),
                 "model_value": model,
+                "constraint_type": spec.constraint_type.value,
             }
         )
     frame = pd.DataFrame(rows)
@@ -161,7 +174,7 @@ def _calibrate_group(group: pd.DataFrame, key: str, fallback: str) -> FeatureCal
     changes = np.diff(values)
     elapsed = np.diff(ordinals)
     slopes = np.divide(changes, elapsed, out=np.zeros_like(changes), where=elapsed > 0)
-    drift, innovation, constant = _robust_stats(slopes)
+    drift, innovation, constant, scale_fallback = _robust_stats(slopes)
     return FeatureCalibration(
         key=key,
         feature_id=str(group.iloc[0]["feature_id"]),
@@ -173,6 +186,7 @@ def _calibrate_group(group: pd.DataFrame, key: str, fallback: str) -> FeatureCal
         event_count=len(group),
         fallback=fallback,
         constant_feature=constant,
+        scale_fallback=scale_fallback,
     )
 
 
@@ -189,7 +203,7 @@ def _calibrate_fallback(group: pd.DataFrame, key: str, fallback: str) -> Feature
         if valid.any():
             slopes.append(changes[valid] / elapsed[valid])
     pooled = np.concatenate(slopes) if slopes else np.asarray([], dtype="float64")
-    drift, innovation, constant = _robust_stats(pooled)
+    drift, innovation, constant, scale_fallback = _robust_stats(pooled)
     return FeatureCalibration(
         key=key,
         feature_id=str(group.iloc[0]["feature_id"]),
@@ -201,6 +215,7 @@ def _calibrate_fallback(group: pd.DataFrame, key: str, fallback: str) -> Feature
         event_count=len(group),
         fallback=fallback,
         constant_feature=constant,
+        scale_fallback=scale_fallback,
     )
 
 
@@ -233,7 +248,7 @@ def calibrate_official_events(
     for feature_id, group in fund_train.groupby("feature_id"):
         parameters.append(_calibrate_fallback(group, f"global:{feature_id}", "global"))
     lookup = {item.key: item for item in parameters}
-    standardized_errors: list[float] = []
+    standardized_errors: list[dict[str, Any]] = []
     combined = pd.concat([train, validation]).sort_values(
         ["domain", "feature_id", "ticker", "period_end"], kind="stable"
     )
@@ -259,15 +274,51 @@ def calibrate_official_events(
         param = lookup[key]
         prediction = float(previous["model_value"]) + param.drift * elapsed
         scale = max(param.innovation_scale * np.sqrt(elapsed), 1.0e-6)
-        standardized_errors.append((float(row.model_value) - prediction) / scale)
-    errors = np.asarray(standardized_errors, dtype="float64")
+        standardized_errors.append(
+            {
+                "error": (float(row.model_value) - prediction) / scale,
+                "domain": str(row.domain),
+                "constraint_type": str(row.constraint_type),
+            }
+        )
+    error_frame = pd.DataFrame(standardized_errors, columns=["error", "domain", "constraint_type"])
+    errors = error_frame["error"].to_numpy("float64")
     scores: list[float] = []
+    diagnostics: list[dict[str, Any]] = []
     for multiplier in noise_grid:
         sigma = max(float(multiplier), 1.0e-12)
-        score = float(np.mean(np.log(sigma) + 0.5 * (errors / sigma) ** 2)) if len(errors) else 0.0
+        terms = np.log(sigma) + 0.5 * (errors / sigma) ** 2
+        score = float(np.mean(terms)) if len(errors) else 0.0
         scores.append(score)
+        domain_contributions = {
+            domain: float(terms[error_frame["domain"].eq(domain).to_numpy()].sum() / len(terms))
+            if len(terms)
+            else 0.0
+            for domain in ("macro", "fundamentals")
+        }
+        constraint_contributions = {
+            constraint_type: {
+                "event_count": int(mask.sum()),
+                "contribution": float(terms[mask].sum() / len(terms)) if len(terms) else 0.0,
+            }
+            for constraint_type in sorted(error_frame["constraint_type"].unique())
+            if (mask := error_frame["constraint_type"].eq(constraint_type).to_numpy()).any()
+        }
+        diagnostics.append(
+            {
+                "multiplier": float(multiplier),
+                "nll_total_normalized": score,
+                "event_count": len(errors),
+                "macro_contribution": domain_contributions["macro"],
+                "fundamental_contribution": domain_contributions["fundamentals"],
+                "constraint_type_contributions": constraint_contributions,
+            }
+        )
     best = min(range(len(noise_grid)), key=lambda index: (scores[index], noise_grid[index]))
-    warnings = tuple(f"constant_feature:{item.key}" for item in parameters if item.constant_feature)
+    warning_items = [f"constant_feature:{item.key}" for item in parameters if item.constant_feature]
+    if best == len(noise_grid) - 1:
+        warning_items.append("selected_noise_multiplier_at_upper_grid_boundary")
+    warnings = tuple(warning_items)
     return CalibrationResult(
         parameters=tuple(parameters),
         noise_grid=noise_grid,
@@ -278,4 +329,6 @@ def calibrate_official_events(
         validation_event_count=len(validation),
         deduplicated_event_count=len(events),
         warnings=warnings,
+        validation_diagnostics=tuple(diagnostics),
+        tie_break="lowest_multiplier",
     )

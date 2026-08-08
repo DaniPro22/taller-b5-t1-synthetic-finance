@@ -17,6 +17,10 @@
 - Los tres retornos son conditioning causal, nunca outputs ni variables proyectadas.
 - Calibración estructural realizada con eventos oficiales deduplicados de train.
 - Validation únicamente selecciona el multiplicador de ruido de la rejilla congelada.
+- La auditoría de borde amplió una sola vez la rejilla hasta 4.0; validation
+  seleccionó 4.0 y el manifest conserva un warning de óptimo en el borde.
+- `utilities_value_added_share_gdp` no es constante: 35 eventos train, cinco
+  valores exactos y rango 0.4; se corrigió el fallback de MAD cero.
 - Bridge y causal tienen outputs separados; solo causal train queda preparado para mezclas.
 - La inversión y la proyección se ejecutan en la capa común de Fase 8.
 - Checkpoint NumPy portable (`parameters.npz`, sin pickle), seeds deterministas y save/load exacto.

@@ -37,6 +37,20 @@ def test_baseline_config_freezes_daily_semantics_and_no_heavy_framework() -> Non
     }
     assert config["features"]["input_count"] == 28
     assert config["features"]["generated_count"] == 25
+    assert config["fit"]["noise_multiplier_grid"] == [
+        0.25,
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        4.0,
+    ]
+    assert config["fit"]["grid_policy"] == "one_time_boundary_audit_expansion"
+    assert config["fit"]["boundary_selection_policy"] == ("select_best_candidate_and_emit_warning")
 
 
 def test_phase10_outputs_are_ignored() -> None:

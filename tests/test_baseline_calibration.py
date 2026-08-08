@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import date
 
+import numpy as np
 import pandas as pd
 
 from synthfinance.models.baseline.calibration import (
     _calibrate_fallback,
+    _robust_stats,
     calibrate_official_events,
 )
 
@@ -69,7 +71,20 @@ def test_calibration_deduplicates_official_events_and_validation_only_selects_no
     assert result.train_event_count == 2
     assert result.validation_event_count == 1
     assert result.selected_noise_multiplier in result.noise_grid
+    assert result.selected_noise_multiplier == max(result.noise_grid)
+    assert "selected_noise_multiplier_at_upper_grid_boundary" in result.warnings
     assert result.criterion == "normalized_gaussian_nll_on_next_official_event"
+    diagnostic = result.validation_diagnostics[0]
+    assert diagnostic["event_count"] == 1
+    assert (
+        diagnostic["macro_contribution"] + diagnostic["fundamental_contribution"]
+        == (diagnostic["nll_total_normalized"])
+    )
+    assert (
+        sum(item["contribution"] for item in diagnostic["constraint_type_contributions"].values())
+        == diagnostic["nll_total_normalized"]
+    )
+    assert result.tie_break == "lowest_multiplier"
 
 
 def test_sector_and_global_fallbacks_pool_only_within_ticker_changes() -> None:
@@ -96,3 +111,22 @@ def test_sector_and_global_fallbacks_pool_only_within_ticker_changes() -> None:
     assert result.event_count == 6
     assert result.innovation_scale > 0.0
     assert result.constant_feature is False
+
+
+def test_zero_mad_with_real_changes_is_not_classified_as_constant() -> None:
+    center, scale, constant, fallback = _robust_stats(
+        np.asarray([0.0, 0.0, 0.0, 0.01, -0.02], dtype="float64")
+    )
+
+    assert center == 0.0
+    assert scale > 0.0
+    assert constant is False
+    assert fallback == "nonzero_residual_mad"
+
+
+def test_only_exact_zero_dispersion_is_constant() -> None:
+    _, scale, constant, fallback = _robust_stats(np.zeros(5, dtype="float64"))
+
+    assert scale == 0.0
+    assert constant is True
+    assert fallback == "constant_zero_dispersion"
