@@ -30,8 +30,14 @@ RV20 `0.708254` y MAE de retorno `0.084961`, siempre como promedio equiponderado
 por ticker. La tabla completa conserva las 54 ejecuciones; no se sustituyó el resultado por una
 arquitectura más compleja.
 
-El schema tiene hash
-`713bcfb032beb8c65d97ffeb776a9815a0f67567909d5d9836fd5f362f152690`.
+El hash semántico del schema es
+`713bcfb032beb8c65d97ffeb776a9815a0f67567909d5d9836fd5f362f152690`. Se persiste por
+separado del SHA-256 binario del fichero para no confundir contrato con serialización.
+
+La auditoría pre-PR verificó que Ridge mejora train pero extrapola mal por rango efectivo 248/363,
+41 columnas constantes, condición numérica alta y cambio de distribución temporal. Los sanity
+tests lineal, constante y permutado descartan un bug del solver. La TCN sobreajusta un fixture
+determinista, es causal y restaura 24/24 checkpoints; su peor validation es un resultado empírico.
 
 ## Test sellado
 
@@ -59,6 +65,17 @@ El adapter acepta únicamente `causal_nowcast` con `generation_as_of_timestamp` 
 canales generados, preserva los tres retornos reales, labels, máscaras y `sample_id`, y alinea
 civil→XNYS exclusivamente as-of hacia atrás. Bridge, runs posteriores al endpoint y colapso de
 muestras producen error.
+
+## Limitaciones y quality
+
+Las ventanas adyacentes solapan 59 de 60 sesiones (98,333 %). No hay endpoints duplicados, cruces
+de split ni endpoints embargados, pero la dependencia entre muestras reduce el tamaño efectivo y
+debe considerarse en inferencia estadística.
+
+El quality report publica la cobertura ticker × fundamental. CTRA capex tiene 5 eventos y termina
+en 2016-12-31; D capex tiene 41 y termina en 2020-03-31. Se conservan missing, masks y staleness sin
+imputación. Manifests y runs incluyen commit, dirty state, package version, implementation ID,
+hashes de config/schema/input y un fingerprint del código productivo.
 
 ## Ejecución
 

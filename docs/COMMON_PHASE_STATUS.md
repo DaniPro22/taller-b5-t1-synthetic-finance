@@ -7,7 +7,7 @@
 - Contrato generativo: `2.0.0`, inalterado
 - `baseline_simple`: certificado
 - `generator_a`–`generator_d`: stubs intactos
-- Fase 11: certificada localmente y preparada para PR
+- Fase 11: activa; implementación y auditoría pre-PR certificadas localmente, PR todavía no abierta
 - Fase 12: no iniciada
 
 ## Resultado de Fase 11
@@ -22,6 +22,10 @@
   retorno (MAE equiponderado `0.084961`); la mayor complejidad no se forzó cuando rindió peor.
 - Test sellado: cero acceso a valores/labels y cero predicciones/métricas.
 - Adapter sintético causal validado con smoke `baseline_simple`; bridge rechazado.
+- Auditoría Ridge/TCN completada: no hay bug de fit/inversión; `train_mean` continúa seleccionado.
+- Gates de mercado, panel, ventanas y benchmark calculadas sobre artefactos, no declarativas.
+- CTRA capex (5 eventos; 2016-12-31) y D capex (41; 2020-03-31) son warnings sin imputación.
+- Manifests y runs incluyen code fingerprint y provenance reproducible.
 - Outputs y runs completos locales e ignorados.
 
 ## Estado de acceso test
