@@ -70,7 +70,14 @@ TABLE_CONTRACTS: dict[str, TableContract] = {
     ),
     "fundamental_observations_pit": TableContract(
         FundamentalObservationPIT,
-        ("ticker", "feature_id", "available_at_ts", "accession_number"),
+        (
+            "ticker",
+            "cik",
+            "feature_id",
+            "period_end",
+            "available_at_ts",
+            "accession_number",
+        ),
         ("available_at_ts",),
         ("ticker", "feature_id", "available_at_ts"),
         (

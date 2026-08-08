@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from synthfinance import __version__
 from synthfinance.constraints.registry import load_constraint_registry, registry_hash
 from synthfinance.data.civil_materialization import (
     CivilMaterializedBatch,
@@ -34,6 +35,7 @@ from synthfinance.models.postprocessing import (
     postprocess_generated_batch,
     write_partitioned_samples,
 )
+from synthfinance.reproducibility import code_fingerprint, git_identity
 from synthfinance.settings import PROJECT_ROOT
 
 
@@ -200,8 +202,9 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
     config_hash = file_sha256(config_path)
     count = int(config["outputs"]["smoke_windows_per_split"])
     materialized: dict[tuple[str, GenerationMode], CivilMaterializedBatch] = {}
+    allowed_smoke_splits = ("train", "validation")
     for mode in (GenerationMode.CAUSAL, GenerationMode.BRIDGE):
-        for split in ("train", "validation", "test"):
+        for split in allowed_smoke_splits:
             materialized[(split, mode)] = materialize_civil_windows(
                 transformed_panel=transformed,
                 civil_index=_select(civil_index, split, count),
@@ -254,7 +257,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             if mode is GenerationMode.CAUSAL
             else "bridge/generated_samples"
         )
-        for split in ("train", "validation", "test"):
+        for split in allowed_smoke_splits:
             civil = materialized[(split, mode)]
             context = _context(
                 run_id=run_id,
@@ -318,10 +321,28 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         (PROJECT_ROOT / "configs/models/common_contract.yaml").read_text(encoding="utf-8")
     )
     advanced_ids = [item["generator_id"] for item in advanced_registry["generators"]]
+    commit, dirty = git_identity(PROJECT_ROOT)
+    fingerprint_sources = [
+        *sorted((PROJECT_ROOT / "src/synthfinance/models/baseline").glob("*.py")),
+        PROJECT_ROOT / "src/synthfinance/data/civil_materialization.py",
+        PROJECT_ROOT / "src/synthfinance/models/postprocessing.py",
+        *sorted((PROJECT_ROOT / "src/synthfinance/constraints").glob("*.py")),
+        PROJECT_ROOT / "src/synthfinance/reproducibility.py",
+    ]
+    provenance = {
+        "git_commit": commit,
+        "git_dirty": dirty,
+        "package_version": __version__,
+        "implementation_id": "baseline_simple_v1",
+        "config_hash": config_hash,
+        "input_manifest_hash": source_hash,
+        "code_fingerprint": code_fingerprint(PROJECT_ROOT, fingerprint_sources),
+    }
     quality = {
         "status": "CERTIFIED",
         "contract_version": "2.0.0",
         "run_id": run_id,
+        "provenance": provenance,
         "civil_windows": {"rows": len(civil_index), "by_split": by_split},
         "civil_index_reproducibility": {
             "consecutive_builds": 2,
@@ -343,6 +364,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             "civil_steps": 365,
             "market_features_generated": 0,
             "test_events_used_for_fit": 0,
+            "test_windows_materialized": 0,
             "future_anchors_causal": 0,
             "bridge_downstream": 0,
             "non_converged_projections": projection_summary["non_converged"],
@@ -368,6 +390,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         in {
             "market_features_generated",
             "test_events_used_for_fit",
+            "test_windows_materialized",
             "future_anchors_causal",
             "bridge_downstream",
             "non_converged_projections",
@@ -384,6 +407,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         "run_id": run_id,
         "generator_id": "baseline_simple",
         "contract_version": "2.0.0",
+        **provenance,
         "config": {"path": "configs/models/baseline.yaml", "sha256": config_hash},
         "hashes": {
             "input_schema": train.batch.input_feature_schema_hash,

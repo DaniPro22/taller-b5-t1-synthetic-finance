@@ -61,6 +61,49 @@ def _last_session_mask(frame: pd.DataFrame, scheme: str) -> pd.Series:
     return frame["date"].eq(maximum)
 
 
+def validate_masked_benchmark_integrity(
+    truth: pd.DataFrame,
+    input_frame: pd.DataFrame,
+    mask_frame: pd.DataFrame,
+    *,
+    schemes: list[str],
+    neutral_value: float,
+) -> dict[str, int]:
+    """Compute and enforce truth separation and deterministic calendar masks."""
+
+    if any("truth" in column or "return" in column for column in input_frame.columns):
+        raise MaskBuildError("hidden truth entered the benchmark input schema")
+    hidden_non_neutral = input_frame.loc[input_frame["observed_mask"].eq(0), "input_value"].ne(
+        neutral_value
+    )
+    expected_truth = pd.concat([truth[["scaled_truth"]] for _ in schemes], ignore_index=True)[
+        "scaled_truth"
+    ]
+    visible = input_frame["observed_mask"].eq(1)
+    visible_value_mismatches = int(
+        (
+            input_frame.loc[visible, "input_value"].to_numpy(dtype=np.float32)
+            != expected_truth.loc[visible].to_numpy(dtype=np.float32)
+        ).sum()
+    )
+    calendar_mask_mismatches = 0
+    for scheme in schemes:
+        selector = mask_frame["mask_scheme"].eq(scheme)
+        expected_mask = (
+            _last_session_mask(truth, scheme) & truth["truth_available_mask"].eq(1)
+        ).astype("int8")
+        actual_mask = mask_frame.loc[selector, "observed_mask"].reset_index(drop=True)
+        calendar_mask_mismatches += int(actual_mask.ne(expected_mask.reset_index(drop=True)).sum())
+    result = {
+        "hidden_non_neutral_values": int(hidden_non_neutral.sum()),
+        "visible_value_mismatches": visible_value_mismatches,
+        "calendar_mask_mismatches": calendar_mask_mismatches,
+    }
+    if any(result.values()):
+        raise MaskBuildError(f"computed benchmark input gate failed: {result}")
+    return result
+
+
 def build_masked_benchmark_frames(
     prices: pd.DataFrame,
     split_config: ChronologicalSplitConfig,
@@ -106,13 +149,13 @@ def build_masked_benchmark_frames(
         inputs.append(model_input)
     mask_frame = pd.concat(masks, ignore_index=True)
     input_frame = pd.concat(inputs, ignore_index=True)
-    if any("truth" in column or "return" in column for column in input_frame.columns):
-        raise MaskBuildError("hidden truth entered the benchmark input schema")
-    hidden_non_neutral = input_frame.loc[input_frame["observed_mask"].eq(0), "input_value"].ne(
-        neutral_value
+    integrity = validate_masked_benchmark_integrity(
+        truth,
+        input_frame,
+        mask_frame,
+        schemes=schemes,
+        neutral_value=neutral_value,
     )
-    if hidden_non_neutral.any():
-        raise MaskBuildError("a hidden benchmark value is visible in model input")
     counts = (
         mask_frame.groupby(["mask_scheme", "split"], observed=True)["observed_mask"]
         .agg(rows="size", visible="sum")
@@ -122,9 +165,6 @@ def build_masked_benchmark_frames(
     quality = {
         "scalers": scaler_rows,
         "counts": counts.to_dict(orient="records"),
-        "hidden_truth_in_input": False,
-        "calendar_deterministic": True,
-        "forward_fill": False,
-        "interpolation": False,
+        **integrity,
     }
     return truth, input_frame, mask_frame, quality

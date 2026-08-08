@@ -536,6 +536,47 @@ def _column_dictionary(panel: pd.DataFrame, macro_scopes: dict[str, str]) -> dic
     }
 
 
+def panel_process_integrity(panel: pd.DataFrame) -> dict[str, int]:
+    """Compute absence of imputation, interpolation and future-phase columns."""
+
+    imputed_values = 0
+    interpolated_changes = 0
+    for prefix, event_suffix in (
+        ("macro_", "__release_flag"),
+        ("fundamental_", "__filing_flag"),
+    ):
+        value_columns = [
+            column for column in panel if column.startswith(prefix) and column.endswith("__value")
+        ]
+        for value_column in value_columns:
+            base = value_column.removesuffix("__value")
+            observed_column = f"{base}__observed_mask"
+            event_column = f"{base}{event_suffix}"
+            imputed_values += int(
+                (panel[value_column].notna() & panel[observed_column].eq(0)).sum()
+            )
+            changed = panel.groupby("ticker", sort=False)[value_column].transform(
+                lambda values: values.ne(values.shift()) & values.notna() & values.shift().notna()
+            )
+            interpolated_changes += int((changed & panel[event_column].ne(1)).sum())
+    return {
+        "imputed_or_fabricated_values": imputed_values,
+        "changes_without_release_or_filing_event": interpolated_changes,
+        "transformed_source_columns": sum(
+            column.startswith(("macro_", "fundamental_")) and column.endswith("__scaled")
+            for column in panel
+        ),
+        "window_columns": sum(
+            column in {"window_id", "start_row", "end_row", "lookback_sessions", "stride"}
+            for column in panel
+        ),
+        "synthetic_columns": sum(
+            "synthetic" in column or "generated" in column or column == "sample_id"
+            for column in panel
+        ),
+    }
+
+
 def build_original_panel_frame(
     *,
     registry: PanelRegistry,
@@ -577,9 +618,11 @@ def build_original_panel_frame(
         contamination += int(panel.loc[opposite, f"{prefix}observed_mask"].sum())
         contamination += int(panel.loc[opposite, f"{prefix}applicable_mask"].sum())
 
+    process_integrity = panel_process_integrity(panel)
+
     dictionary = _column_dictionary(panel, macro_scopes)
     gates: dict[str, Any] = {
-        "wide_layout": True,
+        "wide_layout": not {"feature_id", "value"}.issubset(panel.columns),
         "exact_rows": len(panel) == registry.expected_rows,
         "exact_tickers": panel["ticker"].nunique() == registry.expected_tickers,
         "exact_sessions": panel["decision_date"].nunique() == registry.expected_sessions,
@@ -612,11 +655,7 @@ def build_original_panel_frame(
             for item in dictionary["columns"]
             if item["column"].startswith(("price__", "benchmark_"))
         ),
-        "no_imputation": True,
-        "no_interpolation": True,
-        "no_transformations": True,
-        "no_windows": True,
-        "no_synthetic_generation": True,
+        **process_integrity,
     }
     if enforce_cardinality:
         boolean_gates = [value for value in gates.values() if isinstance(value, bool)]
@@ -625,6 +664,11 @@ def build_original_panel_frame(
             "pit_violations",
             "sector_contamination",
             "negative_staleness",
+            "imputed_or_fabricated_values",
+            "changes_without_release_or_filing_event",
+            "transformed_source_columns",
+            "window_columns",
+            "synthetic_columns",
         )
         if not all(boolean_gates) or any(gates[name] != 0 for name in zero_gates):
             raise PanelBuildError(f"mandatory panel quality gate failed: {gates}")

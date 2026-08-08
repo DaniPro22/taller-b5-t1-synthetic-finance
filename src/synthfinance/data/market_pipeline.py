@@ -11,6 +11,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from synthfinance.data.calendars import (
@@ -30,6 +31,44 @@ from synthfinance.data.splits import ChronologicalSplitConfig, split_for_date
 
 class MarketBuildError(RuntimeError):
     """Raised when a mandatory Phase 5 quality gate fails."""
+
+
+def _market_copy_integrity(
+    source_frames: list[pd.DataFrame], actual: pd.DataFrame
+) -> dict[str, int]:
+    """Prove the native price artifact is an unchanged concatenation of provider rows."""
+
+    expected = (
+        pd.concat(source_frames, ignore_index=True)
+        .sort_values(["ticker", "date"], kind="stable")
+        .reset_index(drop=True)
+    )
+    observed = actual.sort_values(["ticker", "date"], kind="stable").reset_index(drop=True)
+    keys = ["ticker", "date"]
+    key_mismatches = 0
+    if len(expected) != len(observed):
+        key_mismatches = abs(len(expected) - len(observed))
+    elif not expected[keys].equals(observed[keys]):
+        key_mismatches = int((expected[keys] != observed[keys]).any(axis=1).sum())
+    numeric_columns = [
+        column
+        for column in expected.columns
+        if column in observed and pd.api.types.is_numeric_dtype(expected[column])
+    ]
+    changed_values = 0
+    if len(expected) == len(observed):
+        for column in numeric_columns:
+            left = pd.to_numeric(expected[column], errors="coerce").to_numpy(dtype=np.float64)
+            right = pd.to_numeric(observed[column], errors="coerce").to_numpy(dtype=np.float64)
+            changed_values += int((~np.isclose(left, right, equal_nan=True, rtol=0, atol=0)).sum())
+    else:
+        changed_values = len(expected) + len(observed)
+    return {
+        "source_rows": len(expected),
+        "output_rows": len(observed),
+        "key_or_row_mismatches": key_mismatches,
+        "changed_numeric_values": changed_values,
+    }
 
 
 @dataclass(frozen=True)
@@ -197,6 +236,11 @@ def build_market_artifacts(
     calendar["split"] = [split_for_date(value, split_config) for value in calendar["session_date"]]
     prices = pd.concat([batches[name].prices for name in sorted(batches)], ignore_index=True)
     prices = prices.sort_values(["ticker", "date"], kind="stable").reset_index(drop=True)
+    copy_integrity = _market_copy_integrity(
+        [batches[name].prices for name in sorted(batches)], prices
+    )
+    if copy_integrity["key_or_row_mismatches"] or copy_integrity["changed_numeric_values"]:
+        raise MarketBuildError(f"native market rows were modified: {copy_integrity}")
     if prices["date"].dt.date.max() > universe.period_end:
         raise MarketBuildError("market dataset contains rows after the frozen cutoff")
     price_target_input = prices.loc[
@@ -255,10 +299,11 @@ def build_market_artifacts(
             "zero_target_key_duplicates": int(
                 targets.duplicated(["ticker", "decision_date"]).sum()
             ),
-            "no_forward_fill": True,
-            "no_interpolation": True,
-            "adj_close_only_for_targets": True,
-            "div_cash_not_added_to_returns": True,
+            "forward_filled_or_fabricated_rows": copy_integrity["key_or_row_mismatches"],
+            "interpolated_or_changed_values": copy_integrity["changed_numeric_values"],
+            "adj_close_only_for_targets": set(price_target_input.columns)
+            == {"ticker", "session_date", "total_return_price"},
+            "div_cash_not_added_to_returns": "divCash" not in price_target_input.columns,
             "outputs_ignored": all(_git_ignores(path) for path in required_outputs),
         },
         "manual_audits": {
@@ -295,9 +340,15 @@ def build_market_artifacts(
             ),
         },
         "symbols": symbol_quality,
+        "native_copy_integrity": copy_integrity,
     }
     bool_gates = [value for value in quality["invariants"].values() if isinstance(value, bool)]
-    if not all(bool_gates) or quality["invariants"]["zero_target_key_duplicates"] != 0:
+    zero_gates = (
+        "zero_target_key_duplicates",
+        "forward_filled_or_fabricated_rows",
+        "interpolated_or_changed_values",
+    )
+    if not all(bool_gates) or any(quality["invariants"][name] != 0 for name in zero_gates):
         quality["status"] = "BLOCKED"
     if quality["status"] != "CERTIFIED":
         raise MarketBuildError(

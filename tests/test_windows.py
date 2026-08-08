@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
-from synthfinance.data.windows import build_window_index
+from synthfinance.data.splits import load_split_config
+from synthfinance.data.windows import (
+    WindowBuildError,
+    build_window_index,
+    validate_window_index_integrity,
+)
 
 
 def _panel() -> pd.DataFrame:
@@ -64,3 +70,20 @@ def test_downstream_requires_valid_endpoint_and_keeps_labels_external() -> None:
     assert index["stride"].eq(1).all()
     assert quality["invalid_target_endpoints"] == 20
     assert "target" not in {"input_hash", "config_hash"}
+
+
+def test_computed_window_gate_rejects_a_cross_split_index() -> None:
+    invalid = pd.DataFrame(
+        {
+            "start_date": [pd.Timestamp("2018-12-31")],
+            "end_date": [pd.Timestamp("2019-02-01")],
+            "split": ["train"],
+        }
+    )
+    with pytest.raises(WindowBuildError, match="split_crossings=1"):
+        validate_window_index_integrity(
+            invalid,
+            split_config=load_split_config(),
+            embargoed=set(),
+            kind="adversarial",
+        )

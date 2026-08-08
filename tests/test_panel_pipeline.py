@@ -12,6 +12,7 @@ from synthfinance.data.panel_pipeline import (
     _git_ignores,
     _macro_state_for_decisions,
     build_original_panel_frame,
+    panel_process_integrity,
 )
 from synthfinance.data.panel_registry import load_panel_registry
 
@@ -198,3 +199,17 @@ def test_full_panel_outputs_are_ignored_by_git() -> None:
     assert _git_ignores(root / "panel_original_quality.json")
     assert _git_ignores(root / "panel_original_manifest.json")
     assert _git_ignores(root / "panel_original_column_dictionary.json")
+
+
+def test_computed_panel_gates_detect_imputation_and_uneventful_change() -> None:
+    frame = pd.DataFrame(
+        {
+            "ticker": ["CVX", "CVX", "CVX"],
+            "macro_x__value": [1.0, 2.0, 2.0],
+            "macro_x__observed_mask": [1, 1, 0],
+            "macro_x__release_flag": [1, 0, 0],
+        }
+    )
+    result = panel_process_integrity(frame)
+    assert result["imputed_or_fabricated_values"] == 1
+    assert result["changes_without_release_or_filing_event"] == 1

@@ -150,9 +150,12 @@ def build_masked_benchmark_artifacts(config_path: Path) -> BenchmarkBuildResult:
     if not all(_git_ignores(path) for path in paths.values()):
         raise BenchmarkBuildError("one or more complete benchmark outputs are not ignored by Git")
     output_root.mkdir(parents=True, exist_ok=True)
+    test_manifest_preexisting = paths["test_manifest"].exists()
+    test_manifest_unchanged = True
     if paths["test_manifest"].exists():
         existing = json.loads(paths["test_manifest"].read_text(encoding="utf-8"))
-        if existing.get("manifest_hash") != test_manifest["manifest_hash"]:
+        test_manifest_unchanged = existing.get("manifest_hash") == test_manifest["manifest_hash"]
+        if not test_manifest_unchanged:
             raise BenchmarkBuildError(
                 "frozen test mask manifest changed; tuning regeneration is forbidden"
             )
@@ -162,6 +165,25 @@ def build_masked_benchmark_artifacts(config_path: Path) -> BenchmarkBuildResult:
     paths["test_manifest"].write_text(
         json.dumps(test_manifest, indent=2, sort_keys=True), encoding="utf-8"
     )
+    split_boundary_returns = int(
+        truth.sort_values(["ticker", "split", "date"], kind="stable")
+        .groupby(["ticker", "split"], sort=False)
+        .nth(0)["daily_log_return"]
+        .notna()
+        .sum()
+    )
+    gates = {
+        "hidden_non_neutral_values": quality_details["hidden_non_neutral_values"],
+        "visible_value_mismatches": quality_details["visible_value_mismatches"],
+        "calendar_mask_mismatches": quality_details["calendar_mask_mismatches"],
+        "split_boundary_returns": split_boundary_returns,
+        "outputs_not_ignored": int(not all(_git_ignores(path) for path in paths.values())),
+        "frozen_test_manifest_changed": int(
+            test_manifest_preexisting and not test_manifest_unchanged
+        ),
+    }
+    if any(value != 0 for value in gates.values()):
+        raise BenchmarkBuildError(f"computed benchmark gate failed: {gates}")
     quality = {
         "status": "CERTIFIED",
         "series": len(config["series"]),
@@ -170,13 +192,7 @@ def build_masked_benchmark_artifacts(config_path: Path) -> BenchmarkBuildResult:
         "mask_rows": len(masks),
         "cardinality": {"expected": expected, "actual": actual, "matches": True},
         **quality_details,
-        "gates": {
-            "hidden_truth_in_input": False,
-            "test_manifest_frozen": True,
-            "deterministic": True,
-            "outputs_ignored": True,
-            "split_boundary_returns": False,
-        },
+        "gates": gates,
     }
     paths["quality"].write_text(json.dumps(quality, indent=2, sort_keys=True), encoding="utf-8")
     manifest = {
