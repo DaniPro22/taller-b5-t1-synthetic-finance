@@ -51,6 +51,11 @@ def test_baseline_config_freezes_daily_semantics_and_no_heavy_framework() -> Non
     ]
     assert config["fit"]["grid_policy"] == "one_time_boundary_audit_expansion"
     assert config["fit"]["boundary_selection_policy"] == ("select_best_candidate_and_emit_warning")
+    assert "log(predictive_variance)" in config["fit"]["nll_formula"]
+    assert config["fit"]["residual_space"] == "model_ready_train_scaled"
+    assert config["fit"]["predictive_scale"] == (
+        "innovation_scale_daily*sqrt(horizon_calendar_days)*multiplier"
+    )
 
 
 def test_phase10_outputs_are_ignored() -> None:

@@ -12,6 +12,7 @@ from synthfinance.data.civil_materialization import (
     CivilMaterializedBatch,
     _market_context_metadata,
     build_civil_window_index,
+    civil_index_semantic_hash,
 )
 
 
@@ -54,6 +55,20 @@ def test_civil_index_freezes_365_days_stride_28_and_split_boundaries(tmp_path: P
             assert row.end_date <= date(2021, 12, 31)
         else:
             assert row.start_date >= date(2022, 1, 5)
+    rebuilt = build_civil_window_index(
+        tickers=pd.DataFrame({"ticker": ["AAA"], "sector": ["Energy"]}),
+        split_config_path=split,
+        decision_calendar=calendar,
+        start_date=date(2018, 1, 1),
+        end_date=date(2023, 12, 31),
+        input_hash="c" * 64,
+        config_hash="d" * 64,
+    )
+    assert rebuilt["window_id"].equals(index["window_id"])
+    assert not rebuilt["input_hash"].equals(index["input_hash"])
+    assert not rebuilt["config_hash"].equals(index["config_hash"])
+    assert civil_index_semantic_hash(rebuilt) == civil_index_semantic_hash(index)
+    assert civil_index_semantic_hash(rebuilt.iloc[::-1]) == civil_index_semantic_hash(index)
 
 
 def test_phase7_xnys_index_contract_remains_separate() -> None:

@@ -275,5 +275,7 @@ class BaselineSimpleGenerator(BaseSyntheticGenerator):
             warnings=tuple(data["warnings"]),
             validation_diagnostics=tuple(data.get("validation_diagnostics", ())),
             tie_break=str(data.get("tie_break", "lowest_multiplier")),
+            validation_event_diagnostics=tuple(data.get("validation_event_diagnostics", ())),
+            validation_nll_distribution=data.get("validation_nll_distribution", {}),
         )
         return cls(calibration)

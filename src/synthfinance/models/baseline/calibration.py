@@ -13,6 +13,11 @@ from synthfinance.constraints.base import ConstraintSpec, ConstraintType
 from synthfinance.constraints.registry import load_constraint_registry
 from synthfinance.data.transformations import semantic_transform
 
+MIN_PREDICTIVE_SCALE = 1.0e-6
+GAUSSIAN_NLL_FORMULA = (
+    "0.5 * (log(2*pi) + log(predictive_variance) + residual^2 / predictive_variance)"
+)
+
 
 @dataclass(frozen=True)
 class FeatureCalibration:
@@ -42,6 +47,8 @@ class CalibrationResult:
     warnings: tuple[str, ...]
     validation_diagnostics: tuple[dict[str, Any], ...] = ()
     tie_break: str = "lowest_multiplier"
+    validation_event_diagnostics: tuple[dict[str, Any], ...] = ()
+    validation_nll_distribution: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -56,7 +63,56 @@ class CalibrationResult:
             "warnings": list(self.warnings),
             "validation_diagnostics": list(self.validation_diagnostics),
             "tie_break": self.tie_break,
+            "validation_event_diagnostics": list(self.validation_event_diagnostics),
+            "validation_nll_distribution": self.validation_nll_distribution or {},
+            "nll_formula": GAUSSIAN_NLL_FORMULA,
+            "residual_space": "model_ready_train_scaled",
+            "innovation_process": "independent_daily_increments",
+            "predictive_scale_formula": (
+                "max(innovation_scale_daily * sqrt(horizon_calendar_days) * multiplier, 1e-6)"
+            ),
+            "minimum_predictive_scale": MIN_PREDICTIVE_SCALE,
         }
+
+
+def predictive_scale(
+    innovation_scale_daily: float, horizon_calendar_days: int, multiplier: float
+) -> float:
+    """Scale independent daily innovations over a civil-day horizon."""
+    if horizon_calendar_days < 1:
+        raise ValueError("horizon_calendar_days must be positive")
+    if multiplier <= 0:
+        raise ValueError("noise multiplier must be positive")
+    scale = abs(float(innovation_scale_daily)) * np.sqrt(horizon_calendar_days)
+    return max(float(scale) * float(multiplier), MIN_PREDICTIVE_SCALE)
+
+
+def gaussian_nll(residual: float | np.ndarray, scale: float | np.ndarray) -> np.ndarray:
+    """Absolute Gaussian NLL including log variance and normalization constant."""
+    residual_array = np.asarray(residual, dtype="float64")
+    scale_array = np.asarray(scale, dtype="float64")
+    if np.any(~np.isfinite(scale_array)) or np.any(scale_array <= 0):
+        raise ValueError("predictive scale must be finite and strictly positive")
+    variance = np.square(scale_array)
+    return 0.5 * (np.log(2.0 * np.pi) + np.log(variance) + np.square(residual_array) / variance)
+
+
+def _distribution(values: np.ndarray) -> dict[str, float | int]:
+    finite = values[np.isfinite(values)]
+    if not len(finite):
+        return {"event_count": 0}
+    return {
+        "event_count": len(finite),
+        "sum": float(np.sum(finite)),
+        "mean": float(np.mean(finite)),
+        "p05": float(np.percentile(finite, 5)),
+        "p25": float(np.percentile(finite, 25)),
+        "median": float(np.median(finite)),
+        "p75": float(np.percentile(finite, 75)),
+        "p95": float(np.percentile(finite, 95)),
+        "p99": float(np.percentile(finite, 99)),
+        "maximum": float(np.max(finite)),
+    }
 
 
 def _state_map(state: dict[str, Any]) -> dict[tuple[str | None, str], dict[str, Any]]:
@@ -248,7 +304,7 @@ def calibrate_official_events(
     for feature_id, group in fund_train.groupby("feature_id"):
         parameters.append(_calibrate_fallback(group, f"global:{feature_id}", "global"))
     lookup = {item.key: item for item in parameters}
-    standardized_errors: list[dict[str, Any]] = []
+    validation_events: list[dict[str, Any]] = []
     combined = pd.concat([train, validation]).sort_values(
         ["domain", "feature_id", "ticker", "period_end"], kind="stable"
     )
@@ -273,22 +329,58 @@ def calibrate_official_events(
         elapsed = max(1, (row.period_end - previous["period_end"]).days)
         param = lookup[key]
         prediction = float(previous["model_value"]) + param.drift * elapsed
-        scale = max(param.innovation_scale * np.sqrt(elapsed), 1.0e-6)
-        standardized_errors.append(
+        residual = float(row.model_value) - prediction
+        base_scale = predictive_scale(param.innovation_scale, elapsed, 1.0)
+        validation_events.append(
             {
-                "error": (float(row.model_value) - prediction) / scale,
+                "event_id": str(row.event_id),
+                "feature_id": str(row.feature_id),
+                "ticker_or_scope": (
+                    str(row.ticker) if row.domain == "fundamentals" else str(row.sector)
+                ),
                 "domain": str(row.domain),
                 "constraint_type": str(row.constraint_type),
+                "horizon_calendar_days": elapsed,
+                "previous_period_end": previous["period_end"].isoformat(),
+                "period_end": row.period_end.isoformat(),
+                "previous_available_at_ts": pd.Timestamp(previous["available_at_ts"]).isoformat(),
+                "available_at_ts": pd.Timestamp(row.available_at_ts).isoformat(),
+                "residual_model_ready": residual,
+                "innovation_scale_daily": param.innovation_scale,
+                "predictive_scale_before_multiplier": base_scale,
+                "parameter_key": param.key,
+                "scale_fallback": param.scale_fallback,
             }
         )
-    error_frame = pd.DataFrame(standardized_errors, columns=["error", "domain", "constraint_type"])
-    errors = error_frame["error"].to_numpy("float64")
+    error_frame = pd.DataFrame(
+        validation_events,
+        columns=[
+            "event_id",
+            "feature_id",
+            "ticker_or_scope",
+            "domain",
+            "constraint_type",
+            "horizon_calendar_days",
+            "previous_period_end",
+            "period_end",
+            "previous_available_at_ts",
+            "available_at_ts",
+            "residual_model_ready",
+            "innovation_scale_daily",
+            "predictive_scale_before_multiplier",
+            "parameter_key",
+            "scale_fallback",
+        ],
+    )
+    residuals = error_frame["residual_model_ready"].to_numpy("float64")
+    base_scales = error_frame["predictive_scale_before_multiplier"].to_numpy("float64")
     scores: list[float] = []
     diagnostics: list[dict[str, Any]] = []
     for multiplier in noise_grid:
         sigma = max(float(multiplier), 1.0e-12)
-        terms = np.log(sigma) + 0.5 * (errors / sigma) ** 2
-        score = float(np.mean(terms)) if len(errors) else 0.0
+        final_scales = np.maximum(base_scales * sigma, MIN_PREDICTIVE_SCALE)
+        terms = gaussian_nll(residuals, final_scales)
+        score = float(np.mean(terms)) if len(residuals) else 0.0
         scores.append(score)
         domain_contributions = {
             domain: float(terms[error_frame["domain"].eq(domain).to_numpy()].sum() / len(terms))
@@ -308,13 +400,44 @@ def calibrate_official_events(
             {
                 "multiplier": float(multiplier),
                 "nll_total_normalized": score,
-                "event_count": len(errors),
+                "event_count": len(residuals),
                 "macro_contribution": domain_contributions["macro"],
                 "fundamental_contribution": domain_contributions["fundamentals"],
                 "constraint_type_contributions": constraint_contributions,
             }
         )
     best = min(range(len(noise_grid)), key=lambda index: (scores[index], noise_grid[index]))
+    selected_multiplier = float(noise_grid[best])
+    selected_scales = np.maximum(base_scales * selected_multiplier, MIN_PREDICTIVE_SCALE)
+    selected_terms = gaussian_nll(residuals, selected_scales)
+    event_diagnostics = tuple(
+        {
+            **record,
+            "multiplier": selected_multiplier,
+            "predictive_scale_final": float(selected_scales[index]),
+            "predictive_variance": float(selected_scales[index] ** 2),
+            "nll_contribution": float(selected_terms[index]),
+        }
+        for index, record in enumerate(validation_events)
+    )
+    distribution: dict[str, Any] = {
+        "all": _distribution(selected_terms),
+        "by_domain": {},
+        "by_constraint_type": {},
+        "by_feature": {},
+    }
+    for field, target in (
+        ("domain", "by_domain"),
+        ("constraint_type", "by_constraint_type"),
+        ("feature_id", "by_feature"),
+    ):
+        for value in sorted(error_frame[field].unique()):
+            mask = error_frame[field].eq(value).to_numpy()
+            distribution[target][str(value)] = _distribution(selected_terms[mask])
+    total_nll = float(np.sum(selected_terms))
+    for target in ("by_domain", "by_constraint_type", "by_feature"):
+        for item in distribution[target].values():
+            item["share_of_total_nll"] = float(item["sum"] / total_nll) if total_nll != 0.0 else 0.0
     warning_items = [f"constant_feature:{item.key}" for item in parameters if item.constant_feature]
     if best == len(noise_grid) - 1:
         warning_items.append("selected_noise_multiplier_at_upper_grid_boundary")
@@ -323,7 +446,7 @@ def calibrate_official_events(
         parameters=tuple(parameters),
         noise_grid=noise_grid,
         validation_scores=tuple(scores),
-        selected_noise_multiplier=float(noise_grid[best]),
+        selected_noise_multiplier=selected_multiplier,
         criterion="normalized_gaussian_nll_on_next_official_event",
         train_event_count=len(train),
         validation_event_count=len(validation),
@@ -331,4 +454,6 @@ def calibrate_official_events(
         warnings=warnings,
         validation_diagnostics=tuple(diagnostics),
         tie_break="lowest_multiplier",
+        validation_event_diagnostics=event_diagnostics,
+        validation_nll_distribution=distribution,
     )

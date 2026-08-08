@@ -18,29 +18,83 @@ material. Se realizó una única ampliación autorizada a 2.5, 3.0 y 4.0. El mej
 candidato es 4.0 y continúa en el borde; por ello el manifest lo etiqueta como
 `boundary_selected_after_single_expansion`, no como mínimo interior.
 
-La NLL es la media por evento de `log(m) + 0.5 * (z/m)^2`, donde `z` es el
-error causal del siguiente evento oficial normalizado con escala train-only y
-`m` es el multiplicador. Las contribuciones de dominio y constraint son sumas
-de términos divididas por los 2.269 eventos; por construcción suman la NLL
-total. El desempate elige el multiplicador menor.
+Para cada evento de validation se calcula la NLL gaussiana absoluta:
+
+```text
+predictive_scale = max(
+    innovation_scale_daily * sqrt(horizon_calendar_days) * multiplier,
+    1e-6,
+)
+predictive_variance = predictive_scale ** 2
+NLL = 0.5 * (
+    log(2*pi)
+    + log(predictive_variance)
+    + residual_model_ready**2 / predictive_variance
+)
+```
+
+El residual está en espacio model-ready, después de la transformación semántica
+y el escalado robusto ajustados solo con train. El multiplicador afecta tanto
+al término logarítmico como al cuadrático. La escala diaria se propaga al
+horizonte mediante `sqrt(horizon_calendar_days)` bajo la hipótesis explícita de
+innovaciones diarias independientes. El suelo `1e-6` evita varianza nula. El
+JSON de calibración conserva, para cada uno de los 2.269 eventos, identidad,
+periodos, timestamps, horizonte, residual, escala diaria, escala antes y después
+del multiplicador y contribución NLL. El desempate elige el multiplicador menor.
 
 | Multiplicador | NLL total | Macro | Fundamentales | Stock endpoint | Flow sum | Flow average | Reference value |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 0.25 | 14.152.602,716 | 7.036,856 | 14.145.565,860 | 14.095.070,273 | 50.684,035 | 465,309 | 6.383,099 |
-| 0.50 | 3.538.150,332 | 1.759,065 | 3.536.391,268 | 3.523.767,395 | 12.670,896 | 116,296 | 1.595,745 |
-| 0.75 | 1.572.511,279 | 781,815 | 1.571.729,464 | 1.566.118,852 | 5.631,516 | 51,689 | 709,222 |
-| 1.00 | 884.537,756 | 439,841 | 884.097,916 | 880.941,935 | 3.167,780 | 29,090 | 398,951 |
-| 1.25 | 566.104,387 | 281,594 | 565.822,793 | 563.802,950 | 2.027,452 | 18,638 | 255,348 |
-| 1.50 | 393.128,297 | 195,659 | 392.932,638 | 391.529,952 | 1.408,034 | 12,965 | 177,346 |
-| 2.00 | 221.135,132 | 110,258 | 221.024,874 | 220.235,831 | 792,170 | 7,335 | 99,796 |
-| 2.50 | 141.526,957 | 70,769 | 141.456,189 | 140.951,168 | 507,142 | 4,737 | 63,910 |
-| 3.00 | 98.283,072 | 49,344 | 98.233,728 | 97.882,987 | 352,332 | 3,331 | 44,421 |
-| 4.00 | 55.284,996 | 28,086 | 55.256,910 | 55.059,565 | 198,436 | 1,943 | 25,052 |
+| 0.25 | 14.152.599,825 | 7.035,502 | 14.145.564,323 | 14.095.068,751 | 50.683,340 | 464,937 | 6.382,798 |
+| 0.50 | 3.538.147,442 | 1.757,711 | 3.536.389,730 | 3.523.765,872 | 12.670,202 | 115,924 | 1.595,444 |
+| 0.75 | 1.572.508,389 | 780,462 | 1.571.727,926 | 1.566.117,330 | 5.630,821 | 51,317 | 708,921 |
+| 1.00 | 884.534,866 | 438,487 | 884.096,378 | 880.940,413 | 3.167,085 | 28,717 | 398,650 |
+| 1.25 | 566.101,497 | 280,241 | 565.821,256 | 563.801,428 | 2.026,757 | 18,265 | 255,047 |
+| 1.50 | 393.125,406 | 194,306 | 392.931,101 | 391.528,429 | 1.407,339 | 12,593 | 177,045 |
+| 2.00 | 221.132,242 | 108,905 | 221.023,337 | 220.234,308 | 791,475 | 6,963 | 99,495 |
+| 2.50 | 141.524,067 | 69,415 | 141.454,651 | 140.949,646 | 506,447 | 4,365 | 63,609 |
+| 3.00 | 98.280,181 | 47,990 | 98.232,190 | 97.881,465 | 351,637 | 2,959 | 44,120 |
+| 4.00 | 55.282,105 | 26,733 | 55.255,372 | 55.058,042 | 197,741 | 1,571 | 24,751 |
 
 Eventos por tipo: 1.136 `stock_endpoint`, 736 `flow_sum`, 205
 `flow_average` y 192 `reference_value`. El descenso de 1.5 a 2.0 es 43,75 %;
 no es una meseta ni un efecto de redondeo. Tras la ampliación, 4.0 sigue siendo
 un óptimo de borde y se conserva con warning explícito.
+
+### Diagnóstico de dominio de `stock_endpoint`
+
+En el multiplicador 4.0, `stock_endpoint` aporta el 99,595 % de la suma NLL;
+fundamentales aporta el 99,952 %. No es un efecto de magnitudes USD: todos los
+residuos se evalúan después del transform y scaler train-only. La mediana de
+`stock_endpoint` es -0,394, su p95 es 89,451 y su p99 es 809,029, frente a un
+máximo de 60.531.242,630. La media queda dominada por una cola extrema, no por
+el evento típico.
+
+Las dos features principales son `long_term_debt` (90,933 % de la suma NLL) y
+`equity` (8,646 %). Los máximos proceden de cambios oficiales concretos:
+HAL pasa de deuda 10.316 a 1.500 millones USD entre 2019-Q4 y 2020-Q1 y vuelve
+a 9.132 millones en 2020-Q4; OXY registra equity -172 millones en 2018-Q4 entre
+valores cercanos a 21.000 millones. Son eventos únicos por periodo de la fuente
+SEC certificada, no duplicados, repeticiones as-of ni restatements usados como
+un día de horizonte. La NLL los expone como shocks fuera de la dispersión
+robusta de train y no los recorta ni los oculta. Los percentiles completos por
+dominio, constraint y cada feature quedan en `baseline_calibration.json`.
+
+### Reproducibilidad del índice civil
+
+El cambio binario `2dbf336d…4371` → `549b3a59…53df` se reconstruyó como un
+cambio de lineage: el hash completo de `baseline.yaml` cambió cuando se amplió
+la rejilla de ruido. Ese hash se almacenaba en las 2.040 filas y participaba en
+`window_id`; no cambió la geometría de ninguna ventana. Ambos índices tenían
+shape 2.040 × 11 e idénticos ticker, sector, split, fechas, lookback, stride,
+input hash, orden y lineage, pero diferían en los 2.040 `config_hash` y
+`window_id`.
+
+El índice usa ahora un hash de configuración limitado a su semántica y un
+`semantic_content_hash` portable calculado sobre columnas y filas canónicas,
+sin metadatos Parquet ni lineage de ejecución. Dos construcciones consecutivas
+produjeron contenido idéntico, SHA binario idéntico
+`4f45bab6…d13c` y hash semántico idéntico `cc9ebedc…6389`. El SHA binario se
+conserva como auditoría secundaria.
 
 La auditoría también corrigió un falso positivo de constancia:
 `utilities_value_added_share_gdp` tiene 35 eventos oficiales de train, cinco

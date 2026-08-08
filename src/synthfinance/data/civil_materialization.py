@@ -24,6 +24,36 @@ class CivilMaterializationError(RuntimeError):
     """Raised when a civil window or its official contexts are inconsistent."""
 
 
+CIVIL_INDEX_SEMANTIC_COLUMNS = (
+    "ticker",
+    "sector",
+    "split",
+    "start_date",
+    "end_date",
+    "lookback_days",
+    "stride_days",
+)
+
+
+def civil_index_semantic_hash(frame: pd.DataFrame) -> str:
+    """Hash canonical window geometry, excluding Parquet and lineage metadata."""
+    missing = set(CIVIL_INDEX_SEMANTIC_COLUMNS).difference(frame.columns)
+    if missing:
+        raise CivilMaterializationError(f"civil index lacks semantic columns: {sorted(missing)}")
+    canonical = frame.loc[:, CIVIL_INDEX_SEMANTIC_COLUMNS].copy()
+    for column in ("start_date", "end_date"):
+        canonical[column] = pd.to_datetime(canonical[column]).dt.strftime("%Y-%m-%d")
+    canonical = canonical.sort_values(list(CIVIL_INDEX_SEMANTIC_COLUMNS), kind="stable")
+    rows = canonical.astype(object).where(pd.notna(canonical), None).values.tolist()
+    return canonical_hash(
+        {
+            "schema_version": "civil_window_geometry_v1",
+            "columns": list(CIVIL_INDEX_SEMANTIC_COLUMNS),
+            "rows": rows,
+        }
+    )
+
+
 @dataclass(frozen=True)
 class AggregateConstraintContext:
     feature_index: int
@@ -138,8 +168,6 @@ def build_civil_window_index(
                     "end": str(window[-1].date()),
                     "lookback_days": lookback_days,
                     "stride_days": stride_days,
-                    "input_hash": input_hash,
-                    "config_hash": config_hash,
                 }
                 rows.append(
                     {
@@ -466,16 +494,31 @@ def build_civil_index_artifact(config_path: Path) -> pd.DataFrame:
     calendar_path = PROJECT_ROOT / "data/processed/market/native/decision_calendar_nyse.parquet"
     old_index = PROJECT_ROOT / "data/processed/windows/generative_window_index.parquet"
     old_hash_before = file_sha256(old_index)
+    split_path = PROJECT_ROOT / "configs/splits/default.yaml"
+    split_payload = _read_yaml(split_path)
+    window_config_hash = canonical_hash(
+        {
+            "calendar_id": config["calendar_id"],
+            "window": {
+                "lookback_days": int(window["lookback_days"]),
+                "stride_days": int(window["stride_days"]),
+                "padding": window["padding"],
+                "incomplete": window["incomplete"],
+            },
+            "coverage": {"start": "2010-01-01", "end": "2026-01-23"},
+            "splits": split_payload,
+        }
+    )
     panel = pd.read_parquet(panel_path, columns=["ticker", "sector"])
     calendar = pd.read_parquet(calendar_path)
     index = build_civil_window_index(
         tickers=panel,
-        split_config_path=PROJECT_ROOT / "configs/splits/default.yaml",
+        split_config_path=split_path,
         decision_calendar=calendar,
         start_date=date(2010, 1, 1),
         end_date=date(2026, 1, 23),
         input_hash=file_sha256(panel_path),
-        config_hash=file_sha256(config_path),
+        config_hash=window_config_hash,
         lookback_days=int(window["lookback_days"]),
         stride_days=int(window["stride_days"]),
     )

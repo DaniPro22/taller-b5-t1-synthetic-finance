@@ -19,6 +19,13 @@
 - Validation únicamente selecciona el multiplicador de ruido de la rejilla congelada.
 - La auditoría de borde amplió una sola vez la rejilla hasta 4.0; validation
   seleccionó 4.0 y el manifest conserva un warning de óptimo en el borde.
+- La auditoría final usa NLL gaussiana completa y propaga la escala diaria con
+  `sqrt(horizon_calendar_days)`; conserva los 2.269 diagnósticos de eventos.
+- La cola NLL está dominada por shocks fundamentales SEC de validation, no por
+  unidades USD: los residuos están en espacio model-ready y no se aplica clipping.
+- Dos construcciones consecutivas del índice civil produjeron el mismo contenido
+  y `semantic_content_hash=cc9ebedc…6389`; el SHA binario secundario fue también
+  idéntico (`4f45bab6…d13c`) en el entorno local.
 - `utilities_value_added_share_gdp` no es constante: 35 eventos train, cinco
   valores exactos y rango 0.4; se corrigió el fallback de MAD cero.
 - Bridge y causal tienen outputs separados; solo causal train queda preparado para mezclas.

@@ -46,6 +46,15 @@ reescribe. No puede reinterpretarse como 252 días civiles.
 11. Una MAD cero de cambios no basta para declarar una feature constante. Si
     existen innovaciones no nulas, se usa la MAD escalada de residuos no nulos.
     Solo la dispersión exactamente cero activa innovación cero.
+12. La calibración usa la NLL gaussiana completa por evento en espacio
+    model-ready: `0.5 * (log(2*pi) + log(variance) + residual^2/variance)`.
+    Bajo la dinámica de innovaciones diarias independientes,
+    `predictive_scale = innovation_scale_daily * sqrt(horizon_days) * m`, con
+    suelo positivo `1e-6`. Validation selecciona `m`; no se usa test.
+13. La identidad reproducible del índice civil es un hash semántico de su
+    geometría y contenido canónico. Los hashes de configuración completa,
+    lineage de ejecución y metadatos del writer no forman parte de `window_id`.
+    El SHA-256 binario del Parquet se conserva como evidencia secundaria.
 
 ## Consecuencias
 
@@ -56,6 +65,12 @@ masks, seeds, modos, hashes y lineage permanecen auditables.
 El multiplicador 4.0 indica que el baseline simple necesita más dispersión que
 la rejilla inicial; no demuestra optimalidad fuera de la rejilla ni autoriza a
 usar test. La limitación queda visible para la evaluación posterior.
+
+La media NLL queda dominada por shocks fundamentales extremos de validation,
+principalmente deuda de HAL y equity/deuda de OXY. La auditoría confirmó que
+son eventos SEC únicos evaluados en escala model-ready, no un error de unidades
+USD ni una duplicación as-of. Se conservan sin clipping y con diagnóstico por
+evento, por feature y por constraint.
 
 ## Alternativas rechazadas
 

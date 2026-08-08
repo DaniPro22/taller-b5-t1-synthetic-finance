@@ -17,6 +17,7 @@ from synthfinance.constraints.registry import load_constraint_registry, registry
 from synthfinance.data.civil_materialization import (
     CivilMaterializedBatch,
     build_civil_index_artifact,
+    civil_index_semantic_hash,
     materialize_civil_windows,
 )
 from synthfinance.data.transformations import canonical_hash, file_sha256
@@ -133,6 +134,15 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
     old_index = PROJECT_ROOT / "data/processed/windows/generative_window_index.parquet"
     old_index_hash = file_sha256(old_index)
     civil_index = build_civil_index_artifact(config_path)
+    civil_path = PROJECT_ROOT / config["window"]["output_index"]
+    first_semantic_hash = civil_index_semantic_hash(civil_index)
+    first_binary_hash = file_sha256(civil_path)
+    repeated_civil_index = build_civil_index_artifact(config_path)
+    second_semantic_hash = civil_index_semantic_hash(repeated_civil_index)
+    second_binary_hash = file_sha256(civil_path)
+    repeated_content_equal = civil_index.equals(repeated_civil_index)
+    if not repeated_content_equal or first_semantic_hash != second_semantic_hash:
+        raise BaselineBuildError("civil index is not semantically reproducible")
     if file_sha256(old_index) != old_index_hash:
         raise BaselineBuildError("the Phase-7 252-session index was modified")
     macro, fundamentals, transformed, state = _load_inputs()
@@ -313,6 +323,14 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         "contract_version": "2.0.0",
         "run_id": run_id,
         "civil_windows": {"rows": len(civil_index), "by_split": by_split},
+        "civil_index_reproducibility": {
+            "consecutive_builds": 2,
+            "content_equal": repeated_content_equal,
+            "semantic_content_hash": first_semantic_hash,
+            "binary_hash_first": first_binary_hash,
+            "binary_hash_second": second_binary_hash,
+            "binary_equal_same_environment": first_binary_hash == second_binary_hash,
+        },
         "old_xnys_index_sha256": old_index_hash,
         "calibration": calibration.to_dict(),
         "constant_feature_audit": {"utilities_value_added_share_gdp": utility_constant_audit},
@@ -339,6 +357,8 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
                     for item in calibration.parameters
                 )
             ),
+            "civil_semantic_hash_reproducible": first_semantic_hash == second_semantic_hash,
+            "civil_consecutive_content_equal": repeated_content_equal,
         },
     }
     if any(value is False for value in quality["gates"].values()) or any(
@@ -371,7 +391,9 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
             "transforms": transform_hash,
             "constraints": constraint_hash,
             "old_xnys_index": old_index_hash,
-            "civil_index": file_sha256(PROJECT_ROOT / config["window"]["output_index"]),
+            "civil_index": first_semantic_hash,
+            "civil_index_semantic": first_semantic_hash,
+            "civil_index_parquet": second_binary_hash,
             "calibration": calibration_hash,
         },
         "calibration_policy": {

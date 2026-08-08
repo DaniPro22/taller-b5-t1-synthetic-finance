@@ -39,6 +39,12 @@ fit:
   boundary_selection_policy: select_best_candidate_and_emit_warning
   boundary_is_interior_optimum: false
   validation_criterion: normalized_gaussian_nll_on_next_official_event
+  nll_formula: 0.5*(log(2*pi)+log(predictive_variance)+residual_squared/predictive_variance)
+  residual_space: model_ready_train_scaled
+  predictive_scale: innovation_scale_daily*sqrt(horizon_calendar_days)*multiplier
+  minimum_predictive_scale: 1.0e-6
+  validation_event_audit: exhaustive
+  distribution_percentiles: [5, 25, 50, 75, 95, 99, 100]
   tie_break: lowest_multiplier
   robust_drift: median_dailyized_change
   robust_scale: scaled_mad_dailyized_change
