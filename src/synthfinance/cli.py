@@ -12,6 +12,9 @@ import yaml
 from pydantic import ValidationError
 
 from synthfinance import __version__
+from synthfinance.constraints.base import ConstraintError
+from synthfinance.constraints.projection import validate_constraint_artifacts
+from synthfinance.constraints.registry import ConstraintRegistryError
 from synthfinance.data.benchmark_pipeline import (
     BenchmarkBuildError,
     build_masked_benchmark_artifacts,
@@ -899,6 +902,44 @@ def build_masked_benchmark(
             },
             sort_keys=False,
         ).rstrip()
+    )
+
+
+@app.command("validate-constraints")
+def validate_constraints(
+    output_root: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-root",
+            file_okay=False,
+            dir_okay=True,
+            resolve_path=True,
+            help="Destination; defaults to data/processed/constraints.",
+        ),
+    ] = None,
+    json_output: Annotated[
+        bool,
+        typer.Option("--json-output", help="Emit machine-readable JSON."),
+    ] = False,
+) -> None:
+    """Validate all 25 constraints with deterministic, data-independent fixtures."""
+
+    try:
+        result = validate_constraint_artifacts(output_root)
+    except (ConstraintError, ConstraintRegistryError, OSError, ValueError) as exc:
+        typer.echo(f"Constraint validation error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    payload = {
+        "status": result.quality["status"],
+        "variables": result.quality["registry"],
+        "fixtures": result.quality["fixtures"],
+        "gates": result.quality["gates"],
+        "files": result.manifest["files"],
+    }
+    typer.echo(
+        json.dumps(payload, indent=2, sort_keys=True)
+        if json_output
+        else yaml.safe_dump(payload, sort_keys=False, allow_unicode=True).rstrip()
     )
 
 
