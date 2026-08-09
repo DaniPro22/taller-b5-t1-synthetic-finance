@@ -1,7 +1,9 @@
 # Registro de datasets
 
-- Fecha de actualización: 2026-08-08
-- Fase actual: Fase 11 certificada en rama; PR #12 fusionó y cerró la Fase 10
+- Fecha de actualización: 2026-08-09
+- Estado: Fases 0–11 técnicamente completadas y fusionadas; PR #13 cerró la
+  Fase 11 y PR #14 alineó el estado documental
+- Frontera: Fase 12 no iniciada y de propiedad individual; freeze/tag común pendiente
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -31,17 +33,43 @@
 | Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | Fase 8 cerrada |
 | Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | Consumir desde interfaz común |
 | Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
-| Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Preparado para revisión PR |
+| Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Fase 9 cerrada por PR #11 |
 | Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,25]` | No es dato sintético productivo |
 | Índice generativo civil | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/windows/civil_generative_window_index.parquet` | splits + calendario civil | 2.040 × 11; train 1.260, validation 312, test 468; semantic `cc9ebedc…6389`; Parquet `4f45bab6…d13c` | Entrada del baseline y futuros generadores |
-| Calibración baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_calibration.json` | eventos oficiales train + validation | 12.184 eventos deduplicados; 2.269 evaluados; NLL gaussiana completa; `sqrt(horizon)`; multiplicador 4.0; `e013c647…0d4a` | Revisión en PR de Fase 10 |
+| Calibración baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_calibration.json` | eventos oficiales train + validation | 12.184 eventos deduplicados; 2.269 evaluados; NLL gaussiana completa; `sqrt(horizon)`; multiplicador 4.0; `e013c647…0d4a` | Fase 10 cerrada por PR #12 |
 | Smoke baseline causal/bridge | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_smoke_results.json` | `baseline_simple` NumPy | `[1,365,28]` → `[2,1,365,25]`; dos modos × train/validation; test no materializado al revalidar Fase 11 | No es volumen experimental completo |
-| Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | contrato 2.0.0; 300 proyecciones; cero no convergencias | Preparado para PR |
-| Manifest baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_manifest.json` | configs y lineage congelados | hashes de inputs, outputs, transforms y constraints | Preparado para PR |
+| Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | contrato 2.0.0; 300 proyecciones; cero no convergencias | Fase 10 cerrada |
+| Manifest baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_manifest.json` | configs y lineage congelados | hashes de inputs, outputs, transforms y constraints | Fase 10 cerrada |
 | Panel simple causal | `SMOKE_ONLY_LOCAL_IGNORED_PHASE_10` | `data/processed/panel/simple/panel_simple_causal/` | causal train únicamente | conserva sample_id, modo, split y ticker | Fase experimental posterior |
 | Schema downstream | `FROZEN_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/downstream_feature_schema.json` | contratos Fases 7–10 | 156 canales; semantic hash `713bcfb0…690`; file SHA separado | Congelado para mezclas |
-| Selección downstream | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/model_selection_results.parquet` | original train/validation | 54 filas; nueve candidatos × tres seeds × dos tareas | Revisar en PR |
+| Selección downstream | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/model_selection_results.parquet` | original train/validation | 54 filas; nueve candidatos × tres seeds × dos tareas | Fase 11 cerrada por PR #13 |
 | Predicciones validation real-only | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/real_only_validation_predictions.parquet` | candidatos seleccionados | validation únicamente | Test continúa sellado |
+
+## Política compacta de metadata
+
+La obligación histórica de metadata de `AGENTS.md` queda preservada mediante
+resolución por grupo, sin duplicar cada manifest. Toda entrada certificada debe
+poder resolver dataset/artefacto, fuente y condiciones de uso o licencia,
+config/contrato autoritativo, comando de regeneración, owner, última validación
+o commit certificador, estado y limitaciones conocidas.
+
+Cuando el repositorio no registra centralmente un dato, se marca
+`not centrally recorded`; no se infiere. Es deuda de handoff no bloqueante que
+debe completarse cuando se prepare la release, no una autorización para
+inventar licencias, fechas u owners.
+
+| Grupo | Fuente/condiciones de uso | Autoridad y regeneración | Owner | Última validación | Limitaciones |
+|---|---|---|---|---|---|
+| Macro nativo | FRED/ALFRED y EIA; licencia/condiciones detalladas `not centrally recorded` | `configs/data/macro_mvp.yaml`; `build-macro-mvp`; [MACRO_MVP](MACRO_MVP.md) | Common base team | Cierre de Fase 3; commit certificador `not centrally recorded` | `release_aware_latest_vintage`, no PIT histórico estricto |
+| Fundamentales nativos | Interfaz SEC/EDGAR read-only; licencia/condiciones `not centrally recorded` | `configs/data/fundamentals_pilot.yaml`; `build-fundamentals-pilot`; [FUNDAMENTALS_PILOT](FUNDAMENTALS_PILOT.md) | Common base team | Cierre de Fase 4; commit certificador `not centrally recorded` | Universo fijo, coverage y restatements |
+| Mercado y targets | Tiingo EOD; históricos completos no redistribuibles según ADR 0004 | configs de mercado/targets; `build-market-targets`; [MARKET_AND_TARGETS](MARKET_AND_TARGETS.md) | Common base team | Cierre de Fase 5; commit certificador `not centrally recorded` | Cutoff, aliases y calendario común |
+| Panel PIT | Derivado; hereda condiciones de las fuentes | `configs/data/panel_original.yaml`; `build-original-panel`; [PANEL_ORIGINAL](PANEL_ORIGINAL.md) | Common base team | PR #8 | No es fuente primaria; conserva filas target inválidas |
+| Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [PHASE7_TRANSFORMS_WINDOWS](PHASE7_TRANSFORMS_WINDOWS.md) | Common base team | PR #9 | Fit train-only; dos calendarios |
+| Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [BENCHMARK_MASKED_DAILY](BENCHMARK_MASKED_DAILY.md) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
+| Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [CONSTRAINTS](CONSTRAINTS.md) | Common base team | PR #10 | Bridge no permitido downstream |
+| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | PR #11 | Deuda carry pre-release abierta |
+| Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [SIMPLE_BASELINE](SIMPLE_BASELINE.md) | Common base team | PR #12 | Smoke, no experimento individual completo |
+| Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
 
 ## Garantías vigentes
 
@@ -70,3 +98,8 @@
 - Los cuatro slots avanzados permanecen stubs intactos.
 - Fase 11 usa lectura filtrada PyArrow y conserva `test_status=sealed_not_evaluated`; no existen
   predicciones ni métricas de test.
+- `configs/data/panel_transforms.yaml` es la autoridad ejecutable model-ready.
+- No existe una rejilla común obligatoria de cinco ratios real/sintético.
+- Fases 0–11 forman la base común; Fase 12 pertenece al trabajo individual.
+- La deuda contractual del carry XNYS→`civil_daily` debe resolverse en una PR
+  común antes del tag; esta documentación no cambia la implementación 2.0.0.

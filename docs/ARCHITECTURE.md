@@ -1,162 +1,103 @@
 # Arquitectura de la base común
 
-## Estado actual
+## Estado y frontera
 
-Las Fases 0–7 están fusionadas en `develop`. La Fase 8 está técnicamente
-certificada en `feature/common-constraints` y pendiente de PR, CI y merge.
-
-```text
-macro native 5/5/5 ───────────┐
-fundamentals native 6/6 × 10 ─┼─► panel original wide (48.468 × 395)
-market prices + targets ──────┘                 │
-                                               ├─► transform train-only (48.468 × 145)
-                                               ├─► índices 252/20 y 60/1
-market adjClose 12 + 3 ─────────────────────────└─► benchmark enmascarado
-```
-
-## Componentes vigentes
+Las Fases 0–11 están fusionadas en `develop` y forman la base común técnica. Las Fases 12–15 son trabajo individual, integración y release según [ADR 0010](DECISIONS/0010-common-base-boundary.md); no son construcción común pendiente.
 
 ```text
-configs/data/panel_original.yaml
-configs/data/panel_transforms.yaml
-configs/windows/common.yaml
-configs/benchmark/masked_daily.yaml
-configs/splits/default.yaml
-        │
-        └── data/
-             ├── panel_registry.py / panel_pipeline.py
-             ├── transformations.py
-             ├── windows.py
-             ├── masking.py
-             └── benchmark_pipeline.py
+FRED/EIA ──> macro nativo 5/5/5 ──────────────┐
+SEC read-only ──> fundamentales nativos 6/6×10├─> panel PIT wide 48.468×395
+Tiingo EOD ──> mercado + targets ─────────────┘          │
+                                                        ├─> transforms train-only 48.468×145
+                                                        ├─> ventanas XNYS 252/20 y 60/1
+                                                        ├─> ventanas civiles 365/28
+                                                        └─> benchmark diario enmascarado
+
+transforms + ventanas + constraints
+        └─> WindowBatch [B,T,28]
+                 ├─> baseline_simple
+                 └─> generator_a … generator_d (slots neutrales)
+                           │
+                           └─> RawGeneratedBatch [S,B,T,25]
+                                      │
+                         inversa + constraints comunes
+                                      │
+                              GeneratedBatch [S,B,T,25]
+                                      │
+                          downstream [B,60,156]
 ```
 
-## Frontera de fuentes
+## Capas
 
-- SEC permanece read-only y no se consulta durante Fase 7.
-- El transformador consume exclusivamente el panel y diccionario certificados
-  de Fase 6, verificando el hash del panel.
-- El benchmark consume exclusivamente el Parquet de mercado certificado de
-  Fase 5 y verifica su manifest.
-- Ningún componente llama a FRED, EIA, SEC o Tiingo durante estos builds.
+### Fuentes y normalización
 
-## Flujo de transformación
+- Macro usa FRED/ALFRED y EIA v2 según el registry congelado.
+- SEC se consume mediante la interfaz certificada y estrictamente read-only.
+- Mercado y targets proceden de Tiingo EOD y calendario estadounidense certificado.
+- Los builds verifican schemas, hashes, cutoff, unidades y lineage.
 
-1. El diccionario de Fase 6 autoriza roles de origen.
-2. Macro y fundamentales se transforman según semántica congelada.
-3. Los retornos se calculan dentro de ticker y split desde `adjClose`.
-4. Scalers robustos se ajustan solo con train.
-5. Missing se neutraliza a cero conservando `observed_mask`.
-6. No aplicabilidad conserva `applicable_mask=0` y no se trata como missing.
-7. Labels se copian sin transformar y no entran en el registro de inputs.
+Los datos completos quedan locales e ignorados. Ninguna capa downstream vuelve a descargar o modifica las fuentes.
 
-## Ventanas y embargo
+### Panel point-in-time
 
-El índice generativo usa 252 sesiones y stride 20. El índice downstream usa 60
-sesiones, stride 1 y solo termina en targets válidos. Ambos excluyen las primeras
-20 sesiones de validation y test, permanecen dentro de un split y no materializan
-tensores.
+El panel original une macro por ámbito, fundamentales por ticker/CIK/feature y mercado por decisión. Cada valor debe cumplir `available_at_ts <= decision_timestamp`. Restatements y amendments son efectivos únicamente desde su disponibilidad.
 
-## Benchmark
+`applicable_mask` distingue variables sectoriales; `observed_mask` distingue valores conocidos. Event flags se activan solo en la primera sesión posterior a una publicación y staleness usa días civiles.
 
-Los 15 retornos diarios se escalan por serie con train. Tres máscaras de
-calendario conservan solo la última sesión semanal, mensual o trimestral. La
-verdad diaria y el input neutralizado son artefactos distintos. El manifest de
-test queda congelado por hash y seed 20260731.
+### Transformación model-ready
 
-## Límites de Fase 7
+`configs/data/panel_transforms.yaml` es la autoridad ejecutable. El diccionario de columnas autoriza roles y el transform state persiste parámetros e inversa.
 
-- No hay entrenamiento o muestreo de generadores.
-- No hay datos sintéticos, constraints o proyecciones económicas.
-- No hay mezclas real/sintético ni downstream.
-- No hay indicadores técnicos adicionales.
-- Los outputs completos permanecen locales e ignorados.
+- macro/mercado: scaler por feature;
+- fundamentales: scaler por ticker × feature;
+- fit exclusivamente train;
+- missing neutral con máscara explícita;
+- labels y niveles de precios excluidos del input.
 
-La Fase 8 y todas las fases posteriores quedan fuera de alcance hasta PR, CI y
-merge de esta fase.
-## Fase 8 — Motor de restricciones
+Las declaraciones de transform en registries nativos describen procedencia y semántica; ante diferencias, no reemplazan el contrato model-ready.
 
-La capa `synthfinance.constraints` se sitúa después de la inversión de las
-transformaciones y antes de cualquier generador futuro. Sus dependencias son
-unidireccionales: lee los registries congelados de macro, fundamentales y
-transformaciones; no lee ventanas, no descarga datos y no conoce modelos.
+### Ventanas y calendarios
 
-```text
-registry congelado
-        │
-        ▼
-ConstraintSpec (25/25) ──► inversión a unidades originales / float64
-        │                                  │
-        ├── bridge_reconstruction          ├── bounds explícitos
-        └── causal_nowcast                 ├── endpoint/suma/promedio/referencia
-                                           └── residual, coste, warnings, lineage
-```
+- Generativas XNYS: 252 sesiones, stride 20, conservadas como artefacto histórico común.
+- Generativas civiles: 365 días, stride 28, para macro/fundamentales.
+- Downstream: 60 sesiones XNYS, stride uno, endpoint con target válido.
 
-Bridge es retrospectivo y un guard impide su uso downstream. Causal rechaza
-anchors futuros. Las agregaciones usan calendario civil; NYSE solo reaparecerá
-cuando una trayectoria ya construida se alinee con fechas de decisión.
+No hay padding ni cruces de split; el embargo es de 20 sesiones. Las covariables de mercado XNYS se alinean as-of hacia atrás en el calendario civil sin crear retornos nuevos.
 
-No existe una identidad dura assets/liabilities/equity. Implied liabilities es
-un diagnóstico no entrenable que nunca modifica magnitudes.
+### Constraints
 
-## Fase 9 — Frontera generativa común
+El registry cubre 15 macro y diez fundamentales. La capa común invierte transforms, proyecta en unidades originales y `float64`, y conserva raw/projected, residual, coste, tolerancia y lineage.
 
-`synthfinance.models` consume artifacts de Fase 7 y delega la proyección en la
-capa común de Fase 8:
+`causal_nowcast` prohíbe anchors futuros y es el único modo downstream. `bridge_reconstruction` es retrospectivo. No existe hard constraint tautológico de liabilities.
 
-```text
-panel transformado + índice ──> materializador ──> WindowBatch [B,T,28]
-                                                   │
-                                            generador (raw only)
-                                                   │
-                                                   ▼
-                                      RawGeneratedBatch [S,B,T,25]
-                                                   │
-                                inverse transform + constraints
-                                                   ▼
-                                          GeneratedBatch auditable
-```
+### Interfaz generativa
 
-Registry, seeds y checkpoints no importan frameworks pesados. Los cuatro slots
-son neutrales y stubs. El contrato soporta `civil_daily` y `XNYS`, pero nunca
-mezcla calendarios dentro de un batch.
+El contrato 2.0.0 es agnóstico al framework. `WindowBatch` contiene 28 valores: 25 generables y tres retornos de contexto. Los outputs contienen exactamente las 25 variables macro/fundamentales.
 
-## Fase 10 — Baseline simple y rejilla civil
+Registry, seeds, materialización y checkpoints son comunes. Los cuatro slots continúan neutrales y las arquitecturas se deciden individualmente. `baseline_simple` está en un registry separado.
 
-`baseline_simple` implementa el contrato 2.0.0 desde un registry de referencia
-separado. Consume eventos oficiales nativos, el estado de transformaciones y
-el motor de constraints, sin modificar los cuatro slots avanzados.
+### Downstream
 
-```text
-eventos oficiales train --> calibración robusta y fallbacks
-                                      |
-índice civil 365/28 --> materialización [B,365,28]
-                                      |
-                               baseline raw [S,B,365,25]
-                                      |
-                      inversión + constraints de Fase 8
-                                      v
-                         GeneratedBatch [S,B,365,25]
-```
+El schema congelado usa 156 canales: 28 valores, 103 canales de máscaras/contexto y 25 `generated_mask`. Un guard central impide test en materialización, fit, selección, evaluación y escritura.
 
-Los retornos XNYS se alinean hacia atrás como contexto conocido, registrando
-staleness y evento nuevo, pero nunca se generan. Bridge y causal se materializan
-por separado; solo causal train puede alimentar futuras mezclas.
+Roles de evaluación:
 
-## Fase 11 — Downstream común
+- `train_mean`: control incondicional de ambas tareas;
+- `volatility_persistence`: control económico de volatilidad;
+- TCN c16/lr 0.001: utility probe de volatilidad;
+- TCN c32/lr 0.0003: utility probe de retorno.
 
-El downstream consume exclusivamente ventanas originales train/validation de 60 sesiones. Un
-lector PyArrow aplica el filtro de split antes de materializar y un guard central impide que test
-entre en dataset, transforms, fit, early stopping, selección, evaluación o escritura.
+Los feature sets son market-only, macro/fundamentales originales y macro/fundamentales sintéticos. Validation permanece real y test `sealed_not_evaluated`.
 
-```text
-panel transformado + índice 60/1 --filtro train/validation--> [B,60,156]
-                                                               |
-                         train_mean / Ridge / causal TCN pequeña
-                                                               |
-                           selección independiente por dos tareas
-```
+## Versiones
 
-El schema contiene 28 valores, contextos certificados y 25 `generated_mask`. Ticker/sector son
-one-hot estáticos. La selección es real-only; el adapter sintético se valida solo como contrato
-causal y no participa en el fit. PyTorch está aislado en el extra `downstream`.
+- Proyecto/config común: `configs/project.yaml`.
+- Paquete Python: `pyproject.toml`.
+- Contrato generativo: `configs/models/common_contract.yaml`, versión 2.0.0.
+- Contrato downstream: `configs/downstream/common.yaml`, versión 1.0.0.
+
+Cambiar una versión no implica cambiar automáticamente las demás.
+
+## Propiedad posterior al handoff
+
+La base común finaliza aquí. Cada integrante implementa exclusivamente su slot y entrega outputs compatibles. La consolidación usa contracts, hashes y manifests; no exige frameworks o arquitecturas iguales. Los cambios comunes futuros requieren issue, ADR si procede y PR separada.

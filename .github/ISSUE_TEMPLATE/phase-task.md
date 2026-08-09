@@ -1,10 +1,17 @@
 ---
-name: Phase task
-about: Plan and track one common-base phase
-title: "[Phase N] "
+name: Work item
+about: Plan a common, individual, integration, or release task
+title: "[Workstream] "
 labels: ""
 assignees: ""
 ---
+
+## Propiedad
+
+- [ ] Common
+- [ ] Individual
+- [ ] Integration
+- [ ] Release
 
 ## Objetivo
 
@@ -12,8 +19,14 @@ assignees: ""
 
 ## Fuera de alcance
 
+## Contratos y fuentes de verdad
+
 ## Criterios de aceptación
 
-## Riesgos científicos o de leakage
+## Riesgos científicos, PIT o leakage
+
+## Política de test
+
+`test_status = sealed_not_evaluated`
 
 ## Comandos de validación
