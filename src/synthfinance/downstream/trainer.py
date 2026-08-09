@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -90,7 +90,7 @@ def prepare_summaries(
     )
 
 
-def _candidate_specs(config: dict[str, Any]) -> list[dict[str, Any]]:
+def candidate_specs(config: dict[str, Any]) -> list[dict[str, Any]]:
     specs: list[dict[str, Any]] = [{"family": "train_mean", "candidate_id": "train_mean"}]
     for alpha in config["ridge_summary"]["alpha"]:
         specs.append(
@@ -118,7 +118,30 @@ def _primary_metric(task: str, metrics: dict[str, float]) -> float:
     return metrics["rmse_log"] if task == "volatility" else metrics["mae_raw"]
 
 
-def _train_tcn(
+def within_ticker_permutation(
+    indices: np.ndarray, store: DownstreamWindowStore, *, seed: int
+) -> np.ndarray:
+    """Create a deterministic donor permutation without crossing ticker or split."""
+
+    selected = np.asarray(indices, dtype=np.int64)
+    records = [store.get(int(index)) for index in selected]
+    if any(record.split != "validation" for record in records):
+        raise DownstreamContractError("feature sensitivity is validation-only")
+    tickers = np.asarray([record.ticker for record in records], dtype=str)
+    donors = selected.copy()
+    rng = np.random.default_rng(seed)
+    for ticker in sorted(set(tickers)):
+        positions = np.flatnonzero(tickers == ticker)
+        order = rng.permutation(len(positions))
+        if len(positions) > 1 and np.array_equal(order, np.arange(len(positions))):
+            order = np.roll(order, 1)
+        donors[positions] = selected[positions[order]]
+        if any(store.get(int(index)).ticker != ticker for index in donors[positions]):
+            raise DownstreamContractError("feature permutation crossed a ticker boundary")
+    return donors
+
+
+def train_tcn_candidate(
     *,
     store: DownstreamWindowStore,
     train_indices: np.ndarray,
@@ -130,11 +153,13 @@ def _train_tcn(
     spec: dict[str, Any],
     tcn_config: dict[str, Any],
     seed: int,
+    sensitivity_blocks: Mapping[str, Sequence[int]] | None = None,
 ) -> tuple[
     np.ndarray,
     int,
     list[dict[str, float]],
     dict[str, float | bool],
+    dict[str, np.ndarray],
 ]:
     torch = configure_torch_determinism(seed)
     static_width = len(tickers) + len(sectors)
@@ -160,9 +185,18 @@ def _train_tcn(
     first_grad_norm: float | None = None
     last_grad_norm = 0.0
 
-    def batch(indices: np.ndarray) -> tuple[Any, Any, Any]:
+    def batch(
+        indices: np.ndarray,
+        *,
+        donor_indices: np.ndarray | None = None,
+        replace_columns: Sequence[int] = (),
+    ) -> tuple[Any, Any, Any]:
         records = [store.get(int(item)) for item in indices]
-        dynamic = torch.from_numpy(np.stack([item.values for item in records]))
+        dynamic_values = np.stack([item.values for item in records])
+        if donor_indices is not None:
+            donor_values = np.stack([store.get(int(item)).values for item in donor_indices])
+            dynamic_values[:, :, list(replace_columns)] = donor_values[:, :, list(replace_columns)]
+        dynamic = torch.from_numpy(dynamic_values)
         static = torch.from_numpy(
             np.stack(
                 [
@@ -237,15 +271,34 @@ def _train_tcn(
         torch.equal(model.state_dict()[key], value) for key, value in best_state.items()
     )
 
-    def predict(indices: np.ndarray) -> np.ndarray:
+    def predict(
+        indices: np.ndarray,
+        *,
+        donor_indices: np.ndarray | None = None,
+        replace_columns: Sequence[int] = (),
+    ) -> np.ndarray:
         predictions: list[np.ndarray] = []
         with torch.no_grad():
             for start in range(0, len(indices), batch_size):
-                dynamic, static, _ = batch(indices[start : start + batch_size])
+                stop = start + batch_size
+                dynamic, static, _ = batch(
+                    indices[start:stop],
+                    donor_indices=None if donor_indices is None else donor_indices[start:stop],
+                    replace_columns=replace_columns,
+                )
                 predictions.append(model(dynamic, static).numpy())
         return np.concatenate(predictions)
 
     validation_predictions = predict(validation_indices)
+    sensitivity_predictions: dict[str, np.ndarray] = {}
+    if sensitivity_blocks:
+        donor_indices = within_ticker_permutation(validation_indices, store, seed=seed)
+        for name, columns in sensitivity_blocks.items():
+            sensitivity_predictions[name] = predict(
+                validation_indices,
+                donor_indices=donor_indices,
+                replace_columns=columns,
+            )
     parameter_count = sum(parameter.numel() for parameter in model.parameters())
     diagnostics = {
         "initial_train_loss": history[0]["train_loss"],
@@ -256,7 +309,13 @@ def _train_tcn(
         "final_grad_norm": last_grad_norm,
         "checkpoint_restored": checkpoint_restored,
     }
-    return validation_predictions, int(parameter_count), history, diagnostics
+    return (
+        validation_predictions,
+        int(parameter_count),
+        history,
+        diagnostics,
+        sensitivity_predictions,
+    )
 
 
 def select_task(
@@ -291,7 +350,7 @@ def select_task(
     prediction_rows: list[dict[str, object]] = []
     train_indices = store.subset_indices("train")
     validation_indices = store.subset_indices("validation")
-    for spec in _candidate_specs(candidate_config):
+    for spec in candidate_specs(candidate_config):
         for repetition in range(int(candidate_config["repetitions"])):
             seed = derive_downstream_seed(
                 base_seed,
@@ -337,7 +396,8 @@ def select_task(
                     parameter_count,
                     history,
                     diagnostics,
-                ) = _train_tcn(
+                    _,
+                ) = train_tcn_candidate(
                     store=store,
                     train_indices=train_indices,
                     validation_indices=validation_indices,

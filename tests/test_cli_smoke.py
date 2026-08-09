@@ -308,6 +308,7 @@ def test_help_lists_commands_through_phase_11() -> None:
     assert "build-downstream-dataset" in result.output
     assert "select-downstream-models" in result.output
     assert "validate-downstream-contract" in result.output
+    assert "audit-downstream-utility" in result.output
     assert "train-generator" not in result.output
 
 

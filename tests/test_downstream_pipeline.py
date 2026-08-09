@@ -12,7 +12,11 @@ from synthfinance.downstream.contracts import (
     canonical_hash,
 )
 from synthfinance.downstream.dataset import WindowRecord
-from synthfinance.downstream.pipeline import adapt_causal_synthetic_record
+from synthfinance.downstream.pipeline import (
+    DownstreamBuildError,
+    _evaluation_role_contract,
+    adapt_causal_synthetic_record,
+)
 from synthfinance.downstream.storage import write_json
 
 
@@ -46,6 +50,7 @@ def _record(values: np.ndarray, timestamp: pd.Timestamp) -> WindowRecord:
 def _metadata(schema: DownstreamFeatureSchema, timestamp: pd.Timestamp) -> dict[str, object]:
     return {
         "data_origin": "synthetic",
+        "feature_set": "synthetic_macro_fundamentals",
         "generator_id": "baseline_simple",
         "generator_run_id": "run-1",
         "sample_id": 4,
@@ -110,7 +115,7 @@ def test_productive_adapter_rejects_missing_sample_schema_and_return_substitutio
     timestamp = pd.Timestamp("2020-01-02T21:00:01Z")
     original = np.zeros((60, 156), dtype=np.float32)
     generated = np.zeros((60, 25), dtype=np.float32)
-    for mutation in ("sample_id", "generated_feature_schema_hash"):
+    for mutation in ("sample_id", "feature_set", "generated_feature_schema_hash"):
         metadata = _metadata(schema, timestamp)
         metadata.pop(mutation)
         with pytest.raises(DownstreamContractError):
@@ -138,3 +143,67 @@ def test_json_artifact_bytes_are_portable_and_hashable(tmp_path) -> None:
     expected = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode("utf-8")
     assert output.read_bytes() == expected
     assert b"\r\n" not in output.read_bytes()
+
+
+def test_predictive_controls_and_feature_dependent_utility_probes_are_distinct() -> None:
+    config = {
+        "evaluation_roles": {
+            "predictive_control": {"volatility": "train_mean", "return": "train_mean"},
+            "utility_probe": {
+                "volatility": "causal_tcn_small_c16_lr0.001",
+                "return": "causal_tcn_small_c32_lr0.0003",
+            },
+            "utility_probe_selection_pool": {"included_family": "causal_tcn_small"},
+        },
+        "feature_sets": {
+            "market_only": {},
+            "original_macro_fundamentals": {},
+            "synthetic_macro_fundamentals": {},
+        },
+    }
+    rows = []
+    for task, best in (
+        ("volatility", "causal_tcn_small_c16_lr0.001"),
+        ("return", "causal_tcn_small_c32_lr0.0003"),
+    ):
+        rows.extend(
+            [
+                {
+                    "task": task,
+                    "candidate_id": "train_mean",
+                    "family": "train_mean",
+                    "primary_metric": 0.5,
+                },
+                {
+                    "task": task,
+                    "candidate_id": best,
+                    "family": "causal_tcn_small",
+                    "primary_metric": 0.6,
+                },
+                {
+                    "task": task,
+                    "candidate_id": "causal_tcn_other",
+                    "family": "causal_tcn_small",
+                    "primary_metric": 0.7,
+                },
+            ]
+        )
+    roles = _evaluation_role_contract(
+        config,
+        pd.DataFrame(rows),
+        {"volatility": "train_mean", "return": "train_mean"},
+    )
+    assert roles["predictive_control"] == {"volatility": "train_mean", "return": "train_mean"}
+    assert all(value != "train_mean" for value in roles["utility_probe"].values())
+    assert set(roles["feature_sets"]) == {
+        "market_only",
+        "original_macro_fundamentals",
+        "synthetic_macro_fundamentals",
+    }
+    config["evaluation_roles"]["utility_probe"]["volatility"] = "train_mean"
+    with pytest.raises(DownstreamBuildError, match="feature-dependent"):
+        _evaluation_role_contract(
+            config,
+            pd.DataFrame(rows),
+            {"volatility": "train_mean", "return": "train_mean"},
+        )

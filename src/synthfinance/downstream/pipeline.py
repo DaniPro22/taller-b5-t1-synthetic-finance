@@ -19,16 +19,24 @@ from synthfinance.data.splits import load_split_config, split_for_date
 from synthfinance.downstream.contracts import (
     DownstreamContractError,
     SplitAccessGuard,
+    TargetTransform,
     canonical_hash,
 )
 from synthfinance.downstream.dataset import (
     DownstreamWindowStore,
     WindowRecord,
+    feature_set_indices,
     load_downstream_store,
     parquet_metadata_only,
 )
+from synthfinance.downstream.evaluation import equal_ticker_metrics, volatility_persistence
 from synthfinance.downstream.storage import write_json, write_parquet
-from synthfinance.downstream.trainer import prepare_summaries, select_task
+from synthfinance.downstream.trainer import (
+    candidate_specs,
+    prepare_summaries,
+    select_task,
+    train_tcn_candidate,
+)
 from synthfinance.reproducibility import code_fingerprint, git_identity
 from synthfinance.settings import PROJECT_ROOT
 
@@ -189,6 +197,174 @@ def _channel_categories(schema: Any) -> list[dict[str, Any]]:
     ]
 
 
+def _evaluation_role_contract(
+    config: dict[str, Any], selection_table: pd.DataFrame, global_winners: dict[str, str]
+) -> dict[str, Any]:
+    """Validate feature-free controls and fixed feature-dependent probes."""
+
+    configured = config["evaluation_roles"]
+    families = (
+        selection_table[["candidate_id", "family"]]
+        .drop_duplicates()
+        .set_index("candidate_id")["family"]
+        .to_dict()
+    )
+    predictive = dict(configured["predictive_control"])
+    probes = dict(configured["utility_probe"])
+    for task in ("volatility", "return"):
+        if predictive[task] not in families or probes[task] not in families:
+            raise DownstreamBuildError(f"unknown downstream role candidate for {task}")
+        if families[predictive[task]] != "train_mean":
+            raise DownstreamBuildError("predictive control must remain feature-free train_mean")
+        if probes[task] == "train_mean" or families[probes[task]] != "causal_tcn_small":
+            raise DownstreamBuildError("utility probe must be a feature-dependent causal TCN")
+        tcn = selection_table[
+            (selection_table["task"] == task) & (selection_table["family"] == "causal_tcn_small")
+        ]
+        best_tcn = str(tcn.groupby("candidate_id")["primary_metric"].mean().sort_values().index[0])
+        if probes[task] != best_tcn:
+            raise DownstreamBuildError(
+                f"configured {task} utility probe is not the best real-only validation TCN"
+            )
+    return {
+        "global_validation_winner": dict(global_winners),
+        "predictive_control": predictive,
+        "utility_probe": probes,
+        "utility_probe_selection_pool": configured["utility_probe_selection_pool"],
+        "feature_sets": config["feature_sets"],
+    }
+
+
+def _prediction_correlation(left: np.ndarray, right: np.ndarray) -> float:
+    if np.std(left) == 0.0 or np.std(right) == 0.0:
+        return 1.0 if np.array_equal(left, right) else 0.0
+    return float(np.corrcoef(left, right)[0, 1])
+
+
+def _sensitivity_rows(
+    *,
+    task: str,
+    candidate_id: str,
+    repetition: int,
+    seed: int,
+    permutation: str,
+    actual: np.ndarray,
+    original: np.ndarray,
+    permuted: np.ndarray,
+    tickers: np.ndarray,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    primary_name = "rmse_log" if task == "volatility" else "mae_raw"
+    for ticker in sorted(set(tickers)):
+        mask = tickers == ticker
+        original_metrics = equal_ticker_metrics(
+            task=task,
+            actual_raw=actual[mask],
+            predicted_raw=original[mask],
+            tickers=tickers[mask],
+        )
+        permuted_metrics = equal_ticker_metrics(
+            task=task,
+            actual_raw=actual[mask],
+            predicted_raw=permuted[mask],
+            tickers=tickers[mask],
+        )
+        mean_absolute_change = float(np.mean(np.abs(original[mask] - permuted[mask])))
+        prediction_scale = max(float(np.std(original[mask], ddof=0)), 1e-8)
+        rows.append(
+            {
+                "task": task,
+                "candidate_id": candidate_id,
+                "repetition": repetition,
+                "seed": seed,
+                "split": "validation",
+                "feature_set": "original_macro_fundamentals",
+                "permutation": permutation,
+                "ticker": ticker,
+                "mean_absolute_prediction_change": mean_absolute_change,
+                "relative_mean_absolute_change": mean_absolute_change / prediction_scale,
+                "prediction_correlation": _prediction_correlation(original[mask], permuted[mask]),
+                "original_primary_metric": original_metrics[primary_name],
+                "permuted_primary_metric": permuted_metrics[primary_name],
+                "primary_metric_change": (
+                    permuted_metrics[primary_name] - original_metrics[primary_name]
+                ),
+            }
+        )
+    aggregate = {
+        key: float(np.mean([row[key] for row in rows]))
+        for key in (
+            "mean_absolute_prediction_change",
+            "relative_mean_absolute_change",
+            "prediction_correlation",
+            "original_primary_metric",
+            "permuted_primary_metric",
+            "primary_metric_change",
+        )
+    }
+    rows.append(
+        {
+            "task": task,
+            "candidate_id": candidate_id,
+            "repetition": repetition,
+            "seed": seed,
+            "split": "validation",
+            "feature_set": "original_macro_fundamentals",
+            "permutation": permutation,
+            "ticker": "__equal_weight__",
+            **aggregate,
+        }
+    )
+    return rows
+
+
+def _volatility_persistence_audit(
+    store: DownstreamWindowStore, transform_state_path: Path
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    state = json.loads(transform_state_path.read_text(encoding="utf-8"))
+    parameter = next(
+        item
+        for item in state["parameters"]
+        if item["scope"] == "market_feature" and item["feature_id"] == "own_log_return"
+    )
+    lookup = {name: index for index, name in enumerate(store.schema.feature_names)}
+    value_index = lookup["market_own_log_return__scaled"]
+    observed_index = lookup["market_own_log_return__observed_mask"]
+    rows: list[dict[str, Any]] = []
+    for split in ("train", "validation"):
+        for index in store.subset_indices(split):
+            record = store.get(int(index))
+            if not np.all(record.values[-20:, observed_index] == 1.0):
+                raise DownstreamBuildError("volatility persistence found an unobserved past return")
+            raw_returns = record.values[-20:, value_index].astype(np.float64) * float(
+                parameter["scale"]
+            ) + float(parameter["median"])
+            rows.append(
+                {
+                    "window_id": record.window_id,
+                    "ticker": record.ticker,
+                    "split": split,
+                    "feature_set": "market_only",
+                    "actual": record.label_volatility,
+                    "prediction": volatility_persistence(raw_returns),
+                    "past_sessions_used": 20,
+                    "future_returns_used": 0,
+                }
+            )
+    frame = pd.DataFrame(rows)
+    metrics: dict[str, Any] = {}
+    for split in ("train", "validation"):
+        selected = frame[frame["split"] == split]
+        metrics[split] = equal_ticker_metrics(
+            task="volatility",
+            actual_raw=selected["actual"].to_numpy(),
+            predicted_raw=selected["prediction"].to_numpy(),
+            tickers=selected["ticker"].to_numpy(),
+            split=split,
+        )
+    return frame, metrics
+
+
 def _write_run_directory(
     *,
     run_id: str,
@@ -301,6 +477,7 @@ def adapt_causal_synthetic_record(
 
     required = {
         "data_origin",
+        "feature_set",
         "generator_id",
         "generator_run_id",
         "sample_id",
@@ -317,6 +494,8 @@ def adapt_causal_synthetic_record(
         raise DownstreamContractError(f"synthetic adapter metadata missing {missing}")
     if metadata["data_origin"] != "synthetic":
         raise DownstreamContractError("synthetic adapter requires data_origin=synthetic")
+    if metadata["feature_set"] != "synthetic_macro_fundamentals":
+        raise DownstreamContractError("synthetic adapter requires the frozen synthetic feature set")
     if isinstance(metadata["sample_id"], bool) or not isinstance(metadata["sample_id"], int):
         raise DownstreamContractError("synthetic adapter requires one integer sample_id")
     if metadata.get("mode") != "causal_nowcast":
@@ -369,6 +548,7 @@ def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
     generated = record.values[:, :25].copy()
     metadata = {
         "data_origin": "synthetic",
+        "feature_set": "synthetic_macro_fundamentals",
         "generator_id": "baseline_simple",
         "generator_run_id": "phase11-contract-smoke",
         "sample_id": 0,
@@ -596,6 +776,7 @@ def run_downstream_selection(
     table = pd.concat([item.table for item in selections], ignore_index=True)
     predictions = pd.concat([item.validation_predictions for item in selections], ignore_index=True)
     selected = {item.task: item.selected_candidate for item in selections}
+    roles = _evaluation_role_contract(config, table, selected)
     output_root = PROJECT_ROOT / config["outputs"]["root"]
     guard = SplitAccessGuard()
     write_parquet(output_root / config["outputs"]["selection"], table, guard)
@@ -607,6 +788,7 @@ def run_downstream_selection(
         "run_id": run_id,
         "selected_config_volatility": selected["volatility"],
         "selected_config_return": selected["return"],
+        **roles,
         "selection_is_independent_by_task": True,
         "selection_data_origin": "original",
         "selection_splits": ["train", "validation"],
@@ -636,6 +818,7 @@ def run_downstream_selection(
         {
             "status": "CERTIFIED",
             "selected_models": selected,
+            **roles,
             "candidate_rows": len(table),
             "validation_prediction_rows": len(predictions),
             "synthetic_adapter_smoke": smoke["status"],
@@ -659,6 +842,7 @@ def run_downstream_selection(
     manifest["run_id"] = run_id
     manifest["candidate_config_hash"] = _file_hash(candidates_path)
     manifest.update(provenance)
+    manifest.update(roles)
     manifest["run_directories"] = run_directories
     manifest["outputs"] = {}
     for key in (
@@ -678,6 +862,196 @@ def run_downstream_selection(
             manifest["outputs"][key] = {"path": relative, "sha256": _file_hash(path)}
     write_json(output_root / config["outputs"]["dataset_manifest"], manifest, guard)
     return DownstreamBuildResult(quality, manifest, table, predictions)
+
+
+def run_downstream_utility_audit(
+    config_path: Path = PROJECT_ROOT / "configs/downstream/common.yaml",
+    candidates_path: Path = PROJECT_ROOT / "configs/downstream/model_candidates.yaml",
+) -> dict[str, Any]:
+    """Audit fixed utility probes and persistence without rerunning candidate selection."""
+
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    candidates = yaml.safe_load(candidates_path.read_text(encoding="utf-8"))
+    store, _, _ = build_downstream_dataset(config_path, persist=False)
+    summaries = prepare_summaries(
+        store,
+        tickers=tuple(config["static_covariates"]["tickers"]),
+        sectors=tuple(config["static_covariates"]["sectors"]),
+    )
+    output_root = PROJECT_ROOT / config["outputs"]["root"]
+    selection_path = output_root / config["outputs"]["selection"]
+    quality_path = output_root / config["outputs"]["dataset_quality"]
+    manifest_path = output_root / config["outputs"]["dataset_manifest"]
+    if not selection_path.exists() or not quality_path.exists() or not manifest_path.exists():
+        raise DownstreamBuildError("certified historical selection outputs are required")
+    selection_table = pd.read_parquet(selection_path)
+    quality = json.loads(quality_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    roles = _evaluation_role_contract(config, selection_table, quality["selected_models"])
+    mappings = feature_set_indices(store.schema)
+    sensitivity_blocks = {
+        "values_only": mappings["generated_values"],
+        "full_block": mappings["generated_full_block"],
+    }
+    train_indices = store.subset_indices("train")
+    validation_indices = store.subset_indices("validation")
+    validation_mask = summaries.splits == "validation"
+    train_mask = summaries.splits == "train"
+    validation_tickers = summaries.tickers[validation_mask]
+    specs = {item["candidate_id"]: item for item in candidate_specs(candidates)}
+    sensitivity_rows: list[dict[str, Any]] = []
+    historical_metric_matches = 0
+    for task in ("volatility", "return"):
+        candidate_id = roles["utility_probe"][task]
+        spec = specs[candidate_id]
+        target_raw = (
+            summaries.targets_volatility if task == "volatility" else summaries.targets_return
+        )
+        target_transform = TargetTransform.fit(
+            task, target_raw[train_mask], summaries.splits[train_mask]
+        )
+        historical = selection_table[
+            (selection_table["task"] == task) & (selection_table["candidate_id"] == candidate_id)
+        ].sort_values("repetition")
+        if len(historical) != int(candidates["repetitions"]):
+            raise DownstreamBuildError("utility probe lacks the three historical repetitions")
+        for row in historical.itertuples(index=False):
+            original_standardized, _, _, diagnostics, variants = train_tcn_candidate(
+                store=store,
+                train_indices=train_indices,
+                validation_indices=validation_indices,
+                task=task,
+                target_transform=target_transform,
+                tickers=tuple(config["static_covariates"]["tickers"]),
+                sectors=tuple(config["static_covariates"]["sectors"]),
+                spec=spec,
+                tcn_config=candidates["causal_tcn_small"],
+                seed=int(row.seed),
+                sensitivity_blocks=sensitivity_blocks,
+            )
+            if not diagnostics["checkpoint_restored"]:
+                raise DownstreamBuildError("utility probe did not restore its best checkpoint")
+            original = target_transform.inverse(original_standardized)
+            original_metrics = equal_ticker_metrics(
+                task=task,
+                actual_raw=target_raw[validation_mask],
+                predicted_raw=original,
+                tickers=validation_tickers,
+            )
+            primary_name = "rmse_log" if task == "volatility" else "mae_raw"
+            if not np.isclose(original_metrics[primary_name], float(row.primary_metric), atol=1e-7):
+                raise DownstreamBuildError(
+                    "utility probe no longer reproduces historical validation"
+                )
+            historical_metric_matches += 1
+            for permutation, standardized in variants.items():
+                sensitivity_rows.extend(
+                    _sensitivity_rows(
+                        task=task,
+                        candidate_id=candidate_id,
+                        repetition=int(row.repetition),
+                        seed=int(row.seed),
+                        permutation=permutation,
+                        actual=target_raw[validation_mask],
+                        original=original,
+                        permuted=target_transform.inverse(standardized),
+                        tickers=validation_tickers,
+                    )
+                )
+    sensitivity = pd.DataFrame(sensitivity_rows)
+    aggregate = (
+        sensitivity[sensitivity["ticker"] == "__equal_weight__"]
+        .groupby(["task", "candidate_id", "permutation"], as_index=False)
+        .agg(
+            mean_absolute_prediction_change=("mean_absolute_prediction_change", "mean"),
+            relative_mean_absolute_change=("relative_mean_absolute_change", "mean"),
+            prediction_correlation=("prediction_correlation", "mean"),
+            original_primary_metric=("original_primary_metric", "mean"),
+            permuted_primary_metric=("permuted_primary_metric", "mean"),
+            primary_metric_change=("primary_metric_change", "mean"),
+        )
+    )
+    threshold = float(config["feature_sensitivity"]["minimum_relative_mean_absolute_change"])
+    responsive = bool((aggregate["relative_mean_absolute_change"] >= threshold).all())
+    persistence, persistence_metrics = _volatility_persistence_audit(
+        store, PROJECT_ROOT / config["inputs"]["transform_state"]
+    )
+    guard = SplitAccessGuard()
+    sensitivity_path = output_root / config["outputs"]["utility_probe_sensitivity"]
+    audit_path = output_root / config["outputs"]["utility_probe_audit"]
+    persistence_path = output_root / config["outputs"]["volatility_persistence_predictions"]
+    write_parquet(sensitivity_path, sensitivity, guard)
+    write_parquet(persistence_path, persistence, guard)
+    audit = {
+        "status": "CERTIFIED" if responsive else "BLOCKED_FEATURE_INSENSITIVE",
+        **roles,
+        "feature_sensitivity_status": "responsive" if responsive else "invariant",
+        "feature_sensitivity_threshold": threshold,
+        "feature_sensitivity_aggregate": aggregate.to_dict(orient="records"),
+        "feature_set_contract": {
+            "generated_value_channels": len(mappings["generated_values"]),
+            "generated_full_block_channels": len(mappings["generated_full_block"]),
+            "market_value_channels": len(mappings["market_values"]),
+            "mapping_source": "downstream_feature_schema.json names",
+            "semantic_schema_hash": store.schema.semantic_schema_hash,
+        },
+        "utility_metric_definitions": config["utility_comparison"],
+        "shared_probe_weights_and_seeds_across_feature_sets": True,
+        "historical_probe_repetitions_reproduced": historical_metric_matches,
+        "volatility_persistence": {
+            "definition": "RV20 over the last 20 endpoint-available own log returns",
+            "future_returns_used": 0,
+            "metrics": persistence_metrics,
+        },
+        "test_status": "sealed_not_evaluated",
+    }
+    write_json(audit_path, audit, guard)
+    provenance = _downstream_provenance(
+        config_path, PROJECT_ROOT / config["inputs"]["window_manifest"]
+    )
+    quality.update(
+        {
+            **roles,
+            "feature_sensitivity_status": audit["feature_sensitivity_status"],
+            "feature_sensitivity_aggregate": audit["feature_sensitivity_aggregate"],
+            "feature_set_contract": audit["feature_set_contract"],
+            "utility_metric_definitions": audit["utility_metric_definitions"],
+            "volatility_persistence": audit["volatility_persistence"],
+            "quality_gates": {
+                **quality["quality_gates"],
+                "predictive_controls_frozen": True,
+                "utility_probes_feature_dependent": True,
+                "utility_probe_historical_metrics_reproduced": historical_metric_matches == 6,
+                "utility_probe_feature_responsive": responsive,
+                "volatility_persistence_past_only": bool(
+                    (persistence["future_returns_used"] == 0).all()
+                ),
+            },
+            "provenance": provenance,
+        }
+    )
+    manifest.update(
+        {
+            **roles,
+            **provenance,
+            "feature_sensitivity_status": audit["feature_sensitivity_status"],
+            "test_status": "sealed_not_evaluated",
+        }
+    )
+    for key, path in (
+        ("utility_probe_sensitivity", sensitivity_path),
+        ("utility_probe_audit", audit_path),
+        ("volatility_persistence_predictions", persistence_path),
+    ):
+        manifest.setdefault("outputs", {})[key] = {
+            "path": path.relative_to(PROJECT_ROOT).as_posix(),
+            "sha256": _file_hash(path),
+        }
+    write_json(quality_path, quality, guard)
+    write_json(manifest_path, manifest, guard)
+    if not responsive:
+        raise DownstreamBuildError("utility probe is invariant to generated feature permutations")
+    return audit
 
 
 def validate_downstream_contract(

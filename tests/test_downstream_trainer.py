@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
 from synthfinance.downstream.dataset import load_downstream_store
-from synthfinance.downstream.trainer import prepare_summaries, select_task
+from synthfinance.downstream.trainer import (
+    prepare_summaries,
+    select_task,
+    within_ticker_permutation,
+)
 
 
 def test_selection_tie_rule_prefers_fewer_parameters_then_stability_then_id() -> None:
@@ -97,3 +102,18 @@ def test_complete_train_mean_selection_keeps_test_partition_sentinel_cold(tmp_pa
     assert result.selected_candidate == "train_mean"
     assert set(summaries.splits) == {"train", "validation"}
     assert "test" not in touched
+
+
+def test_feature_permutation_is_deterministic_and_never_mixes_tickers_or_splits() -> None:
+    records = {
+        0: SimpleNamespace(ticker="A", split="validation"),
+        1: SimpleNamespace(ticker="A", split="validation"),
+        2: SimpleNamespace(ticker="B", split="validation"),
+        3: SimpleNamespace(ticker="B", split="validation"),
+    }
+    store = SimpleNamespace(get=lambda index: records[index])
+    indices = np.asarray([0, 1, 2, 3])
+    left = within_ticker_permutation(indices, store, seed=42)
+    right = within_ticker_permutation(indices, store, seed=42)
+    assert np.array_equal(left, right)
+    assert [records[index].ticker for index in left] == ["A", "A", "B", "B"]

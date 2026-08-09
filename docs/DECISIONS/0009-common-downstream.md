@@ -30,6 +30,50 @@ ventanas causales de 60 sesiones.
 - Test queda sellado: `test_status=sealed_not_evaluated`. En Fase 11 solo se permite metadata
   estructural congelada. Ningún valor, label, predicción, métrica o decisión puede usar test.
 
+## Roles de evaluación
+
+La selección predictiva real-only identifica `train_mean` como ganador global de validation en
+ambas tareas. Es un control incondicional válido, pero no consume features y por ello no puede
+medir por sí solo la utilidad de sustituir una representación macro/fundamental. Se congelan dos
+roles distintos:
+
+| Tarea | `predictive_control` | `synthetic_utility_probe` |
+|---|---|---|
+| Volatilidad | `train_mean` | `causal_tcn_small_c16_lr0.001` |
+| Retorno | `train_mean` | `causal_tcn_small_c32_lr0.0003` |
+
+Los probes son las mejores TCN feature-dependent de su tarea según validation real-only y quedan
+fijadas antes de comparar datos sintéticos. No son ganadoras globales. Ridge queda fuera como probe
+principal por su inestabilidad out-of-time documentada.
+
+La Fase 12 reutilizará exactamente la misma arquitectura, pesos/protocolo y seeds sobre tres
+representaciones derivadas por nombre del schema: `market_only`,
+`original_macro_fundamentals` y `synthetic_macro_fundamentals`. Los tres retornos, targets,
+fechas y estáticas permanecen idénticos; únicamente el último caso sustituye los 25 canales
+macro/fundamentales y activa su `generated_mask`.
+
+Para una métrica donde menor es mejor se congelan:
+
+```text
+utility_delta = metric(synthetic) - metric(original)
+utility_improvement = metric(original) - metric(synthetic)
+original_information_delta = metric(original) - metric(market_only)
+```
+
+Estos deltas no se calculan aún con datasets sintéticos completos. El sanity real-only solo
+comprueba que los probes reaccionan al bloque sustituible. Se añade además
+`volatility_persistence`, benchmark causal no entrenable construido con los últimos 20 retornos
+propios disponibles hasta el endpoint; no es un utility probe ni amplía la rejilla.
+
+Interpretaciones futuras:
+
+1. el sintético mejora el probe y supera los controles;
+2. mejora el probe frente a original, pero no supera `train_mean`;
+3. produce un efecto esencialmente nulo;
+4. degrada la utilidad predictiva.
+
+Mejorar el probe no implica necesariamente superar el control incondicional.
+
 ## Acceso por split
 
 Todo lector requiere `allowed_splits`; el default es `[train, validation]`. PyArrow Dataset aplica
@@ -52,6 +96,8 @@ test_decision_influence = false
 - Las 720 filas con target inválido permanecen upstream, pero nunca son endpoints downstream.
 - La primera evaluación oficial de test se difiere a Fase 13/14.
 - Fase 12 podrá construir mezclas sin modificar este downstream ni sus hiperparámetros.
+- La comparación de utilidad debe informar siempre control predictivo, probe y feature set; nunca
+  presentar la TCN fijada como ganadora global.
 
 ## Alternativas rechazadas
 
@@ -60,4 +106,3 @@ test_decision_influence = false
 - Usar bridge para downstream causal.
 - Convertir PyTorch en dependencia principal.
 - Colapsar `sample_id` o generar retornos de mercado.
-

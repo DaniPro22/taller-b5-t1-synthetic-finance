@@ -10,6 +10,18 @@ import pandas as pd
 from synthfinance.downstream.contracts import DownstreamContractError, SplitAccessGuard
 
 
+def volatility_persistence(past_log_returns: np.ndarray, *, horizon_sessions: int = 20) -> float:
+    """Annualized realized volatility from the last known returns at the endpoint."""
+
+    returns = np.asarray(past_log_returns, dtype=np.float64)
+    if returns.ndim != 1 or len(returns) < horizon_sessions:
+        raise DownstreamContractError("volatility persistence needs 20 past sessions")
+    trailing = returns[-horizon_sessions:]
+    if not np.isfinite(trailing).all():
+        raise DownstreamContractError("volatility persistence requires finite past returns")
+    return float(np.sqrt((252.0 / horizon_sessions) * np.sum(trailing**2)))
+
+
 def _spearman(actual: np.ndarray, predicted: np.ndarray) -> float:
     if len(actual) < 2:
         return 0.0

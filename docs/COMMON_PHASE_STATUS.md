@@ -23,6 +23,10 @@
 - Test sellado: cero acceso a valores/labels y cero predicciones/métricas.
 - Adapter sintético causal validado con smoke `baseline_simple`; bridge rechazado.
 - Auditoría Ridge/TCN completada: no hay bug de fit/inversión; `train_mean` continúa seleccionado.
+- Roles experimentales separados: `train_mean` es control predictivo; las mejores TCN real-only
+  quedan congeladas como probes feature-dependent, no como ganadoras globales.
+- Sanity de sensibilidad values-only/full-block certificado en validation sin acceder a test.
+- Benchmark causal `volatility_persistence` calculado con 20 retornos pasados; no usa futuro.
 - Gates de mercado, panel, ventanas y benchmark calculadas sobre artefactos, no declarativas.
 - CTRA capex (5 eventos; 2016-12-31) y D capex (41; 2020-03-31) son warnings sin imputación.
 - Manifests y runs incluyen code fingerprint y provenance reproducible.

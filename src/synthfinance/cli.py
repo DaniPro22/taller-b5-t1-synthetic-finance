@@ -91,6 +91,7 @@ from synthfinance.downstream.pipeline import (
     DownstreamBuildError,
     build_downstream_dataset,
     run_downstream_selection,
+    run_downstream_utility_audit,
     validate_downstream_contract,
 )
 from synthfinance.logging_utils import configure_logging
@@ -187,6 +188,27 @@ def validate_downstream_contract_command(
             sort_keys=False,
         ).rstrip()
     )
+
+
+@app.command("audit-downstream-utility")
+def audit_downstream_utility_command(
+    config: Annotated[
+        Path,
+        typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+    candidates: Annotated[
+        Path,
+        typer.Option("--candidates", exists=True, file_okay=True, dir_okay=False),
+    ] = PROJECT_ROOT / "configs" / "downstream" / "model_candidates.yaml",
+) -> None:
+    """Audit fixed feature-dependent probes and causal persistence without test."""
+
+    try:
+        result = run_downstream_utility_audit(config, candidates)
+    except (DownstreamBuildError, OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Downstream utility audit error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(yaml.safe_dump(result, sort_keys=False).rstrip())
 
 
 @app.command("build-simple-baseline")

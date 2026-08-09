@@ -8,7 +8,7 @@ from synthfinance.downstream.contracts import (
     SealedTestAccessError,
     TargetTransform,
 )
-from synthfinance.downstream.evaluation import equal_ticker_metrics
+from synthfinance.downstream.evaluation import equal_ticker_metrics, volatility_persistence
 
 
 def test_label_transforms_fit_train_only_and_invert() -> None:
@@ -74,3 +74,12 @@ def test_metrics_reject_nonfinite_values() -> None:
             predicted_raw=np.asarray([1.0, 2.0]),
             tickers=["A", "A"],
         )
+
+
+def test_volatility_persistence_uses_exactly_last_20_past_returns() -> None:
+    returns = np.arange(1, 31, dtype=np.float64) / 1000.0
+    expected = np.sqrt((252.0 / 20.0) * np.sum(returns[-20:] ** 2))
+    assert volatility_persistence(returns) == pytest.approx(expected)
+    changed_old_history = returns.copy()
+    changed_old_history[:10] = 999.0
+    assert volatility_persistence(changed_old_history) == pytest.approx(expected)

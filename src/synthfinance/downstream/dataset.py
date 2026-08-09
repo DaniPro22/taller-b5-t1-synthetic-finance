@@ -106,6 +106,70 @@ def build_feature_schema(transform_state_path: Path) -> DownstreamFeatureSchema:
     )
 
 
+def feature_set_indices(schema: DownstreamFeatureSchema) -> dict[str, tuple[int, ...]]:
+    """Derive ablation channel mappings from the frozen schema, never positions."""
+
+    lookup = {name: index for index, name in enumerate(schema.feature_names)}
+    generated_values = tuple(lookup[name] for name in schema.generated_feature_names)
+    generated_bases = tuple(
+        name.removesuffix("__scaled") for name in schema.generated_feature_names
+    )
+    generated_full_block = tuple(
+        index
+        for index, name in enumerate(schema.feature_names)
+        if any(
+            name == f"{base}__scaled" or name.startswith(f"{base}__") for base in generated_bases
+        )
+    )
+    market_values = tuple(
+        lookup[name]
+        for name in schema.value_feature_names
+        if name not in schema.generated_feature_names
+    )
+    market_bases = tuple(
+        name.removesuffix("__scaled")
+        for name in schema.value_feature_names
+        if name not in schema.generated_feature_names
+    )
+    market_context = tuple(
+        index
+        for index, name in enumerate(schema.feature_names)
+        if any(name.startswith(f"{base}__") for base in market_bases) and index not in market_values
+    )
+    if len(generated_values) != 25 or len(market_values) != 3:
+        raise DownstreamContractError(
+            "feature-set mapping must contain 25 generated + 3 market values"
+        )
+    if set(generated_values) & set(market_values):
+        raise DownstreamContractError("generated and market feature mappings overlap")
+    return {
+        "generated_values": generated_values,
+        "generated_full_block": generated_full_block,
+        "market_only": tuple(sorted((*market_values, *market_context))),
+        "market_values": market_values,
+    }
+
+
+def apply_feature_set(
+    values: np.ndarray, schema: DownstreamFeatureSchema, feature_set: str
+) -> np.ndarray:
+    """Apply the frozen original/market-only ablation without changing labels or metadata."""
+
+    array = np.asarray(values, dtype=np.float32)
+    if array.shape[-1] != schema.feature_count:
+        raise DownstreamContractError("feature-set input does not match the frozen schema")
+    if feature_set == "original_macro_fundamentals":
+        return array.copy()
+    if feature_set == "market_only":
+        output = np.zeros_like(array)
+        keep = feature_set_indices(schema)["market_only"]
+        output[..., list(keep)] = array[..., list(keep)]
+        return output
+    if feature_set == "synthetic_macro_fundamentals":
+        raise DownstreamContractError("synthetic feature set requires the guarded causal adapter")
+    raise DownstreamContractError(f"unknown downstream feature set: {feature_set}")
+
+
 @dataclass(frozen=True)
 class WindowRecord:
     values: np.ndarray

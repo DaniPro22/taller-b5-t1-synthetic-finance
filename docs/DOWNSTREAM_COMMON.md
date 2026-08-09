@@ -30,6 +30,42 @@ RV20 `0.708254` y MAE de retorno `0.084961`, siempre como promedio equiponderado
 por ticker. La tabla completa conserva las 54 ejecuciones; no se sustituyó el resultado por una
 arquitectura más compleja.
 
+## Control predictivo y probe de utilidad
+
+`train_mean` permanece como `predictive_control` de ambas tareas: mide si un predictor supera una
+referencia incondicional, pero no usa features y no sirve por sí solo para comparar una
+representación original con otra sintética. Los probes feature-dependent quedan congelados a
+partir de validation real-only, antes de observar cualquier mezcla:
+
+- volatilidad: `causal_tcn_small_c16_lr0.001`;
+- retorno: `causal_tcn_small_c32_lr0.0003`.
+
+No son ganadores globales. Son probes fijos de sensibilidad informativa. Ridge no se usa como
+probe principal por la extrapolación out-of-time documentada.
+
+Los tres feature sets comparten arquitectura, seeds, mercado real, targets, fechas y estáticas:
+
+| Feature set | Macro/fundamentales | Mercado | `generated_mask` |
+|---|---|---|---|
+| `market_only` | neutralizados, sin contexto útil | tres retornos reales | 0 |
+| `original_macro_fundamentals` | 25 canales originales | tres retornos reales | 0 |
+| `synthetic_macro_fundamentals` | sustitución causal de los 25 | tres retornos reales | posiciones generadas |
+
+El mapping se deriva de los nombres del schema congelado. En Fase 12 se calcularán
+`utility_delta=synthetic-original`, `utility_improvement=original-synthetic` para métricas donde
+menor es mejor y `original_information_delta=original-market_only`. El control `train_mean` se
+reportará externamente.
+
+El sanity de validation permuta dentro de cada ticker, sin cruzar splits. La permutación values-only
+y la de bloque completo cambian materialmente las predicciones de ambos probes, por lo que quedan
+certificados como sensibles. Esto no demuestra que el sintético vaya a mejorar: las cuatro
+interpretaciones admisibles son mejora que supera controles, mejora sin superar `train_mean`,
+efecto nulo o degradación.
+
+`volatility_persistence` añade un benchmark económico causal no entrenable: calcula RV histórica
+con exactamente los últimos 20 retornos propios disponibles dentro de la ventana. Nunca usa
+retornos futuros y no es un utility probe.
+
 El hash semántico del schema es
 `713bcfb032beb8c65d97ffeb776a9815a0f67567909d5d9836fd5f362f152690`. Se persiste por
 separado del SHA-256 binario del fichero para no confundir contrato con serialización.
@@ -83,6 +119,7 @@ hashes de config/schema/input y un fingerprint del código productivo.
 python -m synthfinance.cli build-downstream-dataset
 python -m synthfinance.cli select-downstream-models
 python -m synthfinance.cli validate-downstream-contract
+python -m synthfinance.cli audit-downstream-utility
 ```
 
 Los outputs completos y runs permanecen ignorados. La selección no inicia mezclas ni evaluación

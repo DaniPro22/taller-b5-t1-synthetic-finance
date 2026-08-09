@@ -4,11 +4,17 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from synthfinance.downstream.contracts import AccessMode, ParquetMetadata, SealedTestAccessError
-from synthfinance.downstream.dataset import build_feature_schema, read_filtered_parquet
+from synthfinance.downstream.dataset import (
+    apply_feature_set,
+    build_feature_schema,
+    feature_set_indices,
+    read_filtered_parquet,
+)
 
 
 def test_filtered_reader_never_materializes_test_and_sentinel_stays_cold(tmp_path: Path) -> None:
@@ -85,3 +91,28 @@ def test_semantic_schema_hash_is_stable_while_file_sha_covers_serialization(tmp_
         == build_feature_schema(pretty).semantic_schema_hash
     )
     assert sha256(compact.read_bytes()).hexdigest() != sha256(pretty.read_bytes()).hexdigest()
+
+
+def test_feature_sets_derive_exact_25_generated_channels_from_schema(tmp_path: Path) -> None:
+    values = (
+        [f"macro_f{i}__scaled" for i in range(15)]
+        + [f"fundamental_f{i}__scaled" for i in range(10)]
+        + [f"market_f{i}__scaled" for i in range(3)]
+    )
+    contexts = [name.replace("__scaled", "__observed_mask") for name in values]
+    while len(values) + len(contexts) < 131:
+        contexts.append(f"context_{len(contexts)}")
+    state = tmp_path / "state.json"
+    state.write_text(
+        json.dumps({"model_value_columns": values, "model_input_columns": values + contexts}),
+        encoding="utf-8",
+    )
+    schema = build_feature_schema(state)
+    mapping = feature_set_indices(schema)
+    assert len(mapping["generated_values"]) == 25
+    assert len(mapping["market_values"]) == 3
+    source = np.ones((2, 60, 156), dtype=np.float32)
+    market_only = apply_feature_set(source, schema, "market_only")
+    assert (market_only[..., list(mapping["generated_values"])] == 0).all()
+    assert (market_only[..., list(mapping["market_values"])] == 1).all()
+    assert (apply_feature_set(source, schema, "original_macro_fundamentals") == source).all()
