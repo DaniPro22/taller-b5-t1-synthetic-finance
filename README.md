@@ -10,7 +10,7 @@ Las Fases 0–11 forman la base común técnica y están fusionadas en `develop`
 - Slots neutrales: `generator_a`, `generator_b`, `generator_c`, `generator_d`.
 - Baseline compartido: `baseline_simple`, certificado.
 - Test financiero: `sealed_not_evaluated`.
-- Tag previsto: `v0.1.0-common-base`, todavía pendiente.
+- Tag previsto: `v0.1.0-common-base`, bloqueado hasta fusionar la PR #15 y resolver la deuda contractual pre-release del carry XNYS→`civil_daily`.
 
 Empieza por [docs/START_HERE.md](docs/START_HERE.md). El [mapa de fases](docs/PHASE_MAP.md), la [metodología](docs/METHODOLOGY.md) y el [handoff](docs/TEAM_HANDOFF.md) separan base común, trabajo individual e integración.
 
@@ -27,7 +27,10 @@ Empieza por [docs/START_HERE.md](docs/START_HERE.md). El [mapa de fases](docs/PH
 
 Los tres retornos de mercado son contexto causal y nunca output sintético. Targets y niveles de precios quedan fuera de las features.
 
-## Instalación
+## Instalación reproducible
+
+El procedimiento normativo usa Python 3.11, `requirements-lock.txt` y una
+instalación editable sin volver a resolver dependencias.
 
 Windows:
 
@@ -35,12 +38,12 @@ Windows:
 .\scripts\bootstrap.ps1
 ```
 
-Equivalente manual:
+Equivalente manual dentro de un entorno virtual Python 3.11 activo —y pasos
+exactos usados por CI—:
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python -m pip install --requirement requirements-lock.txt
-.\.venv\Scripts\python -m pip install --no-deps --editable .
+```bash
+python -m pip install --requirement requirements-lock.txt
+python -m pip install --no-deps --editable .
 ```
 
 Linux/macOS:
@@ -49,22 +52,40 @@ Linux/macOS:
 ./scripts/bootstrap.sh
 ```
 
-La TCN downstream se instala exclusivamente con el extra `downstream`.
+Los scripts ejecutan esos mismos pasos y después `validate-config` y `doctor`.
+No se considera normativo instalar directamente `.[dev]`, porque volvería a
+resolver rangos en lugar de consumir el lock.
 
-## Validación común
+### Downstream CPU opcional
 
-```powershell
-python -m synthfinance.cli doctor
-python -m synthfinance.cli validate-config
-python -m synthfinance.cli validate-constraints
-python -m synthfinance.cli validate-generator-contract
-python -m synthfinance.cli validate-downstream-contract
-python -m pytest
-python -m ruff check .
-python -m ruff format --check .
+Después del setup core, reproducir el job dedicado de CI con:
+
+```bash
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Los builds de datos y modelos requieren autorización y fuentes locales; no son parte del onboarding mínimo.
+PyTorch no forma parte del lock core ni del contrato generativo.
+
+## Validación offline del primer día
+
+En el bloque siguiente, `python` es el intérprete del `.venv` creado por
+bootstrap; actívelo primero o use su ruta explícita.
+
+```bash
+python -m synthfinance.cli validate-config --json-output
+python -m synthfinance.cli doctor --json-output
+python -m ruff check src tests
+python -m ruff format --check src tests
+python -m pytest
+```
+
+Con el entorno core también puede ejecutarse
+`python -m synthfinance.cli validate-generator-contract`. Tras instalar el
+extra CPU puede ejecutarse
+`python -m synthfinance.cli validate-downstream-contract` y el subconjunto de
+tests downstream indicado en CI. Todos estos controles son offline. Las
+credenciales solo son necesarias para regeneraciones live autorizadas; los
+builds de datos y modelos no forman parte del onboarding mínimo.
 
 ## Fuentes de verdad
 

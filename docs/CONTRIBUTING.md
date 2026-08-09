@@ -4,6 +4,11 @@
 
 Leer [START_HERE](START_HERE.md), [AGENTS](../AGENTS.md), [TEAM_HANDOFF](TEAM_HANDOFF.md) y las ADR aplicables. Confirmar `develop` actualizado, working tree limpio y autorización del alcance.
 
+La instalación normativa usa `requirements-lock.txt` y después
+`pip install --no-deps --editable .`, tal como ejecutan bootstrap y CI. PyTorch
+CPU se instala aparte solo cuando el cambio downstream lo requiere; no usar
+extras no bloqueados como sustituto del lock.
+
 ## Ramas
 
 - `docs/*`: documentación y gobierno.
@@ -12,6 +17,11 @@ Leer [START_HERE](START_HERE.md), [AGENTS](../AGENTS.md), [TEAM_HANDOFF](TEAM_HA
 - Cambios comunes: rama dedicada acordada por el equipo.
 
 Nunca modificar `develop` directamente ni reutilizar ramas cerradas. Los cuatro nombres de slot son neutrales; no asignan arquitectura.
+
+El coordinador humano asigna cada slot y registra owner/arquitectura en un
+issue de coordinación o en la primera PR individual. La reserva no modifica
+configs ni el contrato; no se puede tomar un slot reservado o editar el de
+otro integrante.
 
 ## Cambios comunes e individuales
 

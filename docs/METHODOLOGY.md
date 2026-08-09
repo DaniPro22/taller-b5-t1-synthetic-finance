@@ -22,7 +22,13 @@ Periodo común: 2010-01-01 a 2026-01-23.
 
 Los registries ejecutables son `configs/data/macro_mvp.yaml`, `configs/data/fundamentals_pilot.yaml` y `configs/data/market_universe.yaml`. Los datos fuente permanecen read-only y los outputs completos están ignorados por Git.
 
-El universo es fijo para investigación; no representa históricamente todos los sectores. Entre las limitaciones conocidas están el sesgo de supervivencia, cobertura irregular y el escaso capex de CTRA y D después de sus últimas observaciones certificadas.
+El universo es fijo para investigación; no representa históricamente todos los sectores. Entre las limitaciones conocidas están el sesgo de supervivencia y la cobertura irregular por ticker-feature.
+
+### Limitación `release_aware_latest_vintage`
+
+Las 15 series macro utilizan `release_aware_latest_vintage` para el alcance del taller. El pipeline respeta la fecha de publicación o disponibilidad definida por la fuente y por el lag documentado, pero no reconstruye first-release vintages completos para todas las series y fechas. Los valores históricos descargados pueden incorporar revisiones ya conocidas en ese vintage.
+
+Por tanto, esta representación no debe describirse como PIT macro histórico estricto. Es una limitación metodológica consciente aprobada en [ADR 0003](DECISIONS/0003-macro-scope-realignment.md), ejecutada por [macro_mvp.yaml](../configs/data/macro_mvp.yaml) y desarrollada en [MACRO_MVP](MACRO_MVP.md). No se atribuyen al pipeline capacidades ALFRED que esos contratos no certifiquen.
 
 ## Point-in-time y temporalidad
 
@@ -42,6 +48,18 @@ Los splits son cronológicos y proceden de `configs/splits/default.yaml`; el emb
 - `XNYS`: mercado, decisiones, ventanas downstream y targets.
 
 Las covariables de mercado se alinean hacia atrás sobre calendario civil: se conserva el último retorno conocido, se marca si llegó una observación nueva y aumenta staleness sin inventar retornos.
+
+### Glosario de calendarios
+
+| Término | Significado |
+|---|---|
+| `civil_daily` | Nombre contractual activo de la rejilla civil diaria de las trayectorias generativas. |
+| `calendar_day` | Alias legacy de `configs/project.yaml`; no prevalece sobre el contrato específico del componente. |
+| `XNYS` | Identificador contractual del calendario de sesiones de mercado de Nueva York. |
+| `NYSE` | Término humano o legacy usado en textos/configuración general; no sustituye al identificador contractual. |
+| `US_EQUITY_XNYS_XNAS` | Scope operativo común de decisión cuando un componente alinea símbolos XNYS y XNAS según los contratos de mercado. No afirma que XNYS y XNAS sean calendarios idénticos. |
+
+La precedencia es: contrato o configuración específica del componente > configuración general del proyecto > prosa legacy.
 
 ## Targets financieros
 
@@ -119,10 +137,13 @@ Validation permanece real. Test no se materializa, no se predice, no se usa para
 
 ## Limitaciones
 
+- la política macro `release_aware_latest_vintage` puede incorporar revisiones y no es una reconstrucción PIT estricta de primeras publicaciones;
 - no existe verdad diaria observable para muchas variables macro/fundamentales;
 - las ventanas solapadas inducen dependencia estadística;
 - el universo fijo limita generalización sectorial;
-- algunos ticker-feature tienen cobertura escasa;
+- CTRA/capex contiene 5 eventos y termina en el periodo 2016-12-31; D/capex contiene 41 eventos y termina en 2020-03-31;
+- ese missing posterior no se imputa ni se rellena: se conserva mediante masks y staleness, y cualquier dato sintético futuro no debe presentarse como un estado financiero observado verdadero;
+- la evidencia detallada de capex permanece en [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) y en los quality reports locales ignorados;
 - `baseline_simple` es deliberadamente sencillo;
 - los utility probes miden sensibilidad/utilidad bajo un downstream fijo, no calidad total de una trayectoria;
 - hashes y provenance aseguran identidad técnica, no validez causal por sí solos.

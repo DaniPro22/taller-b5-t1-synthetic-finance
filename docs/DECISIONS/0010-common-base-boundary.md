@@ -21,7 +21,7 @@ Tras cerrar el downstream en la Fase 11, el repositorio ya ofrece contratos idé
 7. `generator_a`, `generator_b`, `generator_c` y `generator_d` permanecen como slots neutrales. La arquitectura y su justificación corresponden al integrante responsable.
 8. `configs/data/panel_transforms.yaml` es la autoridad ejecutable para las transformaciones model-ready.
 9. El test financiero permanece `sealed_not_evaluated` hasta autorización conjunta explícita.
-10. El freeze y el tag `v0.1.0-common-base` son un milestone posterior a la aprobación del handoff documental; la base técnica no se reabre por ese trámite.
+10. El freeze y el tag `v0.1.0-common-base` son un milestone posterior a la aprobación del handoff documental y a la resolución de la deuda contractual pre-release descrita abajo; la base técnica no se reabre por el trámite documental.
 
 ## Qué queda congelado
 
@@ -29,7 +29,7 @@ Tras cerrar el downstream en la Fase 11, el repositorio ya ofrece contratos idé
 - targets y reglas de validez;
 - transforms, máscaras y orden de features;
 - constraints, modos y calendarios;
-- contrato generativo 2.0.0, shapes 28→25 y seeds comunes;
+- contrato generativo 2.0.0, shapes 28→25 y seeds comunes, congelado frente a cambios individuales;
 - downstream de 60 sesiones, controles y utility probes;
 - reglas de test sellado, manifests, provenance y lineage.
 
@@ -40,6 +40,17 @@ Cada integrante puede implementar su slot, sus tests y configuración específic
 ## Qué no puede modificar unilateralmente
 
 Ningún integrante puede cambiar datasets, targets, splits, transforms, constraints, contrato 2.0.0, downstream congelado, otros slots o política de test. Una necesidad común se plantea mediante issue, ADR si cambia una decisión y PR separada revisada por el equipo.
+
+## Known pre-release contractual debt
+
+Existe una inconsistencia documental conocida en el carry XNYS→`civil_daily`:
+
+- `configs/models/common_contract.yaml` y ADR 0007 describen el último retorno arrastrado con `observed_mask=0` en fechas no bursátiles;
+- ADR 0008, `baseline_simple`, la materialización civil y sus tests posteriores tratan ese retorno, una vez existe una observación previa, como contexto conocido; un flag separado indica que no llegó una nueva observación de mercado.
+
+Esta PR documental no modifica el contrato ejecutable ni el comportamiento productivo. El contrato continúa identificado como 2.0.0 durante la PR #15. Una PR contractual mínima posterior debe reconciliar las dos descripciones y decidir si el cambio es una errata compatible de 2.0.0 o requiere 2.0.1 por resultar observable para consumidores.
+
+El tag `v0.1.0-common-base` no puede crearse hasta resolver esa deuda. Los integrantes no deben corregirla en ramas individuales ni inferir por su cuenta una nueva semántica de máscara.
 
 ## Integración futura
 

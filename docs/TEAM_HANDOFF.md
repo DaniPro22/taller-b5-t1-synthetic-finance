@@ -4,7 +4,7 @@
 
 Este documento permite implementar un generador individual sin modificar la base común. Antes de empezar, la base debe estar aprobada y, preferentemente, etiquetada como `v0.1.0-common-base`.
 
-## Requisitos e instalación
+## Requisitos e instalación reproducible
 
 - Python 3.11.
 - Git y entorno virtual independiente.
@@ -15,16 +15,50 @@ Este documento permite implementar un generador individual sin modificar la base
 git fetch --tags origin
 git switch develop
 git pull --ff-only origin develop
-python -m venv .venv
-python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
-python -m synthfinance.cli doctor
-python -m synthfinance.cli validate-generator-contract
-python -m synthfinance.cli validate-downstream-contract
+```
+
+Setup core normativo:
+
+```powershell
+# Windows
+.\scripts\bootstrap.ps1
+```
+
+```bash
+# Linux/macOS
+./scripts/bootstrap.sh
+```
+
+Los scripts crean `.venv` con Python 3.11 y reproducen los pasos de CI:
+
+```text
+python -m pip install --requirement requirements-lock.txt
+python -m pip install --no-deps --editable .
+```
+
+Tras activar `.venv` —o usando la ruta explícita de su intérprete—, ejecutar:
+
+```bash
+python -m synthfinance.cli validate-config --json-output
+python -m synthfinance.cli doctor --json-output
+python -m ruff check src tests
+python -m ruff format --check src tests
 python -m pytest
 ```
 
-No ejecutar descargas ni entrenamientos pesados como parte del primer día.
+Este es el setup core normativo de scripts y CI; no sustituirlo por
+`pip install -e ".[dev]"`. El downstream CPU es opcional:
+
+```bash
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+```
+
+El contrato generativo puede validarse offline con
+`python -m synthfinance.cli validate-generator-contract`; el downstream, tras
+instalar el extra CPU, con
+`python -m synthfinance.cli validate-downstream-contract`. Las credenciales se
+necesitan solo para regeneraciones live autorizadas. No ejecutar descargas ni
+entrenamientos pesados como parte del primer día.
 
 ## Lectura obligatoria
 
@@ -33,6 +67,24 @@ No ejecutar descargas ni entrenamientos pesados como parte del primer día.
 3. [ADR 0010](DECISIONS/0010-common-base-boundary.md).
 4. [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) y [ADR 0007](DECISIONS/0007-generator-interface.md).
 5. [CONSTRAINTS](CONSTRAINTS.md), [PIT_AND_LEAKAGE](PIT_AND_LEAKAGE.md) y [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md).
+
+## Asignación de slots
+
+`generator_a`–`generator_d` son slots técnicamente neutrales: la base común no
+les asigna arquitectura ni owner. El responsable o coordinador humano del
+equipo asigna cada slot antes de empezar y registra la reserva en un issue de
+coordinación o en la descripción de la primera PR individual.
+
+| Slot | Owner | Architecture | Status |
+|---|---|---|---|
+| `generator_a` | Unassigned | Undecided | Available |
+| `generator_b` | Unassigned | Undecided | Available |
+| `generator_c` | Unassigned | Undecided | Available |
+| `generator_d` | Unassigned | Undecided | Available |
+
+Esta tabla es coordinación humana, no un contrato ejecutable y no modifica
+configs. Nadie debe autoadjudicarse un slot ya reservado ni editar el slot de
+otro integrante.
 
 ## Crear una rama individual
 
@@ -106,6 +158,12 @@ No inventar retornos en sesiones no bursátiles ni mezclar calendarios silencios
 - secretos, rutas personales o datos completos versionados.
 
 Una necesidad de cambio común se plantea como issue. Si se aprueba, se implementa en una PR común independiente y se versiona el contrato cuando sea incompatible.
+
+En particular, la deuda pre-release del carry XNYS→`civil_daily` está reservada
+a una PR contractual común posterior a la PR #15. El contrato sigue marcado
+2.0.0 hasta decidir si la reconciliación es una errata compatible o requiere
+2.0.1. No debe corregirse ni reinterpretarse desde un slot individual, y el
+tag común permanece bloqueado mientras esté abierta.
 
 ## Seeds, checkpoints y lineage
 

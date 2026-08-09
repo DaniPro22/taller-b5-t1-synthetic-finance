@@ -47,6 +47,42 @@ El equipo valida ejecución reproducible, compatibilidad de outputs, constraints
 
 Se congela la entrega académica final, se documentan resultados y limitaciones, y se publica la versión final acordada. Este milestone no es construcción adicional de la base común.
 
+## Métricas, reporting y runs después de la base
+
+El antiguo `AGENTS.md` describía un catálogo detallado de métricas, figuras y
+runs como construcción común. Ese bloque no es una obligación vigente de la
+base 0–11. Las métricas y outputs propios de cada generador pertenecen a las
+Fases 12–13; las tablas comparables, reporting conjunto y evaluación final se
+congelarán mediante un protocolo o ADR futuro antes de la integración.
+
+Esta reasignación no autoriza test: permanece `sealed_not_evaluated` hasta la
+decisión conjunta prevista para integración. El catálogo antiguo puede servir
+como referencia histórica, pero no fija unilateralmente métricas, figuras o
+ratios actuales.
+
+## Cumplimiento académico vigente
+
+La antigua matriz queda superseded únicamente en su reparto de propiedad. Los
+requisitos aplicables se verifican ahora así:
+
+| Requirement | Common-base component | Evidence | Future owner |
+|---|---|---|---|
+| Problema financiero | Targets y downstream comunes | ADR 0004 y ADR 0009 | Common, congelado |
+| Datos comunes | Macro, fundamentales, mercado y panel PIT | `DATASET_REGISTRY.md` | Common, congelado |
+| Método simple | `baseline_simple` | ADR 0008 y `SIMPLE_BASELINE.md` | Common, congelado |
+| Arquitectura financiera real-only | Downstream y utility probes | ADR 0009 y `DOWNSTREAM_COMMON.md` | Common, congelado |
+| Cuatro generadores | Cuatro slots neutrales | Contrato 2.0.0 | Individual |
+| Curvas de loss | `TrainingResult` y outputs del slot | Contrato 2.0.0 | Individual |
+| Datos sintéticos | `RawGeneratedBatch`/`GeneratedBatch` | Contrato 2.0.0 | Individual |
+| Mezclas real/sintético | Protocolo declarado por experimento | ADR 0010 | Individual; consolidación en Fase 13 |
+| Misma arquitectura financiera | Utility probe fijado por tarea | ADR 0009 | Individual consume; equipo consolida |
+| Versiones por dataset | Manifests, hashes y lineage | Contratos comunes | Individual + Integration |
+| Comparación | Resultados compatibles por slot | PHASE_MAP Fase 13 | Integration |
+| GitHub reproducible | Ramas, PR, CI y manifests | `AGENTS.md` y CI | Todos |
+| Tablas y gráficas | Reporting individual y consolidado | Protocolo futuro de Fase 13 | Individual + Integration |
+| README final | Documentación de release | PHASE_MAP Fase 15 | Release |
+| PDF | Entrega académica final | PHASE_MAP Fase 15 | Release |
+
 ## Estado de freeze
 
-La base técnica 0–11 está completa. El tag `v0.1.0-common-base` queda pendiente de aprobar esta documentación de gobierno y señalar el commit definitivo de handoff.
+La base técnica 0–11 está completa. El tag `v0.1.0-common-base` queda pendiente de aprobar esta documentación de gobierno, resolver la deuda contractual pre-release del carry XNYS→`civil_daily` y señalar el commit definitivo de handoff.

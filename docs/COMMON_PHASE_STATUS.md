@@ -14,7 +14,12 @@ phase_11_post_merge_docs_pr: 14
 phase_11_post_merge_docs_commit: bb10f1406c3e0b102a4571e7806f1ebe319da478
 phase_12_status: NOT_STARTED
 phase_12_ownership: INDIVIDUAL
-common_base_freeze_status: PENDING_DOCUMENTATION_PR_AND_TAG
+documentation_handoff_status: IN_REVIEW_PR_15
+carry_contract_debt: OPEN
+carry_contract_version_during_pr15: 2.0.0
+carry_contract_version_decision: PENDING_2.0.0_ERRATA_OR_2.0.1
+carry_contract_reconciliation_pr: REQUIRED_BEFORE_TAG
+common_base_freeze_status: BLOCKED_BY_PR15_AND_CARRY_CONTRACT_DEBT
 test_status: sealed_not_evaluated
 ```
 
@@ -39,4 +44,4 @@ test_status: sealed_not_evaluated
 - Fase 14: Integration.
 - Fase 15: Release.
 
-La base técnica está completa. La PR documental de gobierno y el tag `v0.1.0-common-base` permanecen pendientes; no se ha iniciado trabajo individual.
+La funcionalidad común 0–11 está completa. El handoff documental continúa en revisión mediante la PR #15. La deuda contractual pre-release del carry XNYS→`civil_daily` sigue abierta: esta PR no cambia implementación ni contrato ejecutable, y una PR contractual mínima posterior decidirá entre una errata compatible 2.0.0 y una versión 2.0.1. El tag `v0.1.0-common-base` no está autorizado mientras esa deuda siga abierta. La Fase 12 no se ha iniciado.

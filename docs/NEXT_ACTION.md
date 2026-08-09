@@ -1,12 +1,7 @@
 # Siguiente acción autorizada
 
-Revisar y aprobar la PR documental que define la frontera común/individual, la metodología consolidada y el handoff del equipo. Tras su merge, verificar el commit de `develop` y aprobar la creación del tag anotado `v0.1.0-common-base`.
-
-Hasta entonces:
-
-- no iniciar la Fase 12 ni trabajo individual;
-- no implementar `generator_a`–`generator_d`;
-- no modificar contratos, configs, splits, targets o downstream;
-- mantener test `sealed_not_evaluated`.
-
-La autorización de una implementación individual será una decisión posterior y deberá partir del tag o commit común expresamente aprobado.
+1. Corregir y fusionar la PR documental #15.
+2. Abrir una PR contractual mínima para reconciliar el carry XNYS→`civil_daily`.
+3. Decidir 2.0.0 frente a 2.0.1 según exista o no un cambio observable para consumidores.
+4. Validar la base y crear `v0.1.0-common-base` únicamente después de cerrar esa deuda.
+5. Asignar los cuatro slots e iniciar entonces el trabajo individual.

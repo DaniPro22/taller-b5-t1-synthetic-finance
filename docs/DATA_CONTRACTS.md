@@ -13,6 +13,19 @@ No son alias ni se actualizan automáticamente entre sí. Los modelos de filas
 se encuentran en `src/synthfinance/data/schemas.py` y los controles entre
 filas en `src/synthfinance/data/validation.py`.
 
+### Known pre-release contractual debt
+
+El carry XNYS→`civil_daily` tiene una deuda documental pendiente. El contrato
+2.0.0 y ADR 0007 describen el retorno arrastrado en una fecha no bursátil con
+`observed_mask=0`; ADR 0008, el baseline y la materialización posterior lo
+tratan como contexto conocido después de la primera observación y reservan un
+flag separado para indicar que no llegó un retorno nuevo.
+
+La PR #15 no cambia ninguna de esas implementaciones ni decide si reconciliar
+la redacción es una errata compatible 2.0.0 o un cambio observable que exige
+2.0.1. Esa decisión corresponde a una PR contractual central posterior y debe
+cerrarse antes de `v0.1.0-common-base`. Ningún slot individual puede resolverla.
+
 ## Principios
 
 - Los timestamps de release, disponibilidad y decisión son timezone-aware.

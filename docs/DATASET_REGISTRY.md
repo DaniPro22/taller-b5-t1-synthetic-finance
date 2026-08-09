@@ -45,6 +45,32 @@
 | Selección downstream | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/model_selection_results.parquet` | original train/validation | 54 filas; nueve candidatos × tres seeds × dos tareas | Fase 11 cerrada por PR #13 |
 | Predicciones validation real-only | `CERTIFIED_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/real_only_validation_predictions.parquet` | candidatos seleccionados | validation únicamente | Test continúa sellado |
 
+## Política compacta de metadata
+
+La obligación histórica de metadata de `AGENTS.md` queda preservada mediante
+resolución por grupo, sin duplicar cada manifest. Toda entrada certificada debe
+poder resolver dataset/artefacto, fuente y condiciones de uso o licencia,
+config/contrato autoritativo, comando de regeneración, owner, última validación
+o commit certificador, estado y limitaciones conocidas.
+
+Cuando el repositorio no registra centralmente un dato, se marca
+`not centrally recorded`; no se infiere. Es deuda de handoff no bloqueante que
+debe completarse cuando se prepare la release, no una autorización para
+inventar licencias, fechas u owners.
+
+| Grupo | Fuente/condiciones de uso | Autoridad y regeneración | Owner | Última validación | Limitaciones |
+|---|---|---|---|---|---|
+| Macro nativo | FRED/ALFRED y EIA; licencia/condiciones detalladas `not centrally recorded` | `configs/data/macro_mvp.yaml`; `build-macro-mvp`; [MACRO_MVP](MACRO_MVP.md) | Common base team | Cierre de Fase 3; commit certificador `not centrally recorded` | `release_aware_latest_vintage`, no PIT histórico estricto |
+| Fundamentales nativos | Interfaz SEC/EDGAR read-only; licencia/condiciones `not centrally recorded` | `configs/data/fundamentals_pilot.yaml`; `build-fundamentals-pilot`; [FUNDAMENTALS_PILOT](FUNDAMENTALS_PILOT.md) | Common base team | Cierre de Fase 4; commit certificador `not centrally recorded` | Universo fijo, coverage y restatements |
+| Mercado y targets | Tiingo EOD; históricos completos no redistribuibles según ADR 0004 | configs de mercado/targets; `build-market-targets`; [MARKET_AND_TARGETS](MARKET_AND_TARGETS.md) | Common base team | Cierre de Fase 5; commit certificador `not centrally recorded` | Cutoff, aliases y calendario común |
+| Panel PIT | Derivado; hereda condiciones de las fuentes | `configs/data/panel_original.yaml`; `build-original-panel`; [PANEL_ORIGINAL](PANEL_ORIGINAL.md) | Common base team | PR #8 | No es fuente primaria; conserva filas target inválidas |
+| Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [PHASE7_TRANSFORMS_WINDOWS](PHASE7_TRANSFORMS_WINDOWS.md) | Common base team | PR #9 | Fit train-only; dos calendarios |
+| Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [BENCHMARK_MASKED_DAILY](BENCHMARK_MASKED_DAILY.md) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
+| Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [CONSTRAINTS](CONSTRAINTS.md) | Common base team | PR #10 | Bridge no permitido downstream |
+| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | PR #11 | Deuda carry pre-release abierta |
+| Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [SIMPLE_BASELINE](SIMPLE_BASELINE.md) | Common base team | PR #12 | Smoke, no experimento individual completo |
+| Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
+
 ## Garantías vigentes
 
 - PR #9 cerró la Fase 7; transformaciones, ventanas y máscaras están fusionadas.
@@ -75,3 +101,5 @@
 - `configs/data/panel_transforms.yaml` es la autoridad ejecutable model-ready.
 - No existe una rejilla común obligatoria de cinco ratios real/sintético.
 - Fases 0–11 forman la base común; Fase 12 pertenece al trabajo individual.
+- La deuda contractual del carry XNYS→`civil_daily` debe resolverse en una PR
+  común antes del tag; esta documentación no cambia la implementación 2.0.0.

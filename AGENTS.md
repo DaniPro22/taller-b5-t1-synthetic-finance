@@ -41,6 +41,7 @@ Reglas específicas:
 - `configs/models/common_contract.yaml` congela el contrato generativo 2.0.0.
 - `configs/splits/default.yaml` congela splits y embargo.
 - Las rutas y secretos se resuelven mediante entorno; nunca se imprimen ni versionan.
+- La deuda pre-release del carry XNYS→`civil_daily` se resuelve solo mediante una PR contractual común; no desde un slot individual. Mientras siga abierta, el tag común está bloqueado.
 
 Si dos fuentes normativas se contradicen, detenerse y documentar el conflicto. No elegir silenciosamente.
 
