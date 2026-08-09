@@ -379,3 +379,16 @@ La salida diaria de `flow_sum` es una contribución al total; la de
 `flow_average` es un nivel diario. `stock_endpoint` y `reference_value` son
 niveles latentes con anchors puntuales. El agregado repetido del panel as-of no
 se convierte en observaciones diarias.
+
+## Contrato downstream de Fase 11
+
+`downstream_feature_schema.json` congela un tensor `[B,60,156]` con orden hasheado. Incluye 28
+valores model-ready, máscaras/staleness/event flags autorizados y 25 canales `generated_mask`.
+Labels, `target_is_valid`, precios en nivel, timestamps técnicos, lineage y metadata de generación
+quedan fuera del tensor.
+
+Los dos labels permanecen externos. RV20 usa log con suelo `1e-8` y estandarización train-only; el
+retorno conserva signo y se estandariza train-only. Ambos transforms son invertibles.
+
+Todo acceso exige `allowed_splits`; el default es train/validation y test está deshabilitado. La
+metadata de schema y cardinalidad puede leerse sin valores mediante footer Parquet.

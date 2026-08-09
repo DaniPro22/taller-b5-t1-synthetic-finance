@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import os
 import random
+import subprocess
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from hashlib import sha256
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -59,3 +63,44 @@ def seed_everything(seed: int, *, deterministic: bool = True) -> SeedReport:
         torch=torch_seeded,
         deterministic=deterministic,
     )
+
+
+def code_fingerprint(root: Path, paths: Sequence[Path]) -> str:
+    """Hash an explicit, portable set of productive source files."""
+
+    resolved_root = root.resolve()
+    digest = sha256()
+    for path in sorted({item.resolve() for item in paths}, key=lambda item: item.as_posix()):
+        try:
+            relative = path.relative_to(resolved_root).as_posix()
+        except ValueError as exc:
+            raise ValueError(f"fingerprint path is outside repository: {path}") from exc
+        if not path.is_file():
+            raise FileNotFoundError(f"fingerprint source does not exist: {relative}")
+        digest.update(relative.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def git_identity(root: Path) -> tuple[str, bool]:
+    """Return the current commit and whether tracked files differ from it."""
+
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    dirty = bool(
+        subprocess.run(
+            ["git", "status", "--porcelain=v1", "--untracked-files=no"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    )
+    return commit, dirty

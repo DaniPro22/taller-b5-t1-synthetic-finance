@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from synthfinance.data.calendars import build_nyse_calendar
+from synthfinance.data.market_pipeline import _market_copy_integrity
 from synthfinance.data.market_targets import (
     MarketTargetError,
     annualized_realized_volatility,
@@ -124,3 +125,20 @@ def test_invalid_prices_and_duplicate_sessions_are_rejected() -> None:
     prices = pd.concat([_prices(calendar), _prices(calendar).iloc[[0]]], ignore_index=True)
     with pytest.raises(MarketTargetError, match="duplicate"):
         build_forward_targets(prices, calendar)
+
+
+def test_native_market_integrity_detects_fabricated_rows_and_changed_values() -> None:
+    source = pd.DataFrame(
+        {
+            "ticker": ["CVX", "CVX"],
+            "date": pd.to_datetime(["2020-01-02", "2020-01-03"], utc=True),
+            "adjClose": [100.0, 101.0],
+        }
+    )
+    changed = source.copy()
+    changed.loc[1, "adjClose"] = 100.5
+    assert _market_copy_integrity([source], changed)["changed_numeric_values"] == 1
+    fabricated = pd.concat(
+        [source, source.tail(1).assign(date=pd.Timestamp("2020-01-04", tz="UTC"))]
+    )
+    assert _market_copy_integrity([source], fabricated)["key_or_row_mismatches"] == 1

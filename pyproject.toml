@@ -28,8 +28,8 @@ scientific = [
   "matplotlib>=3.8,<4",
   "scikit-learn>=1.4,<2",
 ]
-ml = [
-  "torch>=2.5,<3",
+downstream = [
+  "torch==2.7.1",
 ]
 dev = [
   "pip-tools>=7.4,<8",

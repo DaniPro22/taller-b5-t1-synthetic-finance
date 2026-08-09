@@ -1,4 +1,4 @@
-"""Smoke tests for commands implemented through Phase 6."""
+"""Smoke tests for commands implemented through Phase 11."""
 
 from __future__ import annotations
 
@@ -289,7 +289,7 @@ def test_build_macro_mvp_rejects_incomplete_fixture_without_opt_in(
     assert not output_dir.exists()
 
 
-def test_help_lists_commands_through_phase_10() -> None:
+def test_help_lists_commands_through_phase_11() -> None:
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
@@ -305,6 +305,10 @@ def test_help_lists_commands_through_phase_10() -> None:
     assert "validate-constraints" in result.output
     assert "validate-generator-contract" in result.output
     assert "build-simple-baseline" in result.output
+    assert "build-downstream-dataset" in result.output
+    assert "select-downstream-models" in result.output
+    assert "validate-downstream-contract" in result.output
+    assert "audit-downstream-utility" in result.output
     assert "train-generator" not in result.output
 
 

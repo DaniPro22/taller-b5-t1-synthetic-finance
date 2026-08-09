@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 import yaml
 
-from synthfinance.data.splits import embargo_session_dates, load_split_config
+from synthfinance.data.splits import embargo_session_dates, load_split_config, split_for_date
 from synthfinance.data.transformations import absolute_path, canonical_hash, file_sha256
 from synthfinance.settings import PROJECT_ROOT
 
@@ -42,6 +42,36 @@ def load_window_config(path: Path) -> dict[str, Any]:
         ):
             raise WindowBuildError(f"{key} window contract differs from the accepted ADR")
     return payload
+
+
+def validate_window_index_integrity(
+    result: pd.DataFrame,
+    *,
+    split_config: Any,
+    embargoed: set[Any],
+    kind: str,
+) -> tuple[int, int]:
+    """Compute and enforce split and embargo integrity on an index artifact."""
+
+    if result.empty:
+        return 0, 0
+    starts = pd.to_datetime(result["start_date"]).dt.date
+    ends = pd.to_datetime(result["end_date"]).dt.date
+    declared = result["split"].astype(str).tolist()
+    split_crossings = sum(
+        split_for_date(start, split_config) != row_split
+        or split_for_date(end, split_config) != row_split
+        for start, end, row_split in zip(starts, ends, declared, strict=True)
+    )
+    embargo_violations = sum(
+        start in embargoed or end in embargoed for start, end in zip(starts, ends, strict=True)
+    )
+    if split_crossings or embargo_violations:
+        raise WindowBuildError(
+            f"{kind} computed boundary gate failed: "
+            f"split_crossings={split_crossings}, embargo_violations={embargo_violations}"
+        )
+    return int(split_crossings), int(embargo_violations)
 
 
 def build_window_index(
@@ -117,6 +147,8 @@ def build_window_index(
                 )
             rows.append(row)
     result = pd.DataFrame(rows)
+    split_crossings = 0
+    embargo_violations = 0
     if not result.empty:
         if result["window_id"].duplicated().any():
             raise WindowBuildError(f"{kind} window ids are not unique")
@@ -124,6 +156,9 @@ def build_window_index(
             raise WindowBuildError(f"{kind} window length mismatch")
         if require_target_valid and not result["target_is_valid"].all():
             raise WindowBuildError("downstream index contains an invalid target")
+        split_crossings, embargo_violations = validate_window_index_integrity(
+            result, split_config=split_config, embargoed=embargoed, kind=kind
+        )
     summary = {
         "kind": kind,
         "windows": len(result),
@@ -139,8 +174,8 @@ def build_window_index(
         "embargo_rows_excluded": int(ordered["is_embargo"].sum()),
         "incomplete_groups": incomplete_groups,
         "invalid_target_endpoints": invalid_target_endpoints,
-        "split_crossings": 0,
-        "embargo_violations": 0,
+        "split_crossings": int(split_crossings),
+        "embargo_violations": int(embargo_violations),
     }
     return result, summary
 
@@ -198,13 +233,29 @@ def build_window_artifacts(config_path: Path) -> WindowBuildResult:
         "generative": generative_quality,
         "downstream": downstream_quality,
         "gates": {
-            "split_crossings": 0,
-            "embargo_violations": 0,
-            "targets_in_feature_tensor": False,
-            "padding_used": False,
-            "indices_only": True,
+            "split_crossings": int(
+                generative_quality["split_crossings"] + downstream_quality["split_crossings"]
+            ),
+            "embargo_violations": int(
+                generative_quality["embargo_violations"] + downstream_quality["embargo_violations"]
+            ),
+            "materialized_feature_value_columns": len(
+                {
+                    column
+                    for column in (*generative.columns, *downstream.columns)
+                    if column.endswith(("__scaled", "__value"))
+                }
+            ),
+            "padding_rows": int(
+                (generative["lookback_sessions"] != config["generative"]["lookback_sessions"]).sum()
+                + (
+                    downstream["lookback_sessions"] != config["downstream"]["lookback_sessions"]
+                ).sum()
+            ),
         },
     }
+    if any(value != 0 for value in quality["gates"].values()):
+        raise WindowBuildError(f"computed window quality gate failed: {quality['gates']}")
     output_root = absolute_path(config["output_root"])
     paths = {
         "generative": output_root / config["generative"]["filename"],

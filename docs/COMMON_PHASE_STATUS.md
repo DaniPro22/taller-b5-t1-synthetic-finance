@@ -1,46 +1,51 @@
 # Estado de la fase común
 
 - Fecha: 2026-08-08
-- Rama: `feature/common-baseline`
-- Base: `develop@3f0a54f7091c78822c39878e7f2dbc61ffe1516e`
-- PR #11: fusionada; Fase 9 cerrada
-- Contrato generativo vigente: `2.0.0`, sin cambios
-- Fase 10: técnicamente certificada y pendiente de PR
-- Fase 11: no iniciada
+- Rama: `feature/common-downstream`
+- Base: `develop@46d51c494a6ef64c055bb96c703a5001a7bc08fb`
+- PR #12: fusionada; Fase 10 cerrada
+- Contrato generativo: `2.0.0`, inalterado
+- `baseline_simple`: certificado
+- `generator_a`–`generator_d`: stubs intactos
+- Fase 11: activa; implementación y auditoría pre-PR certificadas localmente, PR todavía no abierta
+- Fase 12: no iniciada
 
-## Resultado de Fase 10
+## Resultado de Fase 11
 
-- ADR 0008 `Accepted` y política civil congelada en 365 días, stride 28.
-- Índice civil: 2.040 ventanas (`train=1.260`, `validation=312`, `test=468`).
-- El índice XNYS anterior de 252 sesiones se conserva sin cambios y por hash.
-- Entrada `[B,365,28]`; salida raw/final `[S,B,365,25]`.
-- Los tres retornos son conditioning causal, nunca outputs ni variables proyectadas.
-- Calibración estructural realizada con eventos oficiales deduplicados de train.
-- Validation únicamente selecciona el multiplicador de ruido de la rejilla congelada.
-- La auditoría de borde amplió una sola vez la rejilla hasta 4.0; validation
-  seleccionó 4.0 y el manifest conserva un warning de óptimo en el borde.
-- La auditoría final usa NLL gaussiana completa y propaga la escala diaria con
-  `sqrt(horizon_calendar_days)`; conserva los 2.269 diagnósticos de eventos.
-- La cola NLL está dominada por shocks fundamentales SEC de validation, no por
-  unidades USD: los residuos están en espacio model-ready y no se aplica clipping.
-- Dos construcciones consecutivas del índice civil produjeron el mismo contenido
-  y `semantic_content_hash=cc9ebedc…6389`; el SHA binario secundario fue también
-  idéntico (`4f45bab6…d13c`) en el entorno local.
-- `utilities_value_added_share_gdp` no es constante: 35 eventos train, cinco
-  valores exactos y rango 0.4; se corrigió el fallback de MAD cero.
-- Bridge y causal tienen outputs separados; solo causal train queda preparado para mezclas.
-- La inversión y la proyección se ejecutan en la capa común de Fase 8.
-- Checkpoint NumPy portable (`parameters.npz`, sin pickle), seeds deterministas y save/load exacto.
-- Outputs productivos y manifests permanecen locales e ignorados.
+- ADR 0009 `Accepted`.
+- Dataset downstream original de 60 sesiones materializado solo para train/validation mediante
+  filtro PyArrow previo a Pandas.
+- Ventanas: train 26.220, validation 7.896; test registra 11.028 solo como cardinalidad certificada.
+- Schema `[B,60,156]`: 28 valores, 103 contextos y 25 `generated_mask`.
+- Dos tareas seleccionadas independientemente con nueve candidatos × tres seeds.
+- Validation seleccionó `train_mean` para volatilidad (RMSE log equiponderado `0.708254`) y
+  retorno (MAE equiponderado `0.084961`); la mayor complejidad no se forzó cuando rindió peor.
+- Test sellado: cero acceso a valores/labels y cero predicciones/métricas.
+- Adapter sintético causal validado con smoke `baseline_simple`; bridge rechazado.
+- Auditoría Ridge/TCN completada: no hay bug de fit/inversión; `train_mean` continúa seleccionado.
+- Roles experimentales separados: `train_mean` es ganador de la rejilla y control incondicional;
+  `volatility_persistence` es el control económico y mejor benchmark observado de volatilidad;
+  las mejores TCN real-only quedan como probes feature-dependent, no como ganadoras globales.
+- Sanity de sensibilidad values-only/full-block certificado en validation sin acceder a test.
+- Benchmark causal `volatility_persistence` calculado con 20 retornos pasados; no usa futuro.
+- La permutación acredita sensibilidad, no utilidad; cualquier mejora accidental de validation no
+  se interpreta como evidencia positiva.
+- Gates de mercado, panel, ventanas y benchmark calculadas sobre artefactos, no declarativas.
+- CTRA capex (5 eventos; 2016-12-31) y D capex (41; 2020-03-31) son warnings sin imputación.
+- Manifests y runs incluyen code fingerprint y provenance reproducible.
+- Outputs y runs completos locales e ignorados.
 
-## Garantías
+## Estado de acceso test
 
-- `generator_a`, `generator_b`, `generator_c` y `generator_d` permanecen intactos.
-- `baseline_simple` vive en un registry de referencia separado.
-- No se accedió a test durante fit, no se usaron anchors futuros en causal y bridge está bloqueado para downstream.
-- No se entrenó ni implementó ningún modelo avanzado.
+```text
+metadata_only_access = true
+test_value_access = false
+test_label_access = false
+test_decision_influence = false
+test_status = sealed_not_evaluated
+```
 
 ## Próxima acción
 
-Abrir y revisar la PR de Fase 10 contra `develop`. Tras CI verde y merge,
-revisar y autorizar expresamente la Fase 11.
+Abrir y revisar la PR de Fase 11 contra `develop`. Tras CI verde y merge, revisar y autorizar
+expresamente la Fase 12 de mezclas real/sintético.

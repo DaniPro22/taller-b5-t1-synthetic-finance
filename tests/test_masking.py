@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from synthfinance.data.masking import build_masked_benchmark_frames, causal_log_returns
+from synthfinance.data.masking import (
+    MaskBuildError,
+    build_masked_benchmark_frames,
+    causal_log_returns,
+    validate_masked_benchmark_integrity,
+)
 from synthfinance.data.splits import load_split_config
 
 
@@ -56,7 +62,21 @@ def test_weekly_monthly_quarterly_masks_hide_truth_from_inputs() -> None:
     }
     assert not any("truth" in column or "return" in column for column in inputs)
     assert inputs.loc[inputs["observed_mask"].eq(0), "input_value"].eq(0.0).all()
-    assert quality["hidden_truth_in_input"] is False
+    assert quality["hidden_non_neutral_values"] == 0
+    assert quality["visible_value_mismatches"] == 0
+    assert quality["calendar_mask_mismatches"] == 0
     visible = masks.groupby("mask_scheme")["observed_mask"].sum()
     assert visible["pseudo_weekly"] > visible["pseudo_monthly"]
     assert visible["pseudo_monthly"] > visible["pseudo_quarterly"]
+
+    corrupted = inputs.copy()
+    hidden_index = corrupted.index[corrupted["observed_mask"].eq(0)][0]
+    corrupted.loc[hidden_index, "input_value"] = 9.0
+    with pytest.raises(MaskBuildError, match="hidden_non_neutral_values"):
+        validate_masked_benchmark_integrity(
+            truth,
+            corrupted,
+            masks,
+            schemes=["pseudo_weekly", "pseudo_monthly", "pseudo_quarterly"],
+            neutral_value=0.0,
+        )

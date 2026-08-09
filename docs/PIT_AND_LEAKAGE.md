@@ -152,4 +152,16 @@ con `available_at_ts > decision_timestamp` y cero staleness negativa.
 - Un carry de retorno XNYS en día civil es contexto conocido, no un retorno
   inventado: el flag de nueva observación permanece a cero y aumenta staleness.
 - Bridge se etiqueta y almacena aparte, y el guard contractual impide usarlo
-  downstream.
+downstream.
+
+## Guard downstream de test sellado
+
+Fase 11 separa metadata estructural de valores. `metadata_only` puede consultar schema, tipos,
+hashes y cardinalidad certificada. Los lectores de filas usan `pyarrow.dataset` con predicado de
+split antes de la conversión a Pandas y vuelven a validar los splits materializados.
+
+El guard central bloquea test en dataset, transformaciones de labels, scalers, fit, early stopping,
+selección, adapter sintético, predicción, evaluación y escritura. El estado es
+`sealed_not_evaluated`. El adapter sintético exige `causal_nowcast`,
+`generation_as_of_timestamp <= decision_timestamp` y
+`max_available_at_used <= decision_timestamp`; bridge queda prohibido downstream.

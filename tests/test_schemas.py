@@ -145,3 +145,32 @@ def test_table_contract_rejects_noncanonical_numeric_dtype() -> None:
 
     with pytest.raises(DataContractError, match="value must have canonical dtype float64"):
         validate_table(frame, "macro_observations_pit")
+
+
+def test_fundamental_logical_key_preserves_two_periods_in_same_filing() -> None:
+    common = {
+        "ticker": "CVX",
+        "cik": "0000093410",
+        "sector": "Energy",
+        "feature_id": "revenue",
+        "variable_type": "flow_sum",
+        "period_start": date(2023, 1, 1),
+        "available_at_ts": datetime(2024, 2, 20, 21, 0, tzinfo=UTC),
+        "accession_number": "0000093410-24-000001",
+        "form": "10-K",
+        "value": 1.0,
+        "unit": "USD",
+        "is_reliable": True,
+        "is_restatement": False,
+        "availability_precision": "timestamp",
+        "source_table": "fixture",
+        "lineage_json": "{}",
+    }
+    frame = pd.DataFrame(
+        [
+            {**common, "period_end": date(2023, 9, 30)},
+            {**common, "period_end": date(2023, 12, 31)},
+        ]
+    )
+    frame["available_at_ts"] = pd.to_datetime(frame["available_at_ts"], utc=True)
+    validate_table(frame, "fundamental_observations_pit")

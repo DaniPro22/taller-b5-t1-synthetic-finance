@@ -128,6 +128,9 @@ persiste muestras productivas.
 
 ```powershell
 python -m synthfinance.cli build-simple-baseline
+python -m synthfinance.cli build-downstream-dataset
+python -m synthfinance.cli select-downstream-models
+python -m synthfinance.cli validate-downstream-contract
 ```
 
 El comando crea el índice civil 365/28, calibra exclusivamente con eventos
