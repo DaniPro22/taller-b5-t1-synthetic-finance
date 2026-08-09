@@ -1,11 +1,17 @@
 # Contratos de datos comunes
 
-## Versión
+## Versiones y autoridades
 
-La versión vigente del contrato es `0.1.0`, definida en
-`configs/project.yaml`. Los modelos de filas se encuentran en
-`src/synthfinance/data/schemas.py` y los controles entre filas en
-`src/synthfinance/data/validation.py`.
+El repositorio mantiene versiones separadas:
+
+- proyecto/config común: `0.1.0` en `configs/project.yaml`;
+- paquete Python: `0.1.0.dev1` en `pyproject.toml`;
+- contrato generativo: `2.0.0` en `configs/models/common_contract.yaml`;
+- contrato downstream: `1.0.0` en `configs/downstream/common.yaml`.
+
+No son alias ni se actualizan automáticamente entre sí. Los modelos de filas
+se encuentran en `src/synthfinance/data/schemas.py` y los controles entre
+filas en `src/synthfinance/data/validation.py`.
 
 ## Principios
 
@@ -117,7 +123,7 @@ están completos y timestamps de disponibilidad en UTC.
 Modelo `FundamentalObservationPIT`. Clave lógica:
 
 ```text
-(ticker, feature_id, available_at_ts, accession_number)
+(ticker, cik, feature_id, period_end, available_at_ts, accession_number)
 ```
 
 `cik` es texto para preservar ceros iniciales. `period_end` describe el
@@ -270,6 +276,11 @@ lineage son `label`; ninguno es entrenable en esta fase.
 ## Contratos model-ready de Fase 7
 
 ### Panel transformado
+
+`configs/data/panel_transforms.yaml` es la autoridad ejecutable para la
+selección, transformación, escalado y orden model-ready. Los campos de
+transformación de registries nativos conservan semántica de origen, pero no
+reemplazan este contrato.
 
 ```text
 data/processed/transforms/panel_transformed.parquet

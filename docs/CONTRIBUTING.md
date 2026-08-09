@@ -1,30 +1,44 @@
 # Contribución
 
-## Flujo de ramas
+## Antes de empezar
 
-1. Actualizar `develop`.
-2. Crear una única rama `feature/common-*` para la fase autorizada.
-3. Ejecutar lint, formato y tests.
-4. Abrir una PR hacia `develop`.
-5. No comenzar la fase siguiente antes de aprobar y fusionar la actual.
+Leer [START_HERE](START_HERE.md), [AGENTS](../AGENTS.md), [TEAM_HANDOFF](TEAM_HANDOFF.md) y las ADR aplicables. Confirmar `develop` actualizado, working tree limpio y autorización del alcance.
 
-Las ramas `model/timegan`, `model/timevae` y `model/diffusion` solo se crean
-desde el tag `v0.1.0-common-base`.
+## Ramas
+
+- `docs/*`: documentación y gobierno.
+- `fix/*`: correcciones acotadas.
+- `model/generator-a` … `model/generator-d`: implementación individual desde el tag/commit aprobado.
+- Cambios comunes: rama dedicada acordada por el equipo.
+
+Nunca modificar `develop` directamente ni reutilizar ramas cerradas. Los cuatro nombres de slot son neutrales; no asignan arquitectura.
+
+## Cambios comunes e individuales
+
+Una PR individual puede tocar su slot, sus tests, configuración específica nueva y documentación. No puede cambiar contrato 2.0.0, datasets, splits, transforms, constraints, downstream u otros slots.
+
+Si hace falta modificar la base, abrir un issue y separar el cambio común en otra PR. No fijar cinco ratios por defecto ni introducir trabajo individual en infraestructura compartida.
 
 ## Validación mínima
 
 ```powershell
-python -m ruff check src tests
-python -m ruff format --check src tests
 python -m pytest
-python -m synthfinance.cli validate-config
-python -m synthfinance.cli doctor
+python -m ruff check .
+python -m ruff format --check .
+pre-commit run --all-files
+git diff --check
 ```
 
-## Seguridad
+Añadir validadores específicos en proporción al cambio. No ejecutar pipelines o entrenamientos sin autorización.
 
-- No versionar `.env`, secretos, Parquet, DuckDB, checkpoints ni datos grandes.
-- No hardcodear paths personales.
-- No usar datos futuros ni modificar splits, masks o métricas sin ADR.
-- Los adaptadores de datos externos deben ser read-only.
-- Los cambios de código deben incluir tests proporcionales.
+## PR
+
+La descripción debe incluir alcance, exclusiones, contratos afectados, evidencia de tests, riesgos PIT/leakage, seeds y outputs. Confirmar que test permanece `sealed_not_evaluated` salvo autorización final explícita.
+
+## Seguridad y datos
+
+- No versionar `.env`, secretos, Parquet completos, DuckDB, runs o checkpoints pesados.
+- No hardcodear rutas personales.
+- No imprimir claves API.
+- Mantener adaptadores externos read-only.
+- Verificar que outputs locales están ignorados.

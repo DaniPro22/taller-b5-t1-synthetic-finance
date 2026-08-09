@@ -1,28 +1,31 @@
 # Taller B5-T1 — Synthetic Finance
 
-Base común reproducible para comparar generación condicional de series
-financieras sintéticas en la predicción point-in-time de volatilidad realizada
-a 20 sesiones de empresas Energy–Utilities.
+Base reproducible para comparar generación condicional de series macroeconómicas y fundamentales en un downstream financiero Energy–Utilities point-in-time.
 
 ## Estado
 
-Las Fases 0–11 están fusionadas en `develop`. La **Fase 11: downstream
-financiero común** quedó cerrada mediante la PR #13, con merge commit
-`33ad162d3c4a697a05dbb98b5e8063dbf9446ad2`.
+Las Fases 0–11 forman la base común técnica y están fusionadas en `develop`. La Fase 11 se cerró mediante PR #13 (`33ad162d3c4a697a05dbb98b5e8063dbf9446ad2`) y la PR #14 alineó su estado documental. La Fase 12 no está iniciada: es experimentación individual y requiere autorización tras el freeze del handoff.
 
-La Fase 12 no se ha iniciado y requiere revisión y autorización humana
-explícita. El test financiero permanece `sealed_not_evaluated`.
+- Contrato generativo: 2.0.0.
+- Slots neutrales: `generator_a`, `generator_b`, `generator_c`, `generator_d`.
+- Baseline compartido: `baseline_simple`, certificado.
+- Test financiero: `sealed_not_evaluated`.
+- Tag previsto: `v0.1.0-common-base`, todavía pendiente.
 
-- Python soportado: 3.11.
-- Macro: 15 variables congeladas, distribución 5/5/5.
-- Fundamentales: 12 empresas, distribución 6/6, y 10 magnitudes.
+Empieza por [docs/START_HERE.md](docs/START_HERE.md). El [mapa de fases](docs/PHASE_MAP.md), la [metodología](docs/METHODOLOGY.md) y el [handoff](docs/TEAM_HANDOFF.md) separan base común, trabajo individual e integración.
+
+## Base certificada
+
+- Macro: 15 variables, reparto 5 globales / 5 Energy / 5 Utilities.
+- Fundamentales: 12 empresas, reparto 6/6, y diez magnitudes.
 - Mercado: 12 empresas objetivo y XLE/XLU/SPY.
-- Panel original: 48.468 filas × 395 columnas, 0 violaciones PIT.
-- Panel transformado: 48.468 filas × 145 columnas, fit exclusivamente train.
-- Ventanas: 1.968 generativas y 45.144 downstream, sin cruces ni embargo.
-- Benchmark: 15 series y tres máscaras deterministas con test congelado.
-- Conditional TimeGAN, Conditional TimeVAE y difusión no están implementados.
-- Las decisiones vinculantes se encuentran en `AGENTS.md` y las ADR aceptadas.
+- Panel original: 48.468 filas × 395 columnas, sin violaciones PIT.
+- Panel transformado: 48.468 filas × 145 columnas, fit train-only.
+- Ventanas: 1.968 generativas XNYS, 2.040 civiles y 45.144 downstream.
+- Contrato generativo: input `[B,T,28]`, output `[S,B,T,25]`.
+- Downstream: ventanas `[B,60,156]`, dos tareas y utility probes fijos.
+
+Los tres retornos de mercado son contexto causal y nunca output sintético. Targets y niveles de precios quedan fuera de las features.
 
 ## Instalación
 
@@ -46,26 +49,38 @@ Linux/macOS:
 ./scripts/bootstrap.sh
 ```
 
-## Comandos disponibles
+La TCN downstream se instala exclusivamente con el extra `downstream`.
+
+## Validación común
 
 ```powershell
-.\.venv\Scripts\python -m synthfinance.cli validate-config
-.\.venv\Scripts\python -m synthfinance.cli doctor
-.\.venv\Scripts\python -m synthfinance.cli build-calendars --dry-run
-.\.venv\Scripts\python -m synthfinance.cli build-macro-mvp --dry-run
-.\.venv\Scripts\python -m synthfinance.cli build-fundamentals-pilot --dry-run
-.\.venv\Scripts\python -m synthfinance.cli build-market-targets --dry-run
-.\.venv\Scripts\python -m synthfinance.cli build-original-panel --dry-run
-.\.venv\Scripts\python -m synthfinance.cli build-original-panel
-.\.venv\Scripts\python -m synthfinance.cli build-common-windows
-.\.venv\Scripts\python -m synthfinance.cli build-masked-benchmark
-.\.venv\Scripts\python -m synthfinance.cli validate-constraints
-.\.venv\Scripts\python -m synthfinance.cli validate-generator-contract
-.\.venv\Scripts\python -m synthfinance.cli build-simple-baseline
-.\.venv\Scripts\python -m pytest
-.\.venv\Scripts\python -m ruff check .
-.\.venv\Scripts\python -m ruff format --check .
+python -m synthfinance.cli doctor
+python -m synthfinance.cli validate-config
+python -m synthfinance.cli validate-constraints
+python -m synthfinance.cli validate-generator-contract
+python -m synthfinance.cli validate-downstream-contract
+python -m pytest
+python -m ruff check .
+python -m ruff format --check .
 ```
+
+Los builds de datos y modelos requieren autorización y fuentes locales; no son parte del onboarding mínimo.
+
+## Fuentes de verdad
+
+- Normas: [AGENTS.md](AGENTS.md).
+- Decisiones: [índice de ADR](docs/DECISIONS/README.md).
+- Valores ejecutables: `configs/` y schemas versionados.
+- Transformaciones model-ready: `configs/data/panel_transforms.yaml`.
+- Estado: [COMMON_PHASE_STATUS](docs/COMMON_PHASE_STATUS.md).
+- Próxima acción: [NEXT_ACTION](docs/NEXT_ACTION.md).
+- Datasets: [DATASET_REGISTRY](docs/DATASET_REGISTRY.md).
+
+Se distinguen cuatro versiones: versión del proyecto/config, versión del paquete Python, versión del contrato generativo y versión del contrato downstream. No deben tratarse como un único número.
+
+## Datos y seguridad
+
+Los datos completos, caché SEC, DuckDB, secretos, checkpoints y manifests de ejecución no se versionan. Git conserva código, configuración, contratos, hashes y muestras públicas pequeñas. Los históricos Tiingo se regeneran con credenciales propias y la fuente SEC se consume read-only.
 
 La precedencia de configuración es:
 
@@ -73,69 +88,13 @@ La precedencia de configuración es:
 argumento CLI > entorno del proceso > .env local > YAML > default seguro
 ```
 
-`doctor` es read-only. Las Fases 3–7 se documentan en `docs/MACRO_MVP.md`,
-`docs/FUNDAMENTALS_PILOT.md`, `docs/MARKET_AND_TARGETS.md` y
-`docs/PANEL_ORIGINAL.md`, `docs/PHASE7_TRANSFORMS_WINDOWS.md` y
-`docs/BENCHMARK_MASKED_DAILY.md`, `docs/GENERATOR_INTERFACE.md` y
-`docs/SIMPLE_BASELINE.md`.
-
-## Datos y roles
-
-Los datos completos, cachés SEC, DuckDB, secretos y manifests de ejecución no
-se versionan. El repositorio conserva configuración, código, hashes y muestras
-públicas pequeñas. Los históricos Tiingo deben regenerarse con una clave propia.
-
-El panel separa explícitamente:
-
-- `feature`: estado macro/fundamental y máscaras permitidas;
-- `trace_only`: niveles OHLCV raw/adjusted;
-- `label`: targets futuros y su lineage;
-- `lineage`: disponibilidad, periodos y fuentes;
-- `identifier`: claves de empresa, fecha y split.
+Nunca imprimir ni registrar claves API o rutas personales.
 
 ## Flujo de integración
 
 - `main`: versión estable.
-- `develop`: integración de la base común.
-- `feature/common-*`: ramas secuenciales de la base.
-- `model/*`: solo desde `v0.1.0-common-base` tras el freeze.
+- `develop`: integración común.
+- `docs/*`: gobierno y documentación.
+- `model/generator-*`: trabajo individual desde el tag/commit autorizado.
 
-## Límite actual de la base común
-
-La Fase 11 cerró el downstream común manteniendo intactos el contrato 2.0.0 y
-los cuatro stubs neutrales. No se han iniciado la Fase 12, las mezclas
-experimentales completas ni los modelos generativos avanzados.
-
-### Validar restricciones económicas y contables
-
-```powershell
-python -m synthfinance.cli validate-constraints
-```
-
-El comando de Fase 8 valida las 15 variables macro y diez fundamentales con
-fixtures independientes de datos locales. Genera quality, manifest y resultados
-de proyección únicamente en `data/processed/constraints/`, que permanece
-ignorado. No entrena modelos ni genera datos sintéticos.
-
-### Validar la interfaz generativa común
-
-```powershell
-python -m synthfinance.cli validate-generator-contract
-```
-
-El smoke de Fase 9 materializa un fixture y comprueba shapes, seeds y un
-checkpoint portable. Solo guarda metadatos ignorados; no ejecuta los stubs ni
-persiste muestras productivas.
-
-### Construir el baseline simple
-
-```powershell
-python -m synthfinance.cli build-simple-baseline
-python -m synthfinance.cli build-downstream-dataset
-python -m synthfinance.cli select-downstream-models
-python -m synthfinance.cli validate-downstream-contract
-```
-
-El comando crea el índice civil 365/28, calibra exclusivamente con eventos
-oficiales de train, genera un smoke causal y bridge, aplica la capa común de
-proyección y conserva outputs completos únicamente en rutas ignoradas.
+No se congelan cinco ratios real/sintético por defecto. Cada slot declara su arquitectura y protocolo individual sin modificar contratos comunes ni tocar test.
