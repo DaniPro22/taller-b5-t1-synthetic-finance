@@ -32,10 +32,13 @@ arquitectura más compleja.
 
 ## Control predictivo y probe de utilidad
 
-`train_mean` permanece como `predictive_control` de ambas tareas: mide si un predictor supera una
-referencia incondicional, pero no usa features y no sirve por sí solo para comparar una
-representación original con otra sintética. Los probes feature-dependent quedan congelados a
-partir de validation real-only, antes de observar cualquier mezcla:
+`train_mean` permanece como `unconditional_control` y `candidate_grid_winner` de ambas tareas:
+mide si un predictor supera una referencia incondicional, pero no usa features y no sirve por sí
+solo para comparar una representación original con otra sintética. Para volatilidad,
+`volatility_persistence` es el `economic_control` y el mejor benchmark predictivo observado en
+validation: RMSE log `0.453081`, frente a `0.708254` de `train_mean` y `0.876094` del probe. Para
+retorno, `train_mean` ocupa ambos roles de control. Los probes feature-dependent quedan congelados
+a partir de validation real-only, antes de observar cualquier mezcla:
 
 - volatilidad: `causal_tcn_small_c16_lr0.001`;
 - retorno: `causal_tcn_small_c32_lr0.0003`.
@@ -58,13 +61,15 @@ reportará externamente.
 
 El sanity de validation permuta dentro de cada ticker, sin cruzar splits. La permutación values-only
 y la de bloque completo cambian materialmente las predicciones de ambos probes, por lo que quedan
-certificados como sensibles. Esto no demuestra que el sintético vaya a mejorar: las cuatro
+certificados como sensibles. Sensibilidad no equivale a utilidad predictiva: que una permutación
+mejore ligeramente validation no es evidencia positiva. La Fase 12 aplicará la misma TCN a original
+y sintético y después contrastará ambos contra los dos controles. Las cuatro
 interpretaciones admisibles son mejora que supera controles, mejora sin superar `train_mean`,
 efecto nulo o degradación.
 
-`volatility_persistence` añade un benchmark económico causal no entrenable: calcula RV histórica
-con exactamente los últimos 20 retornos propios disponibles dentro de la ventana. Nunca usa
-retornos futuros y no es un utility probe.
+`volatility_persistence` es el benchmark económico causal no entrenable: calcula RV histórica con
+exactamente los últimos 20 retornos propios disponibles dentro de la ventana. Nunca usa retornos
+futuros, no pertenece a la rejilla original y no es un utility probe.
 
 El hash semántico del schema es
 `713bcfb032beb8c65d97ffeb776a9815a0f67567909d5d9836fd5f362f152690`. Se persiste por

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,7 @@ from synthfinance.downstream.dataset import WindowRecord
 from synthfinance.downstream.pipeline import (
     DownstreamBuildError,
     _evaluation_role_contract,
+    _validate_historical_selection_hash,
     adapt_causal_synthetic_record,
 )
 from synthfinance.downstream.storage import write_json
@@ -145,10 +147,14 @@ def test_json_artifact_bytes_are_portable_and_hashable(tmp_path) -> None:
     assert b"\r\n" not in output.read_bytes()
 
 
-def test_predictive_controls_and_feature_dependent_utility_probes_are_distinct() -> None:
+def test_unconditional_economic_and_utility_roles_are_distinct() -> None:
     config = {
         "evaluation_roles": {
-            "predictive_control": {"volatility": "train_mean", "return": "train_mean"},
+            "unconditional_control": {"volatility": "train_mean", "return": "train_mean"},
+            "economic_control": {
+                "volatility": "volatility_persistence",
+                "return": "train_mean",
+            },
             "utility_probe": {
                 "volatility": "causal_tcn_small_c16_lr0.001",
                 "return": "causal_tcn_small_c32_lr0.0003",
@@ -193,7 +199,19 @@ def test_predictive_controls_and_feature_dependent_utility_probes_are_distinct()
         pd.DataFrame(rows),
         {"volatility": "train_mean", "return": "train_mean"},
     )
-    assert roles["predictive_control"] == {"volatility": "train_mean", "return": "train_mean"}
+    assert roles["candidate_grid_winner"] == {
+        "volatility": "train_mean",
+        "return": "train_mean",
+    }
+    assert roles["unconditional_control"] == {
+        "volatility": "train_mean",
+        "return": "train_mean",
+    }
+    assert roles["economic_control"] == {
+        "volatility": "volatility_persistence",
+        "return": "train_mean",
+    }
+    assert roles["candidate_grid_winner"]["volatility"] != roles["economic_control"]["volatility"]
     assert all(value != "train_mean" for value in roles["utility_probe"].values())
     assert set(roles["feature_sets"]) == {
         "market_only",
@@ -207,3 +225,20 @@ def test_predictive_controls_and_feature_dependent_utility_probes_are_distinct()
             pd.DataFrame(rows),
             {"volatility": "train_mean", "return": "train_mean"},
         )
+    config["evaluation_roles"]["utility_probe"]["volatility"] = "volatility_persistence"
+    with pytest.raises(DownstreamBuildError, match="feature-dependent"):
+        _evaluation_role_contract(
+            config,
+            pd.DataFrame(rows),
+            {"volatility": "train_mean", "return": "train_mean"},
+        )
+
+
+def test_historical_selection_hash_is_a_frozen_contract(tmp_path) -> None:
+    selection = tmp_path / "model_selection_results.parquet"
+    selection.write_bytes(b"frozen-selection")
+    expected = sha256(selection.read_bytes()).hexdigest()
+    _validate_historical_selection_hash(selection, expected)
+    selection.write_bytes(b"changed-selection")
+    with pytest.raises(DownstreamBuildError, match="hash changed"):
+        _validate_historical_selection_hash(selection, expected)

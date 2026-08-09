@@ -75,6 +75,14 @@ def _file_hash(path: Path) -> str:
     return sha256(path.read_bytes()).hexdigest()
 
 
+def _validate_historical_selection_hash(path: Path, expected: str) -> None:
+    actual = _file_hash(path)
+    if actual != expected:
+        raise DownstreamBuildError(
+            f"historical model selection hash changed: expected {expected}, found {actual}"
+        )
+
+
 def _git_ignores(path: Path) -> bool:
     return (
         subprocess.run(
@@ -209,14 +217,20 @@ def _evaluation_role_contract(
         .set_index("candidate_id")["family"]
         .to_dict()
     )
-    predictive = dict(configured["predictive_control"])
+    unconditional = dict(configured["unconditional_control"])
+    economic = dict(configured["economic_control"])
     probes = dict(configured["utility_probe"])
     for task in ("volatility", "return"):
-        if predictive[task] not in families or probes[task] not in families:
+        if probes[task] in {"train_mean", "volatility_persistence"}:
+            raise DownstreamBuildError("utility probe must be a feature-dependent causal TCN")
+        if unconditional[task] not in families or probes[task] not in families:
             raise DownstreamBuildError(f"unknown downstream role candidate for {task}")
-        if families[predictive[task]] != "train_mean":
-            raise DownstreamBuildError("predictive control must remain feature-free train_mean")
-        if probes[task] == "train_mean" or families[probes[task]] != "causal_tcn_small":
+        if families[unconditional[task]] != "train_mean":
+            raise DownstreamBuildError("unconditional control must remain feature-free train_mean")
+        expected_economic = "volatility_persistence" if task == "volatility" else "train_mean"
+        if economic[task] != expected_economic:
+            raise DownstreamBuildError(f"invalid economic control for {task}")
+        if families[probes[task]] != "causal_tcn_small":
             raise DownstreamBuildError("utility probe must be a feature-dependent causal TCN")
         tcn = selection_table[
             (selection_table["task"] == task) & (selection_table["family"] == "causal_tcn_small")
@@ -227,8 +241,9 @@ def _evaluation_role_contract(
                 f"configured {task} utility probe is not the best real-only validation TCN"
             )
     return {
-        "global_validation_winner": dict(global_winners),
-        "predictive_control": predictive,
+        "candidate_grid_winner": dict(global_winners),
+        "unconditional_control": unconditional,
+        "economic_control": economic,
         "utility_probe": probes,
         "utility_probe_selection_pool": configured["utility_probe_selection_pool"],
         "feature_sets": config["feature_sets"],
@@ -884,6 +899,9 @@ def run_downstream_utility_audit(
     manifest_path = output_root / config["outputs"]["dataset_manifest"]
     if not selection_path.exists() or not quality_path.exists() or not manifest_path.exists():
         raise DownstreamBuildError("certified historical selection outputs are required")
+    _validate_historical_selection_hash(
+        selection_path, config["evaluation_roles"]["historical_selection_sha256"]
+    )
     selection_table = pd.read_parquet(selection_path)
     quality = json.loads(quality_path.read_text(encoding="utf-8"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -976,6 +994,9 @@ def run_downstream_utility_audit(
     persistence, persistence_metrics = _volatility_persistence_audit(
         store, PROJECT_ROOT / config["inputs"]["transform_state"]
     )
+    for payload in (quality, manifest):
+        payload.pop("global_validation_winner", None)
+        payload.pop("predictive_control", None)
     guard = SplitAccessGuard()
     sensitivity_path = output_root / config["outputs"]["utility_probe_sensitivity"]
     audit_path = output_root / config["outputs"]["utility_probe_audit"]
@@ -1019,7 +1040,9 @@ def run_downstream_utility_audit(
             "volatility_persistence": audit["volatility_persistence"],
             "quality_gates": {
                 **quality["quality_gates"],
-                "predictive_controls_frozen": True,
+                "candidate_grid_winners_frozen": True,
+                "unconditional_controls_frozen": True,
+                "economic_controls_frozen": True,
                 "utility_probes_feature_dependent": True,
                 "utility_probe_historical_metrics_reproduced": historical_metric_matches == 6,
                 "utility_probe_feature_responsive": responsive,
@@ -1052,6 +1075,94 @@ def run_downstream_utility_audit(
     if not responsive:
         raise DownstreamBuildError("utility probe is invariant to generated feature permutations")
     return audit
+
+
+def refresh_downstream_role_manifests(
+    config_path: Path = PROJECT_ROOT / "configs/downstream/common.yaml",
+) -> dict[str, Any]:
+    """Refresh role nomenclature from certified outputs without fitting any model."""
+
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    output_root = PROJECT_ROOT / config["outputs"]["root"]
+    selection_path = output_root / config["outputs"]["selection"]
+    quality_path = output_root / config["outputs"]["dataset_quality"]
+    manifest_path = output_root / config["outputs"]["dataset_manifest"]
+    audit_path = output_root / config["outputs"]["utility_probe_audit"]
+    required = (selection_path, quality_path, manifest_path, audit_path)
+    if not all(path.exists() for path in required):
+        raise DownstreamBuildError("certified selection and utility audit outputs are required")
+    _validate_historical_selection_hash(
+        selection_path, config["evaluation_roles"]["historical_selection_sha256"]
+    )
+    selection = pd.read_parquet(selection_path)
+    quality = json.loads(quality_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    roles = _evaluation_role_contract(config, selection, quality["selected_models"])
+    persistence_rmse = float(audit["volatility_persistence"]["metrics"]["validation"]["rmse_log"])
+    train_mean_rmse = float(
+        selection[
+            (selection["task"] == "volatility") & (selection["candidate_id"] == "train_mean")
+        ]["primary_metric"].mean()
+    )
+    if not persistence_rmse < train_mean_rmse:
+        raise DownstreamBuildError("volatility persistence does not beat train_mean in validation")
+    provenance = _downstream_provenance(
+        config_path, PROJECT_ROOT / config["inputs"]["window_manifest"]
+    )
+    for payload in (quality, manifest, audit):
+        payload.pop("global_validation_winner", None)
+        payload.pop("predictive_control", None)
+        payload.update(roles)
+    audit.update(
+        {
+            "best_observed_validation_benchmark": {
+                "volatility": "volatility_persistence",
+                "return": "train_mean",
+            },
+            "role_refresh_training_runs": 0,
+            "test_status": "sealed_not_evaluated",
+        }
+    )
+    quality.update(
+        {
+            "best_observed_validation_benchmark": audit["best_observed_validation_benchmark"],
+            "provenance": provenance,
+            "quality_gates": {
+                **quality["quality_gates"],
+                "candidate_grid_winners_frozen": True,
+                "unconditional_controls_frozen": True,
+                "economic_controls_frozen": True,
+                "volatility_persistence_beats_unconditional_control": True,
+                "utility_probes_feature_dependent": True,
+                "historical_selection_hash_unchanged": True,
+                "test_sealed": True,
+            },
+        }
+    )
+    quality["quality_gates"].pop("predictive_controls_frozen", None)
+    manifest.update(
+        {
+            **provenance,
+            "best_observed_validation_benchmark": audit["best_observed_validation_benchmark"],
+            "test_status": "sealed_not_evaluated",
+        }
+    )
+    guard = SplitAccessGuard()
+    write_json(audit_path, audit, guard)
+    manifest.setdefault("outputs", {})["utility_probe_audit"] = {
+        "path": audit_path.relative_to(PROJECT_ROOT).as_posix(),
+        "sha256": _file_hash(audit_path),
+    }
+    write_json(quality_path, quality, guard)
+    write_json(manifest_path, manifest, guard)
+    return {
+        **roles,
+        "best_observed_validation_benchmark": audit["best_observed_validation_benchmark"],
+        "historical_selection_sha256": _file_hash(selection_path),
+        "training_runs": 0,
+        "test_status": "sealed_not_evaluated",
+    }
 
 
 def validate_downstream_contract(

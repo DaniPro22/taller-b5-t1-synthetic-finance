@@ -75,8 +75,12 @@ quality:
   fundamental_event_warning_threshold: 20
 
 evaluation_roles:
-  predictive_control:
+  historical_selection_sha256: ea929c51288ca654d034f294f0cca750fa99fb1a7d16324a71b896a508eb03d3
+  unconditional_control:
     volatility: train_mean
+    return: train_mean
+  economic_control:
+    volatility: volatility_persistence
     return: train_mean
   utility_probe:
     volatility: causal_tcn_small_c16_lr0.001
@@ -84,7 +88,7 @@ evaluation_roles:
   utility_probe_selection_pool:
     included_family: causal_tcn_small
     excluded:
-      train_mean: feature_free_predictive_control
+      train_mean: feature_free_unconditional_control
       ridge_summary: documented_out_of_time_instability
 
 feature_sets:
