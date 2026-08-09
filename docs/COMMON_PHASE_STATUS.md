@@ -1,14 +1,28 @@
 # Estado de la fase común
 
-- Fecha: 2026-08-08
-- Rama: `feature/common-downstream`
-- Base: `develop@46d51c494a6ef64c055bb96c703a5001a7bc08fb`
-- PR #12: fusionada; Fase 10 cerrada
+- Fecha: 2026-08-09
+
+```text
+current_branch: develop
+develop_head: 33ad162d3c4a697a05dbb98b5e8063dbf9446ad2
+phase_11_status: CLOSED_AND_MERGED
+phase_11_pr: 13
+phase_11_head: 7151b5e2aec7e521f8250c1b5f5fc9631bfd54c5
+phase_11_merge_commit: 33ad162d3c4a697a05dbb98b5e8063dbf9446ad2
+phase_12_status: NOT_STARTED
+test_status: sealed_not_evaluated
+```
+
+- PR #13: fusionada; Fase 11 cerrada
 - Contrato generativo: `2.0.0`, inalterado
 - `baseline_simple`: certificado
 - `generator_a`–`generator_d`: stubs intactos
-- Fase 11: activa; implementación y auditoría pre-PR certificadas localmente, PR todavía no abierta
-- Fase 12: no iniciada
+- Fase 11: downstream causal común cerrado y fusionado
+- Controles incondicionales: `train_mean` para volatilidad y retorno
+- Control económico de volatilidad: `volatility_persistence`
+- Probes feature-dependent fijos: TCN seleccionadas con validation real-only
+- Test financiero: `sealed_not_evaluated`
+- Fase 12: no iniciada y no autorizada
 
 ## Resultado de Fase 11
 
@@ -47,5 +61,6 @@ test_status = sealed_not_evaluated
 
 ## Próxima acción
 
-Abrir y revisar la PR de Fase 11 contra `develop`. Tras CI verde y merge, revisar y autorizar
-expresamente la Fase 12 de mezclas real/sintético.
+Revisar y aprobar humanamente el alcance de la Fase 12 antes de implementar las mezclas
+real/sintético con los contratos ya congelados. Hasta esa aprobación, mantener el test sellado,
+el contrato generativo 2.0.0 y `generator_a`–`generator_d` sin cambios.

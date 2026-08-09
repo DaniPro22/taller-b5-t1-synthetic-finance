@@ -6,9 +6,12 @@ a 20 sesiones de empresas Energy–Utilities.
 
 ## Estado
 
-Las Fases 0–9 están fusionadas. La **Fase 10: método generativo simple
-compartido** está técnicamente certificada en rama y pendiente de PR, CI y
-merge.
+Las Fases 0–11 están fusionadas en `develop`. La **Fase 11: downstream
+financiero común** quedó cerrada mediante la PR #13, con merge commit
+`33ad162d3c4a697a05dbb98b5e8063dbf9446ad2`.
+
+La Fase 12 no se ha iniciado y requiere revisión y autorización humana
+explícita. El test financiero permanece `sealed_not_evaluated`.
 
 - Python soportado: 3.11.
 - Macro: 15 variables congeladas, distribución 5/5/5.
@@ -97,11 +100,11 @@ El panel separa explícitamente:
 - `feature/common-*`: ramas secuenciales de la base.
 - `model/*`: solo desde `v0.1.0-common-base` tras el freeze.
 
-## Límite de esta rama
+## Límite actual de la base común
 
-La rama implementa el método simple NumPy sobre ventanas civiles, manteniendo
-intactos el contrato 2.0.0 y los cuatro stubs neutrales. No implementa modelos
-avanzados, mezclas experimentales completas ni downstream.
+La Fase 11 cerró el downstream común manteniendo intactos el contrato 2.0.0 y
+los cuatro stubs neutrales. No se han iniciado la Fase 12, las mezclas
+experimentales completas ni los modelos generativos avanzados.
 
 ### Validar restricciones económicas y contables
 
