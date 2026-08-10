@@ -78,7 +78,8 @@ def build_feature_schema_from_state(state: Mapping[str, object]) -> DownstreamFe
     try:
         values = tuple(str(item) for item in state["model_value_columns"])  # type: ignore[index]
         model_inputs = tuple(
-            str(item) for item in state["model_input_columns"]  # type: ignore[index]
+            str(item)
+            for item in state["model_input_columns"]  # type: ignore[index]
         )
     except (KeyError, TypeError) as exc:
         raise DownstreamContractError(
