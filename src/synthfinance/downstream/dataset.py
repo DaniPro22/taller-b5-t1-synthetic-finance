@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from synthfinance.downstream.contracts import (
     SplitAccessGuard,
     canonical_hash,
 )
+from synthfinance.models.contracts import feature_schema_hash
 
 
 def parquet_metadata_only(path: Path, *, registered_rows: int | None = None) -> ParquetMetadata:
@@ -71,12 +72,25 @@ def read_filtered_parquet(
     return frame
 
 
-def build_feature_schema(transform_state_path: Path) -> DownstreamFeatureSchema:
-    state = json.loads(transform_state_path.read_text(encoding="utf-8"))
-    values = tuple(state["model_value_columns"])
-    model_inputs = tuple(state["model_input_columns"])
+def build_feature_schema_from_state(state: Mapping[str, object]) -> DownstreamFeatureSchema:
+    """Build the canonical downstream schema from transform-state metadata only."""
+
+    try:
+        values = tuple(str(item) for item in state["model_value_columns"])  # type: ignore[index]
+        model_inputs = tuple(
+            str(item)
+            for item in state["model_input_columns"]  # type: ignore[index]
+        )
+    except (KeyError, TypeError) as exc:
+        raise DownstreamContractError(
+            "transform state must define model_value_columns and model_input_columns"
+        ) from exc
     if len(values) != 28:
         raise DownstreamContractError(f"expected 28 model values, found {len(values)}")
+    if model_inputs[: len(values)] != values:
+        raise DownstreamContractError(
+            "model input columns must start with the 28 ordered model values"
+        )
     generated = values[:25]
     if any(not item.startswith(("macro_", "fundamental_")) for item in generated):
         raise DownstreamContractError("first 25 values are not macro/fundamental features")
@@ -100,10 +114,15 @@ def build_feature_schema(transform_state_path: Path) -> DownstreamFeatureSchema:
             x for x in model_inputs if x.endswith("__market_new_observation_flag")
         ),
         semantic_schema_hash=canonical_hash(payload),
-        generated_feature_schema_hash=canonical_hash(
-            {"version": "1.0.0", "feature_names": list(generated)}
-        ),
+        # This is the generator-contract identity of the ordered 25 outputs.
+        # It intentionally uses the same hash algorithm as the common model contract.
+        generated_feature_schema_hash=feature_schema_hash(generated),
     )
+
+
+def build_feature_schema(transform_state_path: Path) -> DownstreamFeatureSchema:
+    state = json.loads(transform_state_path.read_text(encoding="utf-8"))
+    return build_feature_schema_from_state(state)
 
 
 def feature_set_indices(schema: DownstreamFeatureSchema) -> dict[str, tuple[int, ...]]:

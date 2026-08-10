@@ -93,6 +93,7 @@ from synthfinance.downstream.pipeline import (
     run_downstream_selection,
     run_downstream_utility_audit,
     validate_downstream_contract,
+    validate_downstream_fixture_contract,
 )
 from synthfinance.logging_utils import configure_logging
 from synthfinance.models.baseline.pipeline import BaselineBuildError, build_simple_baseline
@@ -169,25 +170,32 @@ def validate_downstream_contract_command(
         Path,
         typer.Option("--config", exists=True, file_okay=True, dir_okay=False),
     ] = PROJECT_ROOT / "configs" / "downstream" / "common.yaml",
+    fixture_safe: Annotated[
+        bool,
+        typer.Option(
+            "--fixture-safe",
+            help="Validate only the offline structural contract; never certify the real dataset.",
+        ),
+    ] = False,
 ) -> None:
-    """Validate Phase-11 sealed access and synthetic-adapter contracts."""
+    """Validate either real downstream artifacts or the explicit offline fixture."""
 
     try:
-        result = validate_downstream_contract(config)
-    except (DownstreamBuildError, OSError, ValueError) as exc:
-        typer.echo(f"Downstream contract error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(
-        yaml.safe_dump(
-            {
+        if fixture_safe:
+            summary = validate_downstream_fixture_contract(config)
+        else:
+            result = validate_downstream_contract(config)
+            summary = {
                 "status": result["quality"]["status"],
+                "validation_mode": "real_dataset",
                 "semantic_schema_hash": result["quality"]["semantic_schema_hash"],
                 "test_status": result["quality"]["test_status"],
                 "synthetic_smoke": result["synthetic_smoke"]["status"],
-            },
-            sort_keys=False,
-        ).rstrip()
-    )
+            }
+    except (DownstreamBuildError, OSError, ValueError) as exc:
+        typer.echo(f"Downstream contract error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(yaml.safe_dump(summary, sort_keys=False).rstrip())
 
 
 @app.command("audit-downstream-utility")

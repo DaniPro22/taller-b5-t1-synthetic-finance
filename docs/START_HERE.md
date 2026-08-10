@@ -1,6 +1,6 @@
 # Empieza aquí
 
-Este es el router documental de `synthfinance`, la base común point-in-time del Taller B5-T1. Las Fases 0–11 están técnicamente completas; la Fase 12 individual no se ha iniciado, el test financiero permanece `sealed_not_evaluated` y el tag común continúa bloqueado durante el programa pre-release.
+Este es el router documental de `synthfinance`, la base común point-in-time del Taller B5-T1. Las Fases 0–11 están completas. Las ramas individuales deben partir de `v0.1.0-common-base`; el test financiero permanece `sealed_not_evaluated`.
 
 ## Primer día
 
@@ -12,7 +12,7 @@ Lee únicamente esta ruta antes de trabajar:
 4. [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md): contrato generativo 2.0.1.
 5. [ADR 0010](DECISIONS/0010-common-base-boundary.md): frontera entre base común y trabajo individual.
 
-La checklist de primer día es offline, no exige credenciales, GPU ni entrenamiento pesado. No crees una rama individual hasta que [NEXT_ACTION](NEXT_ACTION.md) lo autorice.
+La checklist de primer día es offline, no exige credenciales, GPU ni entrenamiento pesado. Antes de entrenar, confirma el slot asignado, el tag común y el bundle de datos compartido.
 
 ## Instalación y validación mínima
 
@@ -29,16 +29,26 @@ Después de activar `.venv`:
 python -m synthfinance.cli validate-config --json-output
 python -m synthfinance.cli doctor --json-output
 python -m synthfinance.cli validate-generator-contract
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
 ruff check .
 ruff format --check .
 python -m pytest
 ```
 
-El downstream CPU es opcional:
+`--fixture-safe` certifica exclusivamente estructura, adapter causal, shapes,
+hashes y test sealing con datos sintéticos deterministas; devuelve
+`FIXTURE_CONTRACT_CERTIFIED`, no lee artefactos locales y no certifica el dataset
+real. Para certificar el dataset local ya materializado se usa explícitamente:
+
+```bash
+python -m synthfinance.cli validate-downstream-contract
+```
+
+Sin los artefactos reales ese comando falla y nunca conmuta silenciosamente a
+fixtures. PyTorch CPU es opcional para los componentes downstream que lo usan:
 
 ```bash
 python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-python -m synthfinance.cli validate-downstream-contract
 ```
 
 Las credenciales se usan solo para regeneraciones live autorizadas.
@@ -54,7 +64,8 @@ Consulta según la tarea, sin obligación de leer todo:
 - [DATA_CONTRACTS](DATA_CONTRACTS.md): tablas, claves y máscaras;
 - [PIT_AND_LEAKAGE](PIT_AND_LEAKAGE.md): reglas temporales y gates;
 - [DATASET_REGISTRY](DATASET_REGISTRY.md): artefactos certificados y autoridades ejecutables;
-- [CONTRIBUTING](CONTRIBUTING.md): flujo de contribución y PR.
+- [CONTRIBUTING](CONTRIBUTING.md): flujo de contribución y PR;
+- [EXPERIMENT_PROTOCOL](EXPERIMENT_PROTOCOL.md): grid real/sintético, outputs y reglas comparables.
 
 ## Estado, roadmap e historia
 

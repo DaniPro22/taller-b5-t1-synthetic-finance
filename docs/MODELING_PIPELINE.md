@@ -143,11 +143,17 @@ Useful non-training validation commands are:
 ```bash
 python -m synthfinance.cli validate-config
 python -m synthfinance.cli validate-generator-contract
-python -m synthfinance.cli validate-downstream-contract
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
 python -m pytest
 ruff check .
 ruff format --check .
 pre-commit run --all-files
 ```
 
-Individual generator work begins only after the pre-release cleanup and common-base tag authorized in [NEXT_ACTION.md](NEXT_ACTION.md).
+El modo `--fixture-safe` devuelve `FIXTURE_CONTRACT_CERTIFIED`: certifica la
+estructura downstream, el adapter causal y el sellado del test sin leer ni
+escribir datasets. La certificación `DATASET_CERTIFIED` del dataset real se
+ejecuta sin el flag y requiere los artefactos locales configurados; ambos modos
+son explícitos y no existe fallback.
+
+Individual generator work starts from `v0.1.0-common-base` and follows [TEAM_HANDOFF](TEAM_HANDOFF.md) plus [EXPERIMENT_PROTOCOL](EXPERIMENT_PROTOCOL.md).

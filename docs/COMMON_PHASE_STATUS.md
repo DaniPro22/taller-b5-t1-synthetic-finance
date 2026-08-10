@@ -3,45 +3,36 @@
 - Fecha: 2026-08-10
 
 ```text
-current_branch: docs/consolidate-project-history
-develop_head: ee2183cbf3e00c175bb1645c29d9d23381eee286
-phase_0_11_status: TECHNICALLY_COMPLETE_AND_MERGED
-phase_11_status: CLOSED_AND_MERGED
-phase_11_pr: 13
-phase_12_status: NOT_STARTED
-phase_12_ownership: INDIVIDUAL
-documentation_handoff_pr: 15
-documentation_handoff_status: MERGED
+phase_0_11_status: COMPLETE
+common_base_status: READY_FOR_TEAM_HANDOFF
 contract_version: 2.0.1
-carry_contract_reconciliation_pr: 16
-carry_contract_reconciliation_status: CLOSED_AND_MERGED_IN_DEVELOP
-documentation_consolidation_program_pr: 3
-documentation_consolidation_status: IN_PROGRESS
-common_base_freeze_status: NOT_AUTHORIZED_PENDING_PR3_TO_PR6
+input_features: 28
+generated_features: 25
+input_feature_schema_hash: 393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f
+generated_feature_schema_hash: 8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6
+downstream_semantic_schema_hash: 713bcfb032beb8c65d97ffeb776a9815a0f67567909d5d9836fd5f362f152690
+phase_12_status: AUTHORIZED_AFTER_COMMON_BASE_TAG
+phase_12_ownership: INDIVIDUAL
 test_status: sealed_not_evaluated
+common_base_tag: v0.1.0-common-base
 ```
 
-## Base común cerrada funcionalmente
+## Qué queda congelado
 
-Las Fases 0–11 aportan datos, PIT, targets, transforms, ventanas, constraints, contrato generativo, baseline y downstream comunes. PR #13 cerró la Fase 11, PR #15 aprobó gobierno y handoff, y PR #16 fusionó la reconciliación feature-specific del carry XNYS→`civil_daily` bajo contrato 2.0.1.
+La base común termina en la Fase 11 e incluye datos PIT, targets, transforms, ventanas, constraints, contrato generativo, `baseline_simple`, cuatro slots neutrales y downstream común. Los tres retornos de mercado son contexto real y nunca output sintético.
 
-Permanecen congelados:
+El adapter downstream y el contrato generativo comparten la misma identidad contractual de las 25 features generadas (`8750c1ba...8d6`). El schema downstream completo conserva una identidad semántica distinta (`713bcfb0...690`) porque describe los 156 canales materializados.
 
-- 28 inputs y 25 outputs generados con feature schemas invariantes;
-- tres retornos reales de mercado como contexto no generado;
-- `baseline_simple` y los cuatro slots neutrales `generator_a`–`generator_d`;
-- downstream `[B,60,156]`, controles y utility probes;
-- splits, embargo, transforms, constraints y test `sealed_not_evaluated`.
+No se cambia desde un slot individual:
 
-## Programa pre-release
+- fuentes, universo, splits o embargo;
+- transforms, masks, staleness o constraints;
+- feature order, schemas o contrato 2.0.1;
+- downstream común;
+- política de test sellado.
 
-La funcionalidad está completa, pero el tag profesional aún requiere:
+## Qué empieza ahora
 
-1. PR 3: consolidación documental actual;
-2. PR 4: auditoría y eliminación probada de código, scripts, configs y dependencias sin uso;
-3. PR 5: racionalización de tests sin pérdida de garantías;
-4. PR 6: validación clean-room, handoff y auditoría de release.
+Después de crear/verificar `v0.1.0-common-base`, el equipo asigna `generator_a`–`generator_d` y comienza la Fase 12. Cada integrante implementa únicamente su generador y produce outputs normalizados. El grid común de comparación y las reglas de integración están en [EXPERIMENT_PROTOCOL](EXPERIMENT_PROTOCOL.md).
 
-Solo después de certificar esa secuencia podrá autorizarse `v0.1.0-common-base`. La Fase 12 individual, mixtures, ratios y generadores continúan fuera de alcance.
-
-Consulta [PHASE_MAP](PHASE_MAP.md) para la propiedad de las Fases 0–15 y [NEXT_ACTION](NEXT_ACTION.md) para la única secuencia autorizada.
+Los datos procesados completos siguen fuera de Git. Todos los integrantes deben usar el mismo bundle privado de train/validation y verificar sus hashes antes de entrenar.

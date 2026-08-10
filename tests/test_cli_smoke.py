@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
+import yaml
 from typer.testing import CliRunner
 
 from synthfinance.cli import app
@@ -322,6 +324,99 @@ def test_validate_generator_contract_uses_fixtures_only() -> None:
     assert payload["batch_shape"] == [2, 3, 28]
     assert payload["generated_shape"] == [2, 2, 3, 25]
     assert payload["input_feature_schema_hash"] != payload["generated_feature_schema_hash"]
+
+
+def test_validate_downstream_contract_fixture_safe_is_explicit_and_offline(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in ("FRED_API_KEY", "EIA_API_KEY", "TIINGO_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    def fail_real_mode(*args: object, **kwargs: object) -> None:
+        raise AssertionError("fixture-safe mode called the real dataset validator")
+
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", fail_real_mode)
+    before = tuple(tmp_path.rglob("*"))
+    result = runner.invoke(app, ["validate-downstream-contract", "--fixture-safe"])
+    after = tuple(tmp_path.rglob("*"))
+
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(result.output)
+    assert payload["status"] == "FIXTURE_CONTRACT_CERTIFIED"
+    assert payload["status"] != "DATASET_CERTIFIED"
+    assert payload["validation_mode"] == "fixture_safe"
+    assert payload["test_status"] == "sealed_not_evaluated"
+    assert payload["input_channels"] == 28
+    assert payload["generated_channels"] == 25
+    assert before == after
+
+
+def test_validate_downstream_contract_default_never_falls_back_to_fixtures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    fixture_calls = 0
+
+    def count_fixture_calls(*args: object, **kwargs: object) -> dict[str, object]:
+        nonlocal fixture_calls
+        fixture_calls += 1
+        return {"status": "FIXTURE_CONTRACT_CERTIFIED"}
+
+    monkeypatch.setattr(
+        "synthfinance.cli.validate_downstream_fixture_contract", count_fixture_calls
+    )
+    source = Path(__file__).resolve().parents[1] / "configs/downstream/common.yaml"
+    config = yaml.safe_load(source.read_text(encoding="utf-8"))
+    config["inputs"]["panel"] = "data/processed/clean-room-missing/panel.parquet"
+    config["inputs"]["window_index"] = "data/processed/clean-room-missing/windows.parquet"
+    config["inputs"]["transform_state"] = "data/processed/clean-room-missing/state.json"
+    missing_config = tmp_path / "downstream-missing.yaml"
+    missing_config.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        ["validate-downstream-contract", "--config", str(missing_config)],
+    )
+
+    assert result.exit_code == 2
+    assert "No such file or directory" in result.output
+    assert "clean-room-missing" in result.output
+    assert "FIXTURE_CONTRACT_CERTIFIED" not in result.output
+    assert fixture_calls == 0
+
+
+def test_validate_downstream_contract_default_reports_real_dataset_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_real_validation(*args: object, **kwargs: object) -> dict[str, object]:
+        return {
+            "quality": {
+                "status": "DATASET_CERTIFIED",
+                "semantic_schema_hash": "fixture-real-hash",
+                "test_status": "sealed_not_evaluated",
+            },
+            "synthetic_smoke": {"status": "PASSED"},
+        }
+
+    def fail_fixture_mode(*args: object, **kwargs: object) -> None:
+        raise AssertionError("real mode called the fixture-safe validator")
+
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", fake_real_validation)
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_fixture_contract", fail_fixture_mode)
+
+    result = runner.invoke(app, ["validate-downstream-contract"])
+
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(result.output)
+    assert payload == {
+        "status": "DATASET_CERTIFIED",
+        "validation_mode": "real_dataset",
+        "semantic_schema_hash": "fixture-real-hash",
+        "test_status": "sealed_not_evaluated",
+        "synthetic_smoke": "PASSED",
+    }
 
 
 def test_validate_constraints_uses_data_independent_fixtures() -> None:

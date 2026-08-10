@@ -4,15 +4,9 @@ Base reproducible y point-in-time para estudiar si trayectorias macroeconómicas
 
 ## Estado
 
-Las Fases 0–11 forman la base común técnica y están fusionadas en `develop`. La PR #16 incorporó el contrato generativo 2.0.1 y cerró la reconciliación feature-specific del carry XNYS→`civil_daily`. La Fase 12 individual no está iniciada, el test financiero permanece `sealed_not_evaluated` y el tag `v0.1.0-common-base` no está autorizado hasta completar las PR 3–6 del programa pre-release.
+Las Fases 0–11 forman la base común terminada. El contrato vigente es 2.0.1, con 28 inputs, 25 outputs generados y tres retornos de mercado conditioning-only. La base incluye `baseline_simple`, cuatro slots neutrales `generator_a`–`generator_d` y downstream común `[B,60,156]`.
 
-La base congelada contiene:
-
-- 15 variables macro, diez fundamentales y 12 empresas (seis Energy y seis Utilities);
-- tres retornos de mercado reales como contexto, nunca como output sintético;
-- contrato generativo `[B,T,28]` → `[S,B,T,25]`;
-- `baseline_simple`, cuatro slots neutrales `generator_a`–`generator_d` y downstream común `[B,60,156]`;
-- controles y utility probes fijos, con test sellado.
+El punto de partida de trabajo individual es el tag `v0.1.0-common-base`. El test financiero permanece `sealed_not_evaluated`. La Fase 12 se dedica exclusivamente a los generadores individuales; la comparación real/sintético y la integración usan el protocolo común de [EXPERIMENT_PROTOCOL](docs/EXPERIMENT_PROTOCOL.md).
 
 Empieza en [docs/START_HERE.md](docs/START_HERE.md).
 
@@ -43,7 +37,17 @@ PyTorch CPU es opcional y solo se necesita para el downstream:
 python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Los validadores, lint y tests funcionan offline. Las credenciales se requieren únicamente para regeneraciones live autorizadas.
+Los validadores de configuración y generador, lint, tests y la validación
+estructural downstream funcionan offline. En un clon limpio usa:
+
+```bash
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
+```
+
+Ese modo devuelve `FIXTURE_CONTRACT_CERTIFIED` y no certifica el dataset real.
+El comando sin el flag conserva la validación `DATASET_CERTIFIED` y requiere los
+artefactos locales registrados. Las credenciales se requieren únicamente para
+regeneraciones live autorizadas.
 
 ## Documentación
 
@@ -53,7 +57,7 @@ Los validadores, lint y tests funcionan offline. Las credenciales se requieren �
 - arquitectura: [ARCHITECTURE](docs/ARCHITECTURE.md);
 - datos: [DATA_PIPELINE](docs/DATA_PIPELINE.md) y [DATASET_REGISTRY](docs/DATASET_REGISTRY.md);
 - modelado: [MODELING_PIPELINE](docs/MODELING_PIPELINE.md) y [GENERATOR_INTERFACE](docs/GENERATOR_INTERFACE.md);
-- trabajo individual: [TEAM_HANDOFF](docs/TEAM_HANDOFF.md);
+- trabajo individual: [TEAM_HANDOFF](docs/TEAM_HANDOFF.md) y [EXPERIMENT_PROTOCOL](docs/EXPERIMENT_PROTOCOL.md);
 - decisiones: [índice de ADR](docs/DECISIONS/README.md);
 - estado y siguiente acción: [COMMON_PHASE_STATUS](docs/COMMON_PHASE_STATUS.md) y [NEXT_ACTION](docs/NEXT_ACTION.md).
 
@@ -61,4 +65,4 @@ Los documentos de `docs/archive/` conservan investigación y validaciones histó
 
 ## Seguridad y alcance
 
-No se versionan datos completos, secretos, caché SEC, checkpoints ni outputs de ejecución. Ningún trabajo individual puede cambiar contratos, splits, transforms, masks, constraints, downstream o test. No hay cinco ratios real/sintético obligatorios: cualquier protocolo posterior requiere autorización y trazabilidad propias.
+No se versionan datos completos, secretos, caché SEC, checkpoints ni outputs de ejecución. Ningún trabajo individual puede cambiar contratos, splits, transforms, masks, constraints, downstream o test. Los experimentos individuales usan el grid real/sintético común definido en `docs/EXPERIMENT_PROTOCOL.md`.

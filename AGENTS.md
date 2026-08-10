@@ -41,7 +41,7 @@ Reglas específicas:
 - `configs/models/common_contract.yaml` congela el contrato generativo 2.0.1.
 - `configs/splits/default.yaml` congela splits y embargo.
 - Las rutas y secretos se resuelven mediante entorno; nunca se imprimen ni versionan.
-- La semántica feature-specific del carry XNYS→`civil_daily` está reconciliada en el contrato 2.0.1 y no puede reinterpretarse desde un slot individual. El tag común sigue bloqueado hasta completar las PR 3–6 y la auditoría final pre-release.
+- La semántica feature-specific del carry XNYS→`civil_daily` está reconciliada en el contrato 2.0.1 y no puede reinterpretarse desde un slot individual. Las ramas individuales parten de `v0.1.0-common-base`.
 
 Si dos fuentes normativas se contradicen, detenerse y documentar el conflicto. No elegir silenciosamente.
 
@@ -53,7 +53,7 @@ Si dos fuentes normativas se contradicen, detenerse y documentar el conflicto. N
 - Salida generativa: exclusivamente las 25 variables macro/fundamentales.
 - Slots neutrales: `generator_a`, `generator_b`, `generator_c`, `generator_d`.
 - Cada integrante decide la arquitectura de su slot; los nombres neutrales no se reinterpretan en la base.
-- Los cinco ratios históricos no son un default congelado. Cada experimento individual debe declarar y justificar sus ratios sin cambiar el protocolo común.
+- El grid comparable real/sintético está congelado en `docs/EXPERIMENT_PROTOCOL.md`; ningún slot define ratios alternativos para la comparación principal.
 - `baseline_simple` es el método de referencia compartido y no sustituye a los cuatro slots.
 - Los targets son labels externos, nunca features.
 - Los niveles raw/adjusted de precios son trazabilidad, no inputs entrenables.
@@ -139,7 +139,7 @@ Un módulo individual no puede descargar datos, redefinir splits, recalcular má
 - No reescribir historia publicada sin autorización.
 - No mezclar cambios comunes e individuales en una PR.
 - No hacer merge sin revisión y CI verde.
-- Las ramas individuales deben partir del tag común cuando exista; mientras el tag esté pendiente, esperar autorización explícita.
+- Las ramas individuales parten de `v0.1.0-common-base`; no usar un commit distinto para runs comparables.
 
 ## 11. Validación mínima
 
@@ -168,4 +168,4 @@ Detenerse si aparece:
 - necesidad de cambiar la base desde un trabajo individual;
 - resultado no reproducible o hash incompatible.
 
-La base técnica está completada, pero su freeze/release `v0.1.0-common-base` permanece pendiente del programa pre-release. No iniciar trabajo individual hasta que el punto de partida se etiquete o el equipo autorice expresamente otro commit.
+La base común está congelada en `v0.1.0-common-base`. El trabajo individual puede comenzar siguiendo `TEAM_HANDOFF` y `EXPERIMENT_PROTOCOL`, sin reabrir contratos, datos o downstream.

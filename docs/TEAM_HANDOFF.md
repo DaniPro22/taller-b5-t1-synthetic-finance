@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Este documento permite implementar un generador individual sin modificar la base común. Antes de empezar, la base debe estar aprobada y, preferentemente, etiquetada como `v0.1.0-common-base`.
+Este documento permite implementar un generador individual sin modificar la base común. El punto de partida obligatorio es `v0.1.0-common-base` y el mismo bundle privado de datos comunes para los cuatro integrantes.
 
 ## Requisitos e instalación reproducible
 
@@ -54,11 +54,15 @@ python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/
 ```
 
 El contrato generativo puede validarse offline con
-`python -m synthfinance.cli validate-generator-contract`; el downstream, tras
-instalar el extra CPU, con
-`python -m synthfinance.cli validate-downstream-contract`. Las credenciales se
-necesitan solo para regeneraciones live autorizadas. No ejecutar descargas ni
-entrenamientos pesados como parte del primer día.
+`python -m synthfinance.cli validate-generator-contract`. En clean-room y CI,
+el contrato downstream se valida con
+`python -m synthfinance.cli validate-downstream-contract --fixture-safe`, que
+devuelve `FIXTURE_CONTRACT_CERTIFIED` sin datos locales, red, credenciales ni
+outputs. No equivale a certificar un dataset: el comando sin el flag conserva
+el modo real `DATASET_CERTIFIED`, requiere sus artefactos registrados y falla si
+faltan; no existe fallback automático. Las credenciales se necesitan solo para
+regeneraciones live autorizadas. No ejecutar descargas ni entrenamientos
+pesados como parte del primer día.
 
 ## Lectura obligatoria
 
@@ -88,7 +92,7 @@ otro integrante.
 
 ## Crear una rama individual
 
-Tras el freeze, partir del tag acordado. Antes del tag, se necesita autorización humana explícita para partir de un commit de `develop`.
+Partir siempre del tag común. Si el tag no existe todavía, no entrenar un run que se vaya a comparar con el resto.
 
 ```bash
 git switch --create model/generator-x v0.1.0-common-base
@@ -163,9 +167,7 @@ La remediación contractual 2.0.1 reserva dos señales distintas: contexto váli
 conocido (`conditioning_observed_mask`) y observación válida nueva en la fecha
 (`market_new_observation_flag`). Un missing no avanza la última observación
 válida. Esta semántica no debe corregirse ni reinterpretarse desde un slot
-individual. La PR #16 ya reconcilió el contrato en `develop`; el tag común
-permanece bloqueado hasta completar y verificar las PR 3–6 del programa
-pre-release.
+individual. Esta semántica está congelada en `v0.1.0-common-base` y no debe reinterpretarse desde un slot individual.
 
 ## Seeds, checkpoints y lineage
 
@@ -180,6 +182,12 @@ pre-release.
 
 Save/load con los mismos inputs y seeds debe reproducir exactamente la salida dentro de la tolerancia contractual.
 
+## Datos comunes y protocolo experimental
+
+Git no contiene los datasets procesados completos. Antes de entrenar, cada integrante debe recibir el mismo bundle privado de train/validation y verificar sus SHA-256. Nunca compartir `.env`, cachés ni artefactos financieros de test.
+
+La comparación entre generadores está congelada en [EXPERIMENT_PROTOCOL](EXPERIMENT_PROTOCOL.md): mismos splits, mismo downstream, validation real y el mismo grid 100/0, 75/25, 50/50 y 25/75 real/sintético. El dataset 100 % sintético es opcional. La construcción de mixes se integra una sola vez en Fase 13; no se implementa de forma distinta dentro de cada slot.
+
 ## Outputs individuales mínimos
 
 - configuración y snapshot del run;
@@ -189,9 +197,9 @@ Save/load con los mismos inputs y seeds debe reproducir exactamente la salida de
 - muestras raw/projected con `sample_id`;
 - métricas train/validation permitidas;
 - tabla de cardinalidades y provenance;
-- documentación de ratios elegidos y recursos usados.
+- recursos usados y limitaciones del modelo.
 
-No hay cinco ratios obligatorios. No colapsar muestras ni introducir sintético en validation/test.
+Los ratios no se eligen por slot. Todos siguen el grid común de [EXPERIMENT_PROTOCOL](EXPERIMENT_PROTOCOL.md). No introducir sintético en validation/test.
 
 ## Proceso de PR
 
