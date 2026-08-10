@@ -106,6 +106,48 @@ cero duplicados lógicos, cero imputación/interpolación y fuentes sin cambios.
 La ejecución histórica preservó 36 amendments, un restatement y declaró 598
 repeticiones idénticas colapsadas por la clave completa.
 
+### Certified fundamentals coverage
+
+La cobertura siguiente pertenece al producto final certificado. Los gaps son
+periodos trimestrales sin observación nativa entre la primera y la última
+observación; no se rellenan.
+
+| Sector | Ticker | Filas | Train | Validation | Test | Cobertura media | Gaps |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Energy | CTRA | 521 | 280 | 101 | 140 | 100,00% | 53 |
+| Energy | CVX | 595 | 350 | 100 | 145 | 100,00% | 10 |
+| Energy | DVN | 580 | 318 | 104 | 158 | 100,00% | 50 |
+| Energy | HAL | 546 | 340 | 90 | 116 | 99,38% | 48 |
+| Energy | OKE | 589 | 322 | 111 | 156 | 100,00% | 40 |
+| Energy | OXY | 625 | 350 | 119 | 156 | 100,00% | 5 |
+| Utilities | AEE | 606 | 334 | 112 | 160 | 100,00% | 24 |
+| Utilities | AEP | 548 | 309 | 98 | 141 | 100,00% | 79 |
+| Utilities | CNP | 596 | 308 | 118 | 170 | 100,00% | 44 |
+| Utilities | D | 558 | 338 | 96 | 124 | 100,00% | 22 |
+| Utilities | EIX | 620 | 337 | 126 | 157 | 100,00% | 20 |
+| Utilities | PEG | 603 | 325 | 118 | 160 | 100,00% | 28 |
+
+| Feature | Filas | Train | Validation | Test | Cobertura media | Gaps | Negativos |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| assets | 756 | 417 | 145 | 194 | 100,00% | 3 | 0 |
+| equity | 756 | 417 | 145 | 194 | 100,00% | 3 | 1 |
+| cash | 716 | 413 | 128 | 175 | 100,00% | 36 | 0 |
+| long_term_debt | 667 | 409 | 114 | 144 | 99,48% | 29 | 0 |
+| current_assets | 756 | 417 | 145 | 194 | 100,00% | 3 | 0 |
+| current_liabilities | 756 | 417 | 145 | 194 | 100,00% | 3 | 0 |
+| revenue | 639 | 356 | 107 | 176 | 100,00% | 92 | 0 |
+| net_income | 632 | 344 | 115 | 173 | 100,00% | 123 | 77 |
+| operating_cash_flow | 671 | 349 | 130 | 192 | 100,00% | 88 | 12 |
+| capex | 638 | 372 | 119 | 147 | 100,00% | 43 | 4 |
+
+Los cuatro capex negativos de esta exportación final no contradicen los 36
+detectados en la interfaz histórica completa: son scopes distintos. La tabla
+completa ticker × feature × split vive en el quality report local ignorado.
+Combinaciones concretas pueden carecer de filas en un split, pero las doce
+empresas tienen eventos utilizables en train, validation y test. Esto certifica
+estructura y cobertura; no autoriza acceso a valores ni labels financieros de
+test durante selección.
+
 Limitaciones relevantes:
 
 - universo fijo y sesgo de supervivencia;
@@ -137,6 +179,13 @@ tempranos y cero gaps/duplicados/precios no positivos. `decision_timestamp` es
 posterior al cierre oficial. Las credenciales viajan en header y los límites de
 proveedor requieren retries acotados y backoff.
 
+Cada uno de los 15 símbolos tenía 2.264 filas train, 757 validation y 1.018
+test dentro de esas 4.039 sesiones. La certificación auditó 972 acciones
+corporativas. Entre los casos de control estaban el dividendo de AEE de
+2010-03-08 (`divCash=0.385`) y el split de CTRA de 2012-01-26
+(`splitFactor=2.0`). Esto sustenta el uso de `adjClose` como precio total-return
+y la prohibición de sumar `divCash` una segunda vez.
+
 Targets:
 
 ```text
@@ -149,6 +198,16 @@ Se usan exactamente `t+1..t+20`. Un horizonte incompleto, cruzado de split,
 con sesión ausente o precio no positivo es inválido. No se compactan filas para
 ocultar gaps. Cada empresa tiene 3.979 targets válidos y 60 inválidos; las 720
 filas inválidas totales permanecen upstream.
+
+| Split | Filas por empresa | RV20 válido | Return20 válido | No disponible/inválido | Nota |
+|---|---:|---:|---:|---:|---|
+| train | 2.264 | 2.244 | 2.244 | 20 | cruza a validation |
+| validation | 757 | 737 | 737 | 20 | cruza a test |
+| test | 1.018 | 998 | 998 | 20 | horizonte final incompleto |
+
+Ambos targets compartían el flag certificado `target_is_valid`; por eso sus
+conteos válidos coinciden. El total fue 47.748 filas válidas y 720 inválidas,
+sin forward-fill ni interpolación.
 
 Regeneración live:
 
@@ -191,6 +250,17 @@ Roles:
 Los 720 targets inválidos se conservan con `target_is_valid=false`. El pipeline
 verifica hashes de inputs antes y después, cero violaciones PIT, staleness
 negativa o contaminación sectorial.
+
+| Split del panel | Filas | RV20 válido | Return20 válido | No disponible/inválido | Nota |
+|---|---:|---:|---:|---:|---|
+| train | 27.168 | 26.928 | 26.928 | 240 | cruces de frontera |
+| validation | 9.084 | 8.844 | 8.844 | 240 | cruces de frontera |
+| test | 12.216 | 11.976 | 11.976 | 240 | horizonte final incompleto |
+
+La certificación original registró la validez conjunta de ambos targets: 480
+filas cruzan una frontera de split y 240 pertenecen al horizonte final
+incompleto. Estos son conteos estructurales históricos; test permanece
+`sealed_not_evaluated`.
 
 ```bash
 python -m synthfinance.cli build-original-panel
