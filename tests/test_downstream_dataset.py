@@ -15,6 +15,7 @@ from synthfinance.downstream.dataset import (
     feature_set_indices,
     read_filtered_parquet,
 )
+from synthfinance.models.contracts import feature_schema_hash
 
 
 def test_filtered_reader_never_materializes_test_and_sentinel_stays_cold(tmp_path: Path) -> None:
@@ -71,6 +72,9 @@ def test_feature_schema_freezes_28_values_25_generated_and_no_targets(tmp_path: 
     assert len(schema.value_feature_names) == 28
     assert len(schema.generated_feature_names) == 25
     assert schema.feature_count == 156
+    assert schema.generated_feature_schema_hash == feature_schema_hash(
+        schema.generated_feature_names
+    )
     assert not any("target" in item for item in schema.feature_names)
 
 

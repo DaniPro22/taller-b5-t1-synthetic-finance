@@ -2,20 +2,27 @@ from __future__ import annotations
 
 import json
 from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from synthfinance.downstream.contracts import (
     DownstreamContractError,
     DownstreamFeatureSchema,
     canonical_hash,
 )
-from synthfinance.downstream.dataset import WindowRecord
+from synthfinance.downstream.dataset import (
+    WindowRecord,
+    build_feature_schema,
+    build_feature_schema_from_state,
+)
 from synthfinance.downstream.pipeline import (
     DownstreamBuildError,
     _evaluation_role_contract,
+    _fixture_transform_state,
     _validate_historical_selection_hash,
     adapt_causal_synthetic_record,
     validate_downstream_fixture_contract,
@@ -245,6 +252,29 @@ def test_historical_selection_hash_is_a_frozen_contract(tmp_path) -> None:
         _validate_historical_selection_hash(selection, expected)
 
 
+def test_fixture_and_real_paths_share_canonical_downstream_schema_builder(
+    tmp_path: Path,
+) -> None:
+    contract = yaml.safe_load(
+        Path("configs/models/common_contract.yaml").read_text(encoding="utf-8")
+    )
+    state = _fixture_transform_state(contract)
+    state_path = tmp_path / "panel_transform_state.json"
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+
+    fixture_schema = build_feature_schema_from_state(state)
+    file_schema = build_feature_schema(state_path)
+
+    assert fixture_schema == file_schema
+    assert fixture_schema.generated_feature_schema_hash == str(
+        contract["generated_feature_schema"]["hash"]
+    )
+    assert fixture_schema.generated_feature_names == tuple(
+        contract["generated_feature_schema"]["feature_names"]
+    )
+    assert fixture_schema.feature_count == 156
+
+
 def test_fixture_contract_validator_certifies_offline_downstream_invariants(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -260,6 +290,7 @@ def test_fixture_contract_validator_certifies_offline_downstream_invariants(
     assert result["input_channels"] == 28
     assert result["generated_channels"] == 25
     assert result["downstream_channels"] == 156
+    assert result["lookback_sessions"] == 60
     assert (
         result["input_feature_schema_hash"]
         == "393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f"

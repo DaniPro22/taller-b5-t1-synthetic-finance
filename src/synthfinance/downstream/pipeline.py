@@ -19,7 +19,6 @@ from synthfinance.data.splits import load_split_config, split_for_date
 from synthfinance.downstream.contracts import (
     TEST_STATUS,
     DownstreamContractError,
-    DownstreamFeatureSchema,
     SplitAccessGuard,
     TargetTransform,
     canonical_hash,
@@ -27,6 +26,7 @@ from synthfinance.downstream.contracts import (
 from synthfinance.downstream.dataset import (
     DownstreamWindowStore,
     WindowRecord,
+    build_feature_schema_from_state,
     feature_set_indices,
     load_downstream_store,
     parquet_metadata_only,
@@ -529,10 +529,14 @@ def adapt_causal_synthetic_record(
         raise DownstreamContractError("synthetic representation uses information after endpoint")
     raw = np.asarray(original.values, dtype=np.float32)
     generated = np.asarray(generated_values, dtype=np.float32)
-    if raw.shape != (60, schema.feature_count) or generated.shape != (60, 25):
-        raise DownstreamContractError("synthetic adapter shape mismatch")
+    generated_count = len(schema.generated_feature_names)
+    value_count = len(schema.value_feature_names)
+    if raw.ndim != 2 or raw.shape[1] != schema.feature_count:
+        raise DownstreamContractError("synthetic adapter input shape mismatch")
+    if generated.shape != (raw.shape[0], generated_count):
+        raise DownstreamContractError("synthetic adapter generated shape mismatch")
     output = raw.copy()
-    output[:, :25] = generated
+    output[:, :generated_count] = generated
     lookup = {name: idx for idx, name in enumerate(schema.feature_names)}
     for feature_index, mask_name in enumerate(schema.generated_mask_names):
         output[:, lookup[mask_name]] = 1.0
@@ -542,7 +546,9 @@ def adapt_causal_synthetic_record(
             not_applicable = output[:, lookup[applicable]] == 0
             output[not_applicable, feature_index] = 0.0
             output[not_applicable, lookup[mask_name]] = 0.0
-    if not np.array_equal(output[:, 25:28], raw[:, 25:28]):
+    if not np.array_equal(
+        output[:, generated_count:value_count], raw[:, generated_count:value_count]
+    ):
         raise DownstreamContractError("market context was modified")
     return SyntheticWindowRecord(
         values=output,
@@ -563,7 +569,8 @@ def adapt_causal_synthetic_record(
 def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
     index = int(store.subset_indices("validation")[0])
     record = store.get(index)
-    generated = record.values[:, :25].copy()
+    generated_count = len(store.schema.generated_feature_names)
+    generated = record.values[:, :generated_count].copy()
     metadata = {
         "data_origin": "synthetic",
         "feature_set": "synthetic_macro_fundamentals",
@@ -591,8 +598,8 @@ def _synthetic_smoke(store: DownstreamWindowStore) -> dict[str, Any]:
         "mode": "causal_nowcast",
         "split": "validation",
         "shape": list(adapted.values.shape),
-        "generated_channels": 25,
-        "preserved_market_channels": 3,
+        "generated_channels": generated_count,
+        "preserved_market_channels": len(store.schema.value_feature_names) - generated_count,
         "sample_id_preserved": adapted.sample_id == metadata["sample_id"],
         "targets_preserved": adapted.label_volatility == record.label_volatility
         and adapted.label_return == record.label_return,
@@ -1176,7 +1183,9 @@ def validate_downstream_contract(
     return {"quality": quality, "manifest": manifest, "synthetic_smoke": smoke}
 
 
-def _fixture_downstream_schema(contract: dict[str, Any]) -> DownstreamFeatureSchema:
+def _fixture_transform_state(contract: dict[str, Any]) -> dict[str, list[str]]:
+    """Create minimal transform-state metadata; schema construction stays canonical."""
+
     input_features = tuple(item["name"] for item in contract["input_feature_schema"]["features"])
     generated_features = tuple(contract["generated_feature_schema"]["feature_names"])
     declared_input_hash = str(contract["input_feature_schema"]["hash"])
@@ -1210,30 +1219,10 @@ def _fixture_downstream_schema(contract: dict[str, Any]) -> DownstreamFeatureSch
         if name.startswith("fundamental_")
     )
     context = tuple(sorted({*observed, *applicable, *staleness, *release, *filing}))
-    model_inputs = input_features + context
-    generated_masks = tuple(
-        name.replace("__scaled", "__generated_mask") for name in generated_features
-    )
-    feature_names = model_inputs + generated_masks
-    if len(model_inputs) != 131 or len(feature_names) != 156:
-        raise DownstreamBuildError("fixture downstream schema must contain 131+25 channels")
-    return DownstreamFeatureSchema(
-        version="1.0.0",
-        feature_names=feature_names,
-        value_feature_names=input_features,
-        generated_feature_names=generated_features,
-        generated_mask_names=generated_masks,
-        observed_mask_names=observed,
-        applicable_mask_names=applicable,
-        staleness_names=staleness,
-        release_flag_names=release,
-        filing_flag_names=filing,
-        market_new_observation_flag_names=(),
-        semantic_schema_hash=canonical_hash(
-            {"version": "1.0.0", "feature_names": list(feature_names)}
-        ),
-        generated_feature_schema_hash=declared_generated_hash,
-    )
+    return {
+        "model_value_columns": list(input_features),
+        "model_input_columns": list(input_features + context),
+    }
 
 
 def validate_downstream_fixture_contract(
@@ -1244,12 +1233,24 @@ def validate_downstream_fixture_contract(
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     contract_path = PROJECT_ROOT / config["inputs"]["generator_contract"]
     contract = yaml.safe_load(contract_path.read_text(encoding="utf-8"))
-    schema = _fixture_downstream_schema(contract)
+    schema = build_feature_schema_from_state(_fixture_transform_state(contract))
     lookup = {name: index for index, name in enumerate(schema.feature_names)}
 
-    original_values = np.zeros((60, schema.feature_count), dtype=np.float32)
-    original_values[:, :25] = -2.0
-    original_values[:, 25:28] = np.asarray([0.1, 0.2, 0.3], dtype=np.float32)
+    lookback = int(config["window"]["lookback_sessions"])
+    generated_count = int(config["schema"]["generated_feature_count"])
+    market_count = int(config["schema"]["market_feature_count"])
+    if lookback <= 0:
+        raise DownstreamBuildError("fixture lookback must be positive")
+    if generated_count != len(schema.generated_feature_names):
+        raise DownstreamBuildError("fixture generated feature count differs from downstream schema")
+    if market_count != len(schema.value_feature_names) - generated_count:
+        raise DownstreamBuildError("fixture market feature count differs from downstream schema")
+
+    original_values = np.zeros((lookback, schema.feature_count), dtype=np.float32)
+    original_values[:, :generated_count] = -2.0
+    original_values[:, generated_count : generated_count + market_count] = np.asarray(
+        [0.1, 0.2, 0.3], dtype=np.float32
+    )
     for name in schema.applicable_mask_names:
         original_values[:, lookup[name]] = 1.0
     record = WindowRecord(
@@ -1262,7 +1263,7 @@ def validate_downstream_fixture_contract(
         window_id="fixture-validation-window",
         decision_timestamp=pd.Timestamp("2020-01-02T21:00:00Z"),
     )
-    generated_values = np.ones((60, 25), dtype=np.float32)
+    generated_values = np.ones((lookback, generated_count), dtype=np.float32)
     metadata = {
         "data_origin": "synthetic",
         "feature_set": "synthetic_macro_fundamentals",
@@ -1297,9 +1298,14 @@ def validate_downstream_fixture_contract(
     else:
         bridge_rejected = False
     gates = {
-        "replacement_exact_25": bool(np.array_equal(adapted.values[:, :25], generated_values)),
+        "replacement_exact_25": bool(
+            np.array_equal(adapted.values[:, :generated_count], generated_values)
+        ),
         "market_returns_preserved": bool(
-            np.array_equal(adapted.values[:, 25:28], original_values[:, 25:28])
+            np.array_equal(
+                adapted.values[:, generated_count : generated_count + market_count],
+                original_values[:, generated_count : generated_count + market_count],
+            )
         ),
         "targets_preserved": adapted.label_volatility == record.label_volatility
         and adapted.label_return == record.label_return,
@@ -1326,7 +1332,8 @@ def validate_downstream_fixture_contract(
             tuple(contract["generated_feature_schema"]["feature_names"])
             == schema.generated_feature_names
         ),
-        "preserved_market_channels": 3,
+        "preserved_market_channels": market_count,
+        "lookback_sessions": lookback,
         "materialized_splits": [record.split],
         "artifacts_written": False,
         **gates,
