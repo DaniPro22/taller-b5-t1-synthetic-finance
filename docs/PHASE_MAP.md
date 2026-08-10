@@ -15,7 +15,7 @@ Este mapa conserva la numeración histórica del roadmap y asigna una propiedad 
 | 6 | Panel original wide y joins as-of | Cerrada y fusionada | Common |
 | 7 | Transformaciones, ventanas, máscaras y benchmark | Cerrada y fusionada | Common |
 | 8 | Constraints económicas y contables | Cerrada y fusionada | Common |
-| 9 | Contrato generativo 2.0.0 y cuatro slots neutrales | Cerrada y fusionada | Common |
+| 9 | Contrato generativo 2.0.0 inicial y cuatro slots neutrales | Cerrada y fusionada; semántica carry reconciliada por 2.0.1 pre-release | Common |
 | 10 | `baseline_simple` y materialización civil | Cerrada y fusionada | Common |
 | 11 | Downstream común, controles y utility probes | Cerrada y fusionada por PR #13 | Common |
 | 12 | Generación y experimentos real/sintético de cada slot | No iniciada | Individual |
@@ -71,9 +71,9 @@ requisitos aplicables se verifican ahora así:
 | Datos comunes | Macro, fundamentales, mercado y panel PIT | `DATASET_REGISTRY.md` | Common, congelado |
 | Método simple | `baseline_simple` | ADR 0008 y `SIMPLE_BASELINE.md` | Common, congelado |
 | Arquitectura financiera real-only | Downstream y utility probes | ADR 0009 y `DOWNSTREAM_COMMON.md` | Common, congelado |
-| Cuatro generadores | Cuatro slots neutrales | Contrato 2.0.0 | Individual |
-| Curvas de loss | `TrainingResult` y outputs del slot | Contrato 2.0.0 | Individual |
-| Datos sintéticos | `RawGeneratedBatch`/`GeneratedBatch` | Contrato 2.0.0 | Individual |
+| Cuatro generadores | Cuatro slots neutrales | Contrato vigente 2.0.1 | Individual |
+| Curvas de loss | `TrainingResult` y outputs del slot | Contrato vigente 2.0.1 | Individual |
+| Datos sintéticos | `RawGeneratedBatch`/`GeneratedBatch` | Contrato vigente 2.0.1 | Individual |
 | Mezclas real/sintético | Protocolo declarado por experimento | ADR 0010 | Individual; consolidación en Fase 13 |
 | Misma arquitectura financiera | Utility probe fijado por tarea | ADR 0009 | Individual consume; equipo consolida |
 | Versiones por dataset | Manifests, hashes y lineage | Contratos comunes | Individual + Integration |
@@ -85,4 +85,4 @@ requisitos aplicables se verifican ahora así:
 
 ## Estado de freeze
 
-La base técnica 0–11 está completa. El tag `v0.1.0-common-base` queda pendiente de aprobar esta documentación de gobierno, resolver la deuda contractual pre-release del carry XNYS→`civil_daily` y señalar el commit definitivo de handoff.
+La base técnica 0–11 está completa y la PR #15 aprobó su gobierno. El tag `v0.1.0-common-base` queda pendiente de fusionar y verificar post-merge la remediación contractual 2.0.1 del carry XNYS→`civil_daily`, y de señalar el commit definitivo de handoff.

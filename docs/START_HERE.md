@@ -11,8 +11,9 @@
 - PR #14: remediación documental post-merge.
 - Fase 12: no iniciada; corresponde a trabajo individual.
 - Test financiero: `sealed_not_evaluated`.
-- Contrato generativo: 2.0.0.
-- Freeze/tag `v0.1.0-common-base`: bloqueado por la revisión documental y la deuda contractual pre-release del carry XNYS→`civil_daily`.
+- Contrato generativo vigente: 2.0.1.
+- PR #15: gobierno y handoff fusionados en `develop` mediante `aa52d05fc4f692c19ad0c5cf3835d5d7c27e8658`.
+- Freeze/tag `v0.1.0-common-base`: bloqueado hasta fusionar y verificar post-merge la remediación contractual 2.0.1 del carry XNYS→`civil_daily`.
 
 El detalle operativo está en [COMMON_PHASE_STATUS](COMMON_PHASE_STATUS.md); la única acción autorizada está en [NEXT_ACTION](NEXT_ACTION.md).
 
@@ -20,7 +21,7 @@ El detalle operativo está en [COMMON_PHASE_STATUS](COMMON_PHASE_STATUS.md); la 
 
 1. [AGENTS](../AGENTS.md): normas operativas y límites.
 2. [TEAM_HANDOFF](TEAM_HANDOFF.md): trabajo de cada integrante.
-3. [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md): contrato 2.0.0.
+3. [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md): contrato vigente 2.0.1.
 4. [ADR 0010](DECISIONS/0010-common-base-boundary.md): frontera común/individual.
 
 La lectura técnica ampliada se organiza más abajo; no es obligatoria completa

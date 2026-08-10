@@ -130,7 +130,7 @@ class BaseSyntheticGenerator(ABC):
 class GeneratorStub(BaseSyntheticGenerator):
     """Importable placeholder that cannot train, sample or persist state."""
 
-    contract_version = "2.0.0"
+    contract_version = "2.0.1"
 
     def _unimplemented(self, operation: str) -> NotImplementedError:
         return NotImplementedError(

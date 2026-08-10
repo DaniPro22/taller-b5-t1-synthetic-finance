@@ -1,10 +1,10 @@
 # Estado de la base común
 
-- Fecha: 2026-08-09
+- Fecha: 2026-08-10
 
 ```text
-current_branch: docs/common-base-governance
-develop_head: bb10f1406c3e0b102a4571e7806f1ebe319da478
+current_branch: fix/contract-civil-market-carry
+develop_head: aa52d05fc4f692c19ad0c5cf3835d5d7c27e8658
 phase_0_11_status: TECHNICALLY_COMPLETE_AND_MERGED
 phase_11_status: CLOSED_AND_MERGED
 phase_11_pr: 13
@@ -14,12 +14,18 @@ phase_11_post_merge_docs_pr: 14
 phase_11_post_merge_docs_commit: bb10f1406c3e0b102a4571e7806f1ebe319da478
 phase_12_status: NOT_STARTED
 phase_12_ownership: INDIVIDUAL
-documentation_handoff_status: IN_REVIEW_PR_15
-carry_contract_debt: OPEN
-carry_contract_version_during_pr15: 2.0.0
-carry_contract_version_decision: PENDING_2.0.0_ERRATA_OR_2.0.1
-carry_contract_reconciliation_pr: REQUIRED_BEFORE_TAG
-common_base_freeze_status: BLOCKED_BY_PR15_AND_CARRY_CONTRACT_DEBT
+documentation_handoff_pr: 15
+documentation_handoff_merge_commit: aa52d05fc4f692c19ad0c5cf3835d5d7c27e8658
+documentation_handoff_status: MERGED
+carry_contract_debt: RESOLVED_IN_PR16_HEAD_PENDING_MERGE
+carry_contract_closure_scope: CONTRACT_2.0.1_PR16_HEAD
+carry_contract_classification: PRODUCTIVE_BEHAVIOR_CHANGE
+carry_contract_reconciliation_pr: 16
+carry_contract_reconciliation_status: RESOLVED_IN_PR16_HEAD_PENDING_MERGE
+carry_contract_reconciliation_pr_status: OPEN_READY_FOR_MERGE
+develop_contract_version_pre_pr16_merge: 2.0.0
+pr16_head_contract_version: 2.0.1
+common_base_freeze_status: NOT_AUTHORIZED_PENDING_PR16_AND_PR3_TO_PR6
 test_status: sealed_not_evaluated
 ```
 
@@ -27,7 +33,7 @@ test_status: sealed_not_evaluated
 
 - PR #13 fusionó el downstream causal común y cerró la Fase 11.
 - PR #14 corrigió el estado documental post-merge.
-- Contrato generativo 2.0.0 intacto: 28 inputs y 25 outputs.
+- Contrato generativo 2.0.1: 28 inputs y 25 outputs con feature schemas invariantes.
 - `baseline_simple` certificado.
 - `generator_a`–`generator_d` intactos y neutrales.
 - Dataset downstream `[B,60,156]` con test sellado.
@@ -44,4 +50,4 @@ test_status: sealed_not_evaluated
 - Fase 14: Integration.
 - Fase 15: Release.
 
-La funcionalidad común 0–11 está completa. El handoff documental continúa en revisión mediante la PR #15. La deuda contractual pre-release del carry XNYS→`civil_daily` sigue abierta: esta PR no cambia implementación ni contrato ejecutable, y una PR contractual mínima posterior decidirá entre una errata compatible 2.0.0 y una versión 2.0.1. El tag `v0.1.0-common-base` no está autorizado mientras esa deuda siga abierta. La Fase 12 no se ha iniciado.
+La funcionalidad común 0–11 está completa y la PR #15 de gobierno/handoff está fusionada. La implementación del carry XNYS→`civil_daily` está resuelta con contrato 2.0.1 en el HEAD de la PR #16, que permanece abierta y lista para merge; `develop` conserva 2.0.0 hasta que esa PR se fusione. El tag `v0.1.0-common-base` no está autorizado después de la PR #16 por sí sola: requiere completar y verificar también las PR 3–6 del programa de limpieza pre-release. La Fase 12 no se ha iniciado.

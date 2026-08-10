@@ -51,7 +51,7 @@ def context(batch: WindowBatch, *, split: SplitName | None = None) -> RunContext
 
 class ContractGenerator(BaseSyntheticGenerator):
     generator_id = "test_generator"
-    contract_version = "2.0.0"
+    contract_version = "2.0.1"
 
     def _fit_impl(self, train_batch, validation_batch, context):  # type: ignore[no-untyped-def]
         return TrainingResult(
@@ -135,6 +135,14 @@ def test_window_batch_shape_dtypes_masks_and_order(generator_batch: WindowBatch)
     assert all("target" not in name for name in generator_batch.input_feature_names)
     assert all("adjclose" not in name.lower() for name in generator_batch.input_feature_names)
     assert not any(name.startswith("market_") for name in generator_batch.generated_feature_names)
+    assert (
+        generator_batch.input_feature_schema_hash
+        == "393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f"
+    )
+    assert (
+        generator_batch.generated_feature_schema_hash
+        == "8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6"
+    )
 
 
 def test_window_batch_rejects_wrong_dtype_and_nonbinary(generator_batch: WindowBatch) -> None:

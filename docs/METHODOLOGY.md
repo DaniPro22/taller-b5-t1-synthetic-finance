@@ -47,7 +47,7 @@ Los splits son cronológicos y proceden de `configs/splits/default.yaml`; el emb
 - `civil_daily`: trayectorias latentes macro y fundamentales, incluidos fines de semana y festivos.
 - `XNYS`: mercado, decisiones, ventanas downstream y targets.
 
-Las covariables de mercado se alinean hacia atrás sobre calendario civil: se conserva el último retorno conocido, se marca si llegó una observación nueva y aumenta staleness sin inventar retornos.
+Las covariables de mercado se alinean hacia atrás sobre calendario civil, feature por feature: se conserva la última observación válida, se marca por separado si llegó una observación válida nueva y aumenta staleness sin inventar retornos. Un missing no avanza el contexto.
 
 ### Glosario de calendarios
 
@@ -97,7 +97,7 @@ No se fabrica liabilities. `assets - equity` puede ser diagnóstico de implied l
 
 ## Contrato generativo
 
-El contrato 2.0.0 es agnóstico al framework:
+El contrato vigente 2.0.1 es agnóstico al framework:
 
 - `WindowBatch`: `[B,T,28]`;
 - 25 canales macro/fundamentales generables;
@@ -105,6 +105,10 @@ El contrato 2.0.0 es agnóstico al framework:
 - `RawGeneratedBatch` y `GeneratedBatch`: `[S,B,T,25]`;
 - semillas derivadas por SHA-256 desde base `20260731`;
 - muestras, hashes, calendarios, modo y lineage explícitos.
+
+La versión 2.0.1 cambia únicamente la semántica observable del carry civil
+feature-specific. Mantiene 28 inputs, 25 outputs y ambos feature schema hashes;
+los checkpoints 2.0.0 se rechazan sin migración implícita.
 
 Los cuatro slots son neutrales. `baseline_simple` demuestra el circuito común con ventanas civiles de 365 días y stride 28; no determina la arquitectura individual.
 

@@ -16,7 +16,7 @@ from synthfinance.constraints.registry import load_constraint_registry
 from synthfinance.data.splits import load_split_config
 from synthfinance.data.transformations import canonical_hash, file_sha256
 from synthfinance.models.contracts import CalendarId, GenerationMode, WindowBatch
-from synthfinance.models.materialization import load_feature_schema
+from synthfinance.models.materialization import align_market_to_civil, load_feature_schema
 from synthfinance.settings import PROJECT_ROOT
 
 
@@ -78,7 +78,7 @@ class AggregateConstraintContext:
 
 @dataclass(frozen=True)
 class CivilMaterializedBatch:
-    """WindowBatch plus Phase-10 masks that do not alter contract 2.0.0."""
+    """WindowBatch plus Phase-10 masks certified under contract 2.0.1."""
 
     batch: WindowBatch
     anchor_mask: np.ndarray
@@ -210,21 +210,6 @@ def _scale_value(value: float, variable_id: str, ticker: str | None, parameters:
     return float((semantic - item["median"]) / item["scale"])
 
 
-def _market_context_metadata(
-    civil_timestamps: pd.DatetimeIndex, decision_timestamps: pd.Series
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Describe a backward as-of market carry without inventing a new return."""
-    decisions = pd.to_datetime(decision_timestamps, utc=True)
-    known = decisions.notna().to_numpy()
-    civil_dates = np.asarray(civil_timestamps.date)
-    decision_dates = decisions.dt.date.to_numpy()
-    is_new = known & (decision_dates == civil_dates)
-    staleness = np.zeros(len(civil_timestamps), dtype="float32")
-    for index in np.flatnonzero(known):
-        staleness[index] = float((civil_dates[index] - decision_dates[index]).days)
-    return known, is_new, staleness
-
-
 def _official_rows(
     macro: pd.DataFrame,
     fundamentals: pd.DataFrame,
@@ -270,7 +255,7 @@ def materialize_civil_windows(
     mode: GenerationMode,
     max_windows: int | None = None,
 ) -> CivilMaterializedBatch:
-    """Materialize a contract-2.0 WindowBatch and separate official contexts."""
+    """Materialize a contract-2.0.1 WindowBatch and separate official contexts."""
 
     chosen = civil_index.sort_values(["split", "ticker", "start_date"], kind="stable")
     if max_windows is not None:
@@ -329,15 +314,33 @@ def materialize_civil_windows(
         window_aggregates: list[AggregateConstraintContext] = []
         window_points: list[tuple[Anchor, ...]] = []
         for feature_index, feature_name in enumerate(feature_contract.input_feature_names):
+            prefix = feature_name.removesuffix("__scaled")
+            observed_column = f"{prefix}__observed_mask"
+            stale_column = f"{prefix}__staleness_calendar_days"
+            if feature_index >= 25:
+                market_aligned = align_market_to_civil(
+                    ticker_panel,
+                    pd.Series(civil_ts),
+                    timestamp_column="decision_timestamp",
+                    value_column=feature_name,
+                    observed_mask_column=observed_column,
+                )
+                values[:, feature_index] = market_aligned[feature_name].to_numpy("float32")
+                observed[:, feature_index] = market_aligned[observed_column].to_numpy("int8")
+                market_new[:, feature_index - 25] = market_aligned[
+                    "market_new_observation_flag"
+                ].to_numpy("int8")
+                events[:, feature_index] = market_new[:, feature_index - 25]
+                staleness[:, feature_index] = market_aligned["staleness_calendar_days"].to_numpy(
+                    "float32"
+                )
+                continue
             if feature_name in aligned:
                 values[:, feature_index] = (
                     pd.to_numeric(aligned[feature_name], errors="coerce")
                     .fillna(0)
                     .to_numpy("float32")
                 )
-            prefix = feature_name.removesuffix("__scaled")
-            observed_column = f"{prefix}__observed_mask"
-            stale_column = f"{prefix}__staleness_calendar_days"
             if observed_column in aligned:
                 observed[:, feature_index] = (
                     pd.to_numeric(aligned[observed_column], errors="coerce")
@@ -350,16 +353,6 @@ def materialize_civil_windows(
                     .fillna(0)
                     .to_numpy("float32")
                 )
-            if feature_index >= 25:
-                known, actual_session, market_staleness = _market_context_metadata(
-                    civil_ts, aligned["decision_timestamp"]
-                )
-                observed[:, feature_index] = known.astype("int8")
-                market_new[:, feature_index - 25] = actual_session.astype("int8")
-                events[:, feature_index] = actual_session.astype("int8")
-                staleness[:, feature_index] = market_staleness
-                values[~known, feature_index] = 0
-                continue
             domain = "macro" if feature_name.startswith("macro_") else "fundamentals"
             variable_id = (
                 feature_name.split("__", 1)[0].removeprefix("macro_").removeprefix("fundamental_")

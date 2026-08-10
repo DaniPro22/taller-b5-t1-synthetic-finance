@@ -315,16 +315,24 @@ def align_market_to_civil(
     market: pd.DataFrame,
     civil_timestamps: pd.Series,
     *,
+    value_column: str,
+    observed_mask_column: str,
     timestamp_column: str = "market_timestamp",
 ) -> pd.DataFrame:
-    """Align sparse XNYS context backward onto civil time without inventing returns."""
+    """Carry each market feature's last valid observation onto civil time."""
 
-    if timestamp_column not in market:
-        raise ModelContractError(f"market frame lacks {timestamp_column}")
+    required = {timestamp_column, value_column, observed_mask_column}
+    if missing := sorted(required - set(market)):
+        raise ModelContractError(f"market frame lacks carry columns: {missing}")
     left = pd.DataFrame({"civil_timestamp": pd.to_datetime(civil_timestamps, utc=True)})
     left["_order"] = range(len(left))
-    right = market.copy()
+    right = market[[timestamp_column, value_column, observed_mask_column]].copy()
     right[timestamp_column] = pd.to_datetime(right[timestamp_column], utc=True)
+    values = pd.to_numeric(right[value_column], errors="coerce")
+    observed = pd.to_numeric(right[observed_mask_column], errors="coerce").eq(1)
+    right = right.loc[observed & np.isfinite(values)].copy()
+    right[value_column] = pd.to_numeric(right[value_column], errors="coerce")
+    right[observed_mask_column] = np.int8(1)
     result = pd.merge_asof(
         left.sort_values("civil_timestamp"),
         right.sort_values(timestamp_column),
@@ -336,7 +344,11 @@ def align_market_to_civil(
     known = result[timestamp_column].notna()
     if (result.loc[known, timestamp_column] > result.loc[known, "civil_timestamp"]).any():
         raise ModelContractError("market-to-civil alignment introduced a future return")
-    result["market_observed_on_civil_timestamp"] = (
-        result[timestamp_column] == result["civil_timestamp"]
-    ).astype("int8")
+    civil_dates = result["civil_timestamp"].dt.normalize()
+    source_dates = result[timestamp_column].dt.normalize()
+    result[value_column] = pd.to_numeric(result[value_column], errors="coerce").fillna(0)
+    result[observed_mask_column] = known.astype("int8")
+    result["market_new_observation_flag"] = (known & source_dates.eq(civil_dates)).astype("int8")
+    staleness = (civil_dates - source_dates).dt.days.where(known, 0)
+    result["staleness_calendar_days"] = staleness.astype("float32")
     return result.drop(columns="_order").reset_index(drop=True)

@@ -10,10 +10,10 @@ import yaml
 
 from synthfinance.data.civil_materialization import (
     CivilMaterializedBatch,
-    _market_context_metadata,
     build_civil_window_index,
     civil_index_semantic_hash,
 )
+from synthfinance.models.materialization import align_market_to_civil
 
 
 def test_civil_index_freezes_365_days_stride_28_and_split_boundaries(tmp_path: Path) -> None:
@@ -105,19 +105,25 @@ def test_generation_mask_is_not_derived_from_conditioning_observed_mask(generato
 
 
 def test_market_asof_carry_is_known_but_not_a_new_weekend_return() -> None:
-    civil = pd.date_range("2024-01-04", "2024-01-08", freq="D", tz="UTC")
-    decisions = pd.Series(
-        [
-            pd.Timestamp("2024-01-04T21:00:00Z"),
-            pd.Timestamp("2024-01-05T21:00:00Z"),
-            pd.Timestamp("2024-01-05T21:00:00Z"),
-            pd.Timestamp("2024-01-05T21:00:00Z"),
-            pd.Timestamp("2024-01-08T21:00:00Z"),
-        ]
+    civil = pd.Series(pd.date_range("2024-01-04T23:59:59Z", "2024-01-08T23:59:59Z", freq="D"))
+    market = pd.DataFrame(
+        {
+            "decision_timestamp": pd.to_datetime(
+                ["2024-01-04T21:00:00Z", "2024-01-05T21:00:00Z", "2024-01-08T21:00:00Z"]
+            ),
+            "return": [0.01, 0.02, -0.03],
+            "return__observed_mask": [1, 1, 1],
+        }
     )
 
-    known, is_new, staleness = _market_context_metadata(civil, decisions)
+    aligned = align_market_to_civil(
+        market,
+        civil,
+        timestamp_column="decision_timestamp",
+        value_column="return",
+        observed_mask_column="return__observed_mask",
+    )
 
-    assert known.tolist() == [True] * 5
-    assert is_new.tolist() == [True, True, False, False, True]
-    assert staleness.tolist() == [0.0, 0.0, 1.0, 2.0, 0.0]
+    assert aligned["return__observed_mask"].tolist() == [1, 1, 1, 1, 1]
+    assert aligned["market_new_observation_flag"].tolist() == [1, 1, 0, 0, 1]
+    assert aligned["staleness_calendar_days"].tolist() == [0.0, 0.0, 1.0, 2.0, 0.0]

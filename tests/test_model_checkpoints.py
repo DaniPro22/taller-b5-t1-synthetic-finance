@@ -21,6 +21,7 @@ from synthfinance.models.checkpoints import (
 from synthfinance.models.contracts import CalendarId, GenerationMode, RunContext
 
 HASH = "1" * 64
+CURRENT_CONTRACT_VERSION = "2.0.1"
 
 
 class CheckpointProbe:
@@ -37,7 +38,7 @@ class CheckpointProbe:
             checkpoint_dir=checkpoint_dir,
             payload_paths=(payload,),
             metadata={
-                "contract_version": "2.0.0",
+                "contract_version": CURRENT_CONTRACT_VERSION,
                 "generator_id": "checkpoint_probe",
                 "implementation_version": "test-1",
                 "framework": "numpy",
@@ -61,7 +62,7 @@ class CheckpointProbe:
         load_manifest(
             checkpoint_dir,
             expected_generator_id="checkpoint_probe",
-            expected_contract_version="2.0.0",
+            expected_contract_version=CURRENT_CONTRACT_VERSION,
             expected_input_feature_schema_hash=HASH,
             expected_generated_feature_schema_hash=HASH,
         )
@@ -88,6 +89,39 @@ def test_checkpoint_rejects_schema_mismatch_and_corrupt_hash(tmp_path: Path) -> 
     (checkpoint / "weights.npz").write_bytes(b"corrupt")
     with pytest.raises(CheckpointError, match="corrupt"):
         load_manifest(checkpoint)
+
+
+def test_checkpoint_2_0_0_is_rejected_under_contract_2_0_1(tmp_path: Path) -> None:
+    run = Path("artifacts/runs/test-run/models/checkpoint_probe")
+    checkpoint = checkpoint_directory(run, "legacy", project_root=tmp_path)
+    checkpoint.mkdir(parents=True)
+    payload = checkpoint / "weights.npz"
+    np.savez(payload, weights=np.array([1.0], dtype="float32"))
+    manifest = create_manifest(
+        checkpoint_dir=checkpoint,
+        payload_paths=(payload,),
+        metadata={
+            "contract_version": "2.0.0",
+            "generator_id": "checkpoint_probe",
+            "implementation_version": "test-legacy",
+            "framework": "numpy",
+            "framework_version": np.__version__,
+            "config_hash": HASH,
+            "input_feature_schema_hash": HASH,
+            "generated_feature_schema_hash": HASH,
+            "transform_state_hash": HASH,
+            "constraint_registry_hash": HASH,
+            "train_split_hash": HASH,
+            "validation_split_hash": HASH,
+            "seed": 20260731,
+            "mode": GenerationMode.CAUSAL,
+            "calendar_id": CalendarId.XNYS,
+        },
+    )
+    write_manifest(checkpoint, manifest)
+
+    with pytest.raises(CheckpointError, match="contract_version is incompatible"):
+        load_manifest(checkpoint, expected_contract_version=CURRENT_CONTRACT_VERSION)
 
 
 @pytest.mark.parametrize(

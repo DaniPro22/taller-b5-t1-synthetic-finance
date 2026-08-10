@@ -25,7 +25,7 @@ otro integrante.
 
 ## Cambios comunes e individuales
 
-Una PR individual puede tocar su slot, sus tests, configuración específica nueva y documentación. No puede cambiar contrato 2.0.0, datasets, splits, transforms, constraints, downstream u otros slots.
+Una PR individual puede tocar su slot, sus tests, configuración específica nueva y documentación. No puede cambiar contrato 2.0.1, datasets, splits, transforms, constraints, downstream u otros slots.
 
 Si hace falta modificar la base, abrir un issue y separar el cambio común en otra PR. No fijar cinco ratios por defecto ni introducir trabajo individual en infraestructura compartida.
 

@@ -38,10 +38,10 @@ Aplicar esta precedencia:
 Reglas específicas:
 
 - `configs/data/panel_transforms.yaml` es la autoridad ejecutable de las transformaciones model-ready.
-- `configs/models/common_contract.yaml` congela el contrato generativo 2.0.0.
+- `configs/models/common_contract.yaml` congela el contrato generativo 2.0.1.
 - `configs/splits/default.yaml` congela splits y embargo.
 - Las rutas y secretos se resuelven mediante entorno; nunca se imprimen ni versionan.
-- La deuda pre-release del carry XNYS→`civil_daily` se resuelve solo mediante una PR contractual común; no desde un slot individual. Mientras siga abierta, el tag común está bloqueado.
+- La semántica feature-specific del carry XNYS→`civil_daily` está reconciliada en el contrato 2.0.1 y no puede reinterpretarse desde un slot individual. El tag común sigue bloqueado hasta verificar post-merge esa remediación.
 
 Si dos fuentes normativas se contradicen, detenerse y documentar el conflicto. No elegir silenciosamente.
 

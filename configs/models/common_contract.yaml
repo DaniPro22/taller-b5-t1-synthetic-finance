@@ -1,4 +1,4 @@
-contract_version: "2.0.0"
+contract_version: "2.0.1"
 status: frozen
 framework_policy: framework_agnostic
 dependencies: [python_stdlib, numpy, pydantic]
@@ -89,8 +89,13 @@ conditioning_feature_schema:
     macro: civil_daily
     fundamentals: civil_daily
     market: XNYS
-  market_to_civil_alignment: asof_backward
-  non_session_market_policy: last_known_context_with_observed_mask_zero
+  market_to_civil_alignment: asof_backward_last_valid_feature_observation
+  non_session_market_policy: last_known_valid_context_with_conditioning_observed_mask_one
+  market_context_semantics:
+    conditioning_observed_mask: valid_known_context_available
+    market_new_observation_flag: valid_observation_received_on_civil_date
+    before_first_valid_observation: neutral_value_with_both_flags_zero
+    missing_feature_observation: does_not_advance_last_valid_context
 generated_feature_schema:
   count: 25
   hash_algorithm: sha256_canonical_ordered_json_v1
@@ -134,7 +139,7 @@ calendars:
   mixed_within_batch: false
   productive_artifact_status:
     XNYS: available_from_phase_7
-    civil_daily: contract_and_fixtures_only_pending_productive_materialization
+    civil_daily: available_from_phase_10
 modes:
   allowed: [causal_nowcast, bridge_reconstruction]
   downstream_allowed: [causal_nowcast]
@@ -163,6 +168,8 @@ checkpoint_policy:
   pytorch_future_payload: state_dict_only
   payload_hash: sha256
   schema_compatibility: strict
+  contract_version_compatibility: exact
+  legacy_2_0_0_under_2_0_1: reject_without_implicit_migration
 split_access:
   fit_train: [train]
   fit_validation: [validation]
@@ -176,7 +183,7 @@ constraint_integration:
   context_only_market_features: 3
 generators:
   - generator_id: generator_a
-    contract_version: "2.0.0"
+    contract_version: "2.0.1"
     implementation_status: stub
     supported_modes: [causal_nowcast, bridge_reconstruction]
     supported_calendars: [civil_daily, XNYS]
@@ -186,7 +193,7 @@ generators:
     config_path: configs/models/common_contract.yaml
     class_path: synthfinance.models.generator_a:GeneratorA
   - generator_id: generator_b
-    contract_version: "2.0.0"
+    contract_version: "2.0.1"
     implementation_status: stub
     supported_modes: [causal_nowcast, bridge_reconstruction]
     supported_calendars: [civil_daily, XNYS]
@@ -196,7 +203,7 @@ generators:
     config_path: configs/models/common_contract.yaml
     class_path: synthfinance.models.generator_b:GeneratorB
   - generator_id: generator_c
-    contract_version: "2.0.0"
+    contract_version: "2.0.1"
     implementation_status: stub
     supported_modes: [causal_nowcast, bridge_reconstruction]
     supported_calendars: [civil_daily, XNYS]
@@ -206,7 +213,7 @@ generators:
     config_path: configs/models/common_contract.yaml
     class_path: synthfinance.models.generator_c:GeneratorC
   - generator_id: generator_d
-    contract_version: "2.0.0"
+    contract_version: "2.0.1"
     implementation_status: stub
     supported_modes: [causal_nowcast, bridge_reconstruction]
     supported_calendars: [civil_daily, XNYS]

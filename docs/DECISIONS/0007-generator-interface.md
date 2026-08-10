@@ -93,3 +93,17 @@ La versión 2.0.0 declara `input_feature_names`,
 retornos proceden de XNYS y solo pueden entrar al conditioning civil mediante
 alineación as-of hacia atrás, manteniendo `observed_mask=0` en fines de semana
 y festivos para no inventar nuevos retornos.
+
+## Nota de supersesión 2.0.1
+
+La remediación pre-release aprobada el 2026-08-10 clasifica esa última
+semántica como cambio productivo observable y la supersede de forma limitada.
+El contrato 2.0.1 alinea cada retorno desde su última observación válida:
+`conditioning_observed_mask=1` indica contexto válido conocido y
+`market_new_observation_flag=1` indica una observación válida recibida en la
+fecha civil. Missing no avanza el contexto; antes de la primera observación,
+valor neutral y ambas señales permanecen a cero.
+
+No cambian shapes, feature order ni feature schema hashes. La reconciliación
+y su frontera de gobierno se registran en [ADR 0010](0010-common-base-boundary.md).
+Los checkpoints 2.0.0 son incompatibles con runtime 2.0.1.
