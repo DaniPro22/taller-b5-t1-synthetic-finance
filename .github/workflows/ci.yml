@@ -37,6 +37,9 @@ jobs:
       - name: Run doctor
         run: python -m synthfinance.cli doctor --json-output
 
+      - name: Validate fixture-safe downstream contract
+        run: python -m synthfinance.cli validate-downstream-contract --fixture-safe
+
       - name: Lint
         run: python -m ruff check src tests
 
