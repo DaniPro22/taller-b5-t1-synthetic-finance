@@ -235,4 +235,3 @@ naive de bucketing, ADR 0002 Proposed y una segunda barrera de manifest.
 - PR #13: downstream común.
 - PR #16: contrato 2.0.1 y carry civil feature-specific.
 - ADR 0005–0009 y los configs correspondientes son la autoridad actual.
-

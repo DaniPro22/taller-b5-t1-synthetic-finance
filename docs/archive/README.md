@@ -105,4 +105,3 @@ a retirada se eliminaron únicamente después de crear y revisar sus destinos.
 
 - [Historia de descubrimiento y selección de datos](DATA_DISCOVERY_HISTORY.md)
 - [Historia de validación del pipeline](PIPELINE_VALIDATION_HISTORY.md)
-

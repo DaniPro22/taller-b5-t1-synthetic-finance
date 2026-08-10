@@ -60,7 +60,7 @@ All windows use no padding, remain inside one split, and respect the configured 
 
 The masked-daily benchmark uses genuinely daily market series and deterministically hides observations under pseudo-weekly, pseudo-monthly, and pseudo-quarterly scenarios. It provides observable reconstruction truth without pretending that low-frequency macro or fundamental data have a daily official truth.
 
-The certified benchmark contains 59,985 rows. Its mask manifest freezes 3,280 unique window/scenario masks and hash `8f4fbd6078970e46c3dde161d428415425fc9dbdb37d6dcfa0ae0e0d561c8cad`. Mask generation is deterministic, split-aware, and protected against target leakage. Exact configuration remains in [`configs/benchmark/masked_daily.yaml`](../configs/benchmark/masked_daily.yaml).
+The certified benchmark contains 59,985 rows. Its mask manifest freezes 3,280 unique window/scenario masks and hash `8f4fbd6078970e46c3dde161d428415425fc9dbdb37d6dcfa0ae0e0d561c8cad`. Mask generation is deterministic, split-aware, and protected against target leakage or look-ahead. Exact configuration remains in [`configs/benchmark/masked_daily.yaml`](../configs/benchmark/masked_daily.yaml).
 
 ## Constraints and projection
 

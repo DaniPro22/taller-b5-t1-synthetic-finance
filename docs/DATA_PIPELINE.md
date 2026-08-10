@@ -207,7 +207,7 @@ niveles de precio permanecen fuera del tensor entrenable.
 ## Outputs, hashes y seguridad
 
 Los Parquet, quality reports y manifests completos viven bajo
-`data/processed/` ignorado. [DATASET_REGISTRY](DATASET_REGISTRY.md) registra
+`data/processed/` ignorado. La [política del árbol de datos](../data/README.md)
+y [DATASET_REGISTRY](DATASET_REGISTRY.md) registran
 shape, hash, comando, autoridad y limitaciones sin duplicar manifests. No se
 versionan `.env`, claves, rutas personales, cachés, DuckDB o respuestas raw.
-

@@ -41,7 +41,7 @@ Reglas específicas:
 - `configs/models/common_contract.yaml` congela el contrato generativo 2.0.1.
 - `configs/splits/default.yaml` congela splits y embargo.
 - Las rutas y secretos se resuelven mediante entorno; nunca se imprimen ni versionan.
-- La semántica feature-specific del carry XNYS→`civil_daily` está reconciliada en el contrato 2.0.1 y no puede reinterpretarse desde un slot individual. El tag común sigue bloqueado hasta verificar post-merge esa remediación.
+- La semántica feature-specific del carry XNYS→`civil_daily` está reconciliada en el contrato 2.0.1 y no puede reinterpretarse desde un slot individual. El tag común sigue bloqueado hasta completar las PR 3–6 y la auditoría final pre-release.
 
 Si dos fuentes normativas se contradicen, detenerse y documentar el conflicto. No elegir silenciosamente.
 
@@ -168,4 +168,4 @@ Detenerse si aparece:
 - necesidad de cambiar la base desde un trabajo individual;
 - resultado no reproducible o hash incompatible.
 
-La base técnica está completada, pero su freeze/release `v0.1.0-common-base` permanece pendiente. No iniciar trabajo individual hasta que la documentación de handoff se apruebe y el punto de partida se etiquete o el equipo autorice expresamente otro commit.
+La base técnica está completada, pero su freeze/release `v0.1.0-common-base` permanece pendiente del programa pre-release. No iniciar trabajo individual hasta que el punto de partida se etiquete o el equipo autorice expresamente otro commit.

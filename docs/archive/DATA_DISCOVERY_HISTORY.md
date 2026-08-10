@@ -190,4 +190,3 @@ mercado/targets.
   [DATA_PIPELINE](../DATA_PIPELINE.md).
 - Las propuestas originales, prompts y comandos temporales son recuperables en
   Git history anterior a la PR de consolidación.
-
