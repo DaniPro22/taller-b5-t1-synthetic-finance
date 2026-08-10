@@ -81,7 +81,6 @@ def _dependency_checks() -> list[DiagnosticCheck]:
         "duckdb",
         "matplotlib",
         "numpy",
-        "scikit-learn",
         "torch",
     )
     checks: list[DiagnosticCheck] = []

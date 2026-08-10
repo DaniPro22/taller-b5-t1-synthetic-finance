@@ -290,9 +290,10 @@ bridge y colapso de muestras fallan.
 
 Manifests registran commit, dirty state, package/implementation ID, hashes de
 config/schema/input y code fingerprint. La clave fundamental se alineó con los
-seis campos contractuales. Hallazgos no bloqueantes quedaron diferidos a la
-limpieza/release: extra scikit-learn sin uso, runs locales históricos, timestamp
-naive de bucketing, ADR 0002 Proposed y una segunda barrera de manifest.
+seis campos contractuales. La limpieza posterior retiró el extra scikit-learn
+sin uso. Permanecen diferidos a limpieza/release los runs locales históricos,
+el timestamp naive de bucketing, ADR 0002 Proposed y una segunda barrera de
+manifest.
 
 ## Trazabilidad final
 
