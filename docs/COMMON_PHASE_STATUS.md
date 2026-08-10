@@ -17,12 +17,15 @@ phase_12_ownership: INDIVIDUAL
 documentation_handoff_pr: 15
 documentation_handoff_merge_commit: aa52d05fc4f692c19ad0c5cf3835d5d7c27e8658
 documentation_handoff_status: MERGED
-carry_contract_debt: CLOSED
-carry_contract_closure_scope: CONTRACT_2.0.1_HEAD
+carry_contract_debt: RESOLVED_IN_PR16_HEAD_PENDING_MERGE
+carry_contract_closure_scope: CONTRACT_2.0.1_PR16_HEAD
 carry_contract_classification: PRODUCTIVE_BEHAVIOR_CHANGE
-carry_contract_version: 2.0.1
-carry_contract_reconciliation_pr: AWAITING_REVIEW_AND_MERGE
-common_base_freeze_status: BLOCKED_PENDING_CONTRACT_PR_POST_MERGE_VERIFICATION
+carry_contract_reconciliation_pr: 16
+carry_contract_reconciliation_status: RESOLVED_IN_PR16_HEAD_PENDING_MERGE
+carry_contract_reconciliation_pr_status: OPEN_READY_FOR_MERGE
+develop_contract_version_pre_pr16_merge: 2.0.0
+pr16_head_contract_version: 2.0.1
+common_base_freeze_status: NOT_AUTHORIZED_PENDING_PR16_AND_PR3_TO_PR6
 test_status: sealed_not_evaluated
 ```
 
@@ -47,4 +50,4 @@ test_status: sealed_not_evaluated
 - Fase 14: Integration.
 - Fase 15: Release.
 
-La funcionalidad común 0–11 está completa y la PR #15 de gobierno/handoff está fusionada. La remediación contractual clasifica el carry XNYS→`civil_daily` como cambio productivo feature-specific y lo cierra en 2.0.1 en el head de esta PR. El tag `v0.1.0-common-base` no está autorizado hasta fusionar y verificar post-merge esta remediación. La Fase 12 no se ha iniciado.
+La funcionalidad común 0–11 está completa y la PR #15 de gobierno/handoff está fusionada. La implementación del carry XNYS→`civil_daily` está resuelta con contrato 2.0.1 en el HEAD de la PR #16, que permanece abierta y lista para merge; `develop` conserva 2.0.0 hasta que esa PR se fusione. El tag `v0.1.0-common-base` no está autorizado después de la PR #16 por sí sola: requiere completar y verificar también las PR 3–6 del programa de limpieza pre-release. La Fase 12 no se ha iniciado.
