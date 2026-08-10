@@ -1,9 +1,8 @@
 # Registro de datasets
 
 - Fecha de actualización: 2026-08-10
-- Estado: Fases 0–11 técnicamente completadas y fusionadas; PR #16 reconcilió
-  el contrato generativo 2.0.1 en `develop`
-- Frontera: Fase 12 no iniciada y de propiedad individual; freeze/tag común pendiente de las PR 3–6
+- Estado: Fases 0–11 completadas; contrato generativo 2.0.1 y downstream común congelados
+- Frontera: Fase 12 es individual y parte de `v0.1.0-common-base`; test `sealed_not_evaluated`
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -67,7 +66,7 @@ inventar licencias, fechas u owners.
 | Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [MODELING_PIPELINE](MODELING_PIPELINE.md#model-ready-transformations) | Common base team | PR #9 | Fit train-only; dos calendarios |
 | Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [MODELING_PIPELINE](MODELING_PIPELINE.md#masked-daily-benchmark) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
 | Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [MODELING_PIPELINE](MODELING_PIPELINE.md#constraints-and-projection) | Common base team | PR #10 | Bridge no permitido downstream |
-| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | PR #16; contrato 2.0.1 fusionado | Carry feature-specific cerrado en `develop`; tag pendiente de PR 3–6 |
+| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | Contrato 2.0.1 | Carry feature-specific cerrado; ramas individuales desde `v0.1.0-common-base` |
 | Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [MODELING_PIPELINE](MODELING_PIPELINE.md#common-simple-baseline) | Common base team | PR #12 | Smoke, no experimento individual completo |
 | Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [MODELING_PIPELINE](MODELING_PIPELINE.md#common-downstream) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
 
@@ -99,8 +98,8 @@ inventar licencias, fechas u owners.
 - Fase 11 usa lectura filtrada PyArrow y conserva `test_status=sealed_not_evaluated`; no existen
   predicciones ni métricas de test.
 - `configs/data/panel_transforms.yaml` es la autoridad ejecutable model-ready.
-- No existe una rejilla común obligatoria de cinco ratios real/sintético.
+- La comparación principal usa el grid común de `EXPERIMENT_PROTOCOL.md`: 100/0, 75/25, 50/50 y 25/75 real/sintético; 0/100 es opcional.
 - Fases 0–11 forman la base común; Fase 12 pertenece al trabajo individual.
 - La deuda contractual del carry XNYS→`civil_daily` queda cerrada en el head
   2.0.1: config, materialización y tests usan la última observación válida por
-  feature. El tag sigue bloqueado hasta verificar esa PR después del merge.
+  feature. La identidad contractual queda congelada en `v0.1.0-common-base`.

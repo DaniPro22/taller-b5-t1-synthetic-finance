@@ -33,11 +33,11 @@ Convertir la Fase 12 en otra plataforma común duplicaría infraestructura ya ce
 
 ### Fase 12 — Individual
 
-Cada integrante implementa un slot neutral y ejecuta su protocolo real/sintético. No existe una lista común obligatoria de cinco ratios. Cada experimento declara sus ratios, seeds, muestras y costes, manteniendo validation real y test sellado.
+Cada integrante implementa un slot neutral, entrena su modelo y genera muestras `causal_nowcast` normalizadas. Los cuatro slots comparten seeds, contrato, splits y outputs mínimos. El grid real/sintético no se redefine por slot: queda fijado en `EXPERIMENT_PROTOCOL.md`, con validation real y test sellado.
 
 ### Fase 13 — Resultados y consolidación
 
-Cada integrante entrega resultados con el schema común. El equipo consolida tablas comparables sin cambiar retrospectivamente modelos, datos o criterios.
+Cada integrante entrega sus muestras, checkpoint, curvas de loss y metadata con el schema común. El equipo construye una sola vez los mixes 100/0, 75/25, 50/50 y 25/75, entrena el mismo downstream por tarea y consolida tablas y figuras comparables sin cambiar retrospectivamente modelos, datos o criterios.
 
 ### Fase 14 — Integración end-to-end
 
@@ -74,7 +74,7 @@ requisitos aplicables se verifican ahora así:
 | Cuatro generadores | Cuatro slots neutrales | Contrato vigente 2.0.1 | Individual |
 | Curvas de loss | `TrainingResult` y outputs del slot | Contrato vigente 2.0.1 | Individual |
 | Datos sintéticos | `RawGeneratedBatch`/`GeneratedBatch` | Contrato vigente 2.0.1 | Individual |
-| Mezclas real/sintético | Protocolo declarado por experimento | ADR 0010 | Individual; consolidación en Fase 13 |
+| Mezclas real/sintético | Grid común `EXPERIMENT_PROTOCOL.md` | Fases 12–13 | Integration |
 | Misma arquitectura financiera | Utility probe fijado por tarea | ADR 0009 | Individual consume; equipo consolida |
 | Versiones por dataset | Manifests, hashes y lineage | Contratos comunes | Individual + Integration |
 | Comparación | Resultados compatibles por slot | PHASE_MAP Fase 13 | Integration |
@@ -85,4 +85,4 @@ requisitos aplicables se verifican ahora así:
 
 ## Estado de freeze
 
-La base técnica 0–11 está completa; las PR #15 y #16 aprobaron su gobierno y reconciliaron el contrato 2.0.1. El tag `v0.1.0-common-base` continúa pendiente de las PR 3–6 del programa pre-release y de la verificación final del commit de handoff.
+La base técnica 0–11 está completa; las PR #15 y #16 aprobaron su gobierno y reconciliaron el contrato 2.0.1. El tag `v0.1.0-common-base` congela el último commit común verificado y es el único punto de partida autorizado para ramas individuales.
