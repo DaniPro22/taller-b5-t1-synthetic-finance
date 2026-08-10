@@ -355,28 +355,68 @@ def test_validate_downstream_contract_fixture_safe_is_explicit_and_offline(
 
 def test_validate_downstream_contract_default_never_falls_back_to_fixtures(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     fixture_calls = 0
-
-    def missing_real_artifacts(*args: object, **kwargs: object) -> None:
-        raise OSError("missing real downstream artifacts")
 
     def count_fixture_calls(*args: object, **kwargs: object) -> dict[str, object]:
         nonlocal fixture_calls
         fixture_calls += 1
         return {"status": "FIXTURE_CONTRACT_CERTIFIED"}
 
-    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", missing_real_artifacts)
     monkeypatch.setattr(
         "synthfinance.cli.validate_downstream_fixture_contract", count_fixture_calls
     )
+    source = Path(__file__).resolve().parents[1] / "configs/downstream/common.yaml"
+    config = yaml.safe_load(source.read_text(encoding="utf-8"))
+    config["inputs"]["panel"] = "data/processed/clean-room-missing/panel.parquet"
+    config["inputs"]["window_index"] = "data/processed/clean-room-missing/windows.parquet"
+    config["inputs"]["transform_state"] = "data/processed/clean-room-missing/state.json"
+    missing_config = tmp_path / "downstream-missing.yaml"
+    missing_config.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        ["validate-downstream-contract", "--config", str(missing_config)],
+    )
+
+    assert result.exit_code == 2
+    assert "No such file or directory" in result.output
+    assert "clean-room-missing" in result.output
+    assert "FIXTURE_CONTRACT_CERTIFIED" not in result.output
+    assert fixture_calls == 0
+
+
+def test_validate_downstream_contract_default_reports_real_dataset_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_real_validation(*args: object, **kwargs: object) -> dict[str, object]:
+        return {
+            "quality": {
+                "status": "DATASET_CERTIFIED",
+                "semantic_schema_hash": "fixture-real-hash",
+                "test_status": "sealed_not_evaluated",
+            },
+            "synthetic_smoke": {"status": "PASSED"},
+        }
+
+    def fail_fixture_mode(*args: object, **kwargs: object) -> None:
+        raise AssertionError("real mode called the fixture-safe validator")
+
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", fake_real_validation)
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_fixture_contract", fail_fixture_mode)
 
     result = runner.invoke(app, ["validate-downstream-contract"])
 
-    assert result.exit_code == 2
-    assert "missing real downstream artifacts" in result.output
-    assert "FIXTURE_CONTRACT_CERTIFIED" not in result.output
-    assert fixture_calls == 0
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(result.output)
+    assert payload == {
+        "status": "DATASET_CERTIFIED",
+        "validation_mode": "real_dataset",
+        "semantic_schema_hash": "fixture-real-hash",
+        "test_status": "sealed_not_evaluated",
+        "synthetic_smoke": "PASSED",
+    }
 
 
 def test_validate_constraints_uses_data_independent_fixtures() -> None:
