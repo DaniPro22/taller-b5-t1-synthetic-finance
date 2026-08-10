@@ -131,8 +131,8 @@ def _select(index: pd.DataFrame, split: str, count: int) -> pd.DataFrame:
 
 def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    if config.get("status") != "frozen" or config.get("contract_version") != "2.0.0":
-        raise BaselineBuildError("baseline configuration must freeze contract 2.0.0")
+    if config.get("status") != "frozen" or config.get("contract_version") != "2.0.1":
+        raise BaselineBuildError("baseline configuration must freeze contract 2.0.1")
     old_index = PROJECT_ROOT / "data/processed/windows/generative_window_index.parquet"
     old_index_hash = file_sha256(old_index)
     civil_index = build_civil_index_artifact(config_path)
@@ -340,7 +340,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
     }
     quality = {
         "status": "CERTIFIED",
-        "contract_version": "2.0.0",
+        "contract_version": "2.0.1",
         "run_id": run_id,
         "provenance": provenance,
         "civil_windows": {"rows": len(civil_index), "by_split": by_split},
@@ -406,7 +406,7 @@ def build_simple_baseline(config_path: Path) -> BaselineBuildResult:
         "created_at": datetime.now(UTC).isoformat(),
         "run_id": run_id,
         "generator_id": "baseline_simple",
-        "contract_version": "2.0.0",
+        "contract_version": "2.0.1",
         **provenance,
         "config": {"path": "configs/models/baseline.yaml", "sha256": config_hash},
         "hashes": {

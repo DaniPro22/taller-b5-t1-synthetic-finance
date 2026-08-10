@@ -142,7 +142,8 @@ def test_market_to_civil_alignment_uses_last_valid_feature_observation() -> None
     assert aligned["observed_mask"].tolist() == [0, 1, 1, 1, 1, 1, 1]
     assert aligned["market_new_observation_flag"].tolist() == [0, 1, 0, 0, 0, 0, 1]
     assert aligned["staleness_calendar_days"].tolist() == [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 0.0]
-    assert (aligned["market_timestamp"] <= aligned["civil_timestamp"]).all()
+    known = aligned["market_timestamp"].notna()
+    assert (aligned.loc[known, "market_timestamp"] <= aligned.loc[known, "civil_timestamp"]).all()
 
 
 def test_market_to_civil_alignment_is_feature_specific_and_deterministic() -> None:
@@ -174,3 +175,44 @@ def test_market_to_civil_alignment_is_feature_specific_and_deterministic() -> No
     assert spy["spy_return"].iloc[2] == 0.03
     assert spy["market_new_observation_flag"].iloc[2] == 1
     pd.testing.assert_frame_equal(own, repeated)
+
+
+@pytest.mark.parametrize(
+    "value_column",
+    [
+        "market_own_log_return__scaled",
+        "market_spy_log_return__scaled",
+        "market_sector_etf_log_return__scaled",
+    ],
+)
+def test_each_market_feature_carries_over_weekend_and_holiday(value_column: str) -> None:
+    observed_column = f"{value_column.removesuffix('__scaled')}__observed_mask"
+    market = pd.DataFrame(
+        {
+            "market_timestamp": pd.to_datetime(["2025-01-17T21:00:00Z"]),
+            value_column: [0.015],
+            observed_column: [1],
+        }
+    )
+    civil = pd.Series(
+        pd.to_datetime(
+            [
+                "2025-01-17T23:59:59Z",
+                "2025-01-18T23:59:59Z",
+                "2025-01-19T23:59:59Z",
+                "2025-01-20T23:59:59Z",  # Martin Luther King Jr. Day (XNYS holiday).
+            ]
+        )
+    )
+
+    aligned = align_market_to_civil(
+        market,
+        civil,
+        value_column=value_column,
+        observed_mask_column=observed_column,
+    )
+
+    assert aligned[value_column].tolist() == [0.015] * 4
+    assert aligned[observed_column].tolist() == [1] * 4
+    assert aligned["market_new_observation_flag"].tolist() == [1, 0, 0, 0]
+    assert aligned["staleness_calendar_days"].tolist() == [0.0, 1.0, 2.0, 3.0]

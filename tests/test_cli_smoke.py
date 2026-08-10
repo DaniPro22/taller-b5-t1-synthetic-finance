@@ -318,6 +318,7 @@ def test_validate_generator_contract_uses_fixtures_only() -> None:
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
     assert payload["status"] == "CERTIFIED"
+    assert payload["contract_version"] == "2.0.1"
     assert payload["batch_shape"] == [2, 3, 28]
     assert payload["generated_shape"] == [2, 2, 3, 25]
     assert payload["input_feature_schema_hash"] != payload["generated_feature_schema_hash"]

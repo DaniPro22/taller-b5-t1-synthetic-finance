@@ -178,7 +178,7 @@ def validate_generator_contract(
         transform_state_hash=fixed_hash,
         lineage=tuple({"kind": "common_postprocessing_fixture"} for _ in range(2)),
     )
-    run_dir = Path("artifacts/runs/phase9-contract-v2-separation-smoke/models/contract_probe")
+    run_dir = Path("artifacts/runs/contract-v2-0-1-smoke/models/contract_probe")
     checkpoint_dir = checkpoint_directory(run_dir, "smoke")
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     payload_path = checkpoint_dir / "weights.npz"
@@ -245,7 +245,8 @@ def validate_generator_contract(
             "fundamental_constraints": len(fundamental_constraints.entries),
         },
         "warnings": [
-            "civil_daily productive materialization is pending; contract fixtures are certified"
+            "fixture-only validator; productive civil behavior is covered "
+            "by Phase 10 materialization"
         ],
     }
     smoke = {
@@ -262,7 +263,9 @@ def validate_generator_contract(
         "generated_feature_schema_hash": batch.generated_feature_schema_hash,
         "calendar_id": batch.calendar_id.value,
         "market_source_calendar_id": CalendarId.XNYS.value,
-        "market_to_civil_alignment": "asof_backward",
+        "market_to_civil_alignment": "asof_backward_last_valid_feature_observation",
+        "market_conditioning_observed_mask": "valid_known_context_available",
+        "market_new_observation_flag": "valid_observation_received_on_civil_date",
         "non_session_market_returns_invented": 0,
         "mode": batch.mode.value,
         "seed_algorithm": SEED_ALGORITHM,

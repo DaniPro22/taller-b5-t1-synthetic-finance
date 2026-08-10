@@ -1,4 +1,4 @@
-"""Deliberately simple NumPy generator implementing contract 2.0.0."""
+"""Deliberately simple NumPy generator implementing contract 2.0.1."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class BaselineSimpleGenerator(BaseSyntheticGenerator):
     """Persistence/interpolation plus train-only Gaussian innovations."""
 
     generator_id = "baseline_simple"
-    contract_version = "2.0.0"
+    contract_version = "2.0.1"
 
     def __init__(self, calibration: CalibrationResult | None = None) -> None:
         self.calibration = calibration

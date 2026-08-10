@@ -21,13 +21,24 @@ def test_reference_registry_is_separate_from_four_advanced_slots() -> None:
         "generator_c",
         "generator_d",
     ]
+    assert advanced["calendars"]["productive_artifact_status"]["civil_daily"] == (
+        "available_from_phase_10"
+    )
     assert reference_generator_ids() == ("baseline_simple",)
-    assert get_reference_generator("baseline_simple").get_contract_version() == "2.0.0"
+    assert get_reference_generator("baseline_simple").get_contract_version() == "2.0.1"
 
 
 def test_baseline_config_freezes_daily_semantics_and_no_heavy_framework() -> None:
     config = yaml.safe_load(Path("configs/models/baseline.yaml").read_text(encoding="utf-8"))
-    assert config["contract_version"] == "2.0.0"
+    assert config["contract_version"] == "2.0.1"
+    assert config["market_context"] == {
+        "features": ["own_log_return", "spy_log_return", "sector_etf_log_return"],
+        "alignment": "asof_backward_last_valid_feature_observation",
+        "before_first_observation": "neutral_zero_and_unobserved",
+        "after_first_observation": "last_known_valid_context_and_observed",
+        "missing_observation": "preserve_last_valid_context_without_new_observation",
+        "new_observation_flag": "valid_feature_observation_on_civil_date_only",
+    }
     assert config["framework"] == "numpy"
     assert set(config["features"]["generated_semantics"]) == {
         "stock_endpoint",

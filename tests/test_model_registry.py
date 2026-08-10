@@ -16,7 +16,9 @@ from synthfinance.models.registry import (
 
 def test_registry_contains_exactly_four_neutral_slots() -> None:
     registry = load_generator_registry()
+    assert registry.contract_version == "2.0.1"
     assert tuple(entry.generator_id for entry in registry.generators) == EXPECTED_GENERATOR_IDS
+    assert all(entry.contract_version == "2.0.1" for entry in registry.generators)
     assert all(entry.implementation_status == "stub" for entry in registry.generators)
     assert all(entry.framework is None for entry in registry.generators)
 
@@ -41,3 +43,4 @@ def test_registry_imports_without_heavy_frameworks() -> None:
     for generator_id in EXPECTED_GENERATOR_IDS:
         implementation = registry.implementation_class(generator_id)
         assert implementation.generator_id == generator_id
+        assert implementation.get_contract_version() == "2.0.1"
