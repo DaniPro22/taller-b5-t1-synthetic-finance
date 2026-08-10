@@ -56,6 +56,15 @@ reescribe. No puede reinterpretarse como 252 días civiles.
     lineage de ejecución y metadatos del writer no forman parte de `window_id`.
     El SHA-256 binario del Parquet se conserva como evidencia secundaria.
 
+## Reconciliación contractual posterior
+
+La referencia a 2.0.0 anterior conserva el contexto histórico de Fase 10. La
+remediación pre-release 2.0.1 formaliza la distinción que este baseline ya
+requería entre contexto conocido y observación nueva, y corrige el caso
+feature-specific: una fila de mercado con `observed_mask=0` no puede avanzar
+la última observación válida ni convertir un cero neutral en contexto. El
+baseline vigente declara 2.0.1; no cambian sus 28 inputs ni 25 outputs.
+
 ## Consecuencias
 
 El baseline es transparente y reproducible, pero deliberadamente limitado. No

@@ -4,13 +4,13 @@ Base reproducible para comparar generación condicional de series macroeconómic
 
 ## Estado
 
-Las Fases 0–11 forman la base común técnica y están fusionadas en `develop`. La Fase 11 se cerró mediante PR #13 (`33ad162d3c4a697a05dbb98b5e8063dbf9446ad2`) y la PR #14 alineó su estado documental. La Fase 12 no está iniciada: es experimentación individual y requiere autorización tras el freeze del handoff.
+Las Fases 0–11 forman la base común técnica y están fusionadas en `develop`. La Fase 11 se cerró mediante PR #13 (`33ad162d3c4a697a05dbb98b5e8063dbf9446ad2`), la PR #14 alineó su estado documental y la PR #15 (`aa52d05fc4f692c19ad0c5cf3835d5d7c27e8658`) aprobó el gobierno y handoff. La Fase 12 no está iniciada: es experimentación individual y requiere autorización tras el freeze del handoff.
 
-- Contrato generativo: 2.0.0.
+- Contrato generativo vigente: 2.0.1.
 - Slots neutrales: `generator_a`, `generator_b`, `generator_c`, `generator_d`.
 - Baseline compartido: `baseline_simple`, certificado.
 - Test financiero: `sealed_not_evaluated`.
-- Tag previsto: `v0.1.0-common-base`, bloqueado hasta fusionar la PR #15 y resolver la deuda contractual pre-release del carry XNYS→`civil_daily`.
+- Tag previsto: `v0.1.0-common-base`, bloqueado hasta fusionar y verificar post-merge la remediación contractual 2.0.1 del carry XNYS→`civil_daily`.
 
 Empieza por [docs/START_HERE.md](docs/START_HERE.md). El [mapa de fases](docs/PHASE_MAP.md), la [metodología](docs/METHODOLOGY.md) y el [handoff](docs/TEAM_HANDOFF.md) separan base común, trabajo individual e integración.
 

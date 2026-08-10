@@ -32,13 +32,13 @@
 | Resultados de fixtures de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/projection_fixture_results.parquet` | registries congelados + fixtures | 15 escenarios; 15 passed | Fase 8 cerrada por PR #10 |
 | Quality de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_quality.json` | motor de proyección | 25/25; cero gates fallidos | Fase 8 cerrada |
 | Manifest de constraints | `CERTIFIED_LOCAL_IGNORED_PHASE_CLOSED` | `data/processed/constraints/constraint_manifest.json` | configs 1.0.0 | hashes y lineage, sin datos productivos | Consumir desde interfaz común |
-| Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.0 | cuatro slots; gates de seguridad | Metadata local, sin muestras |
+| Quality interfaz generativa | `CERTIFIED_LOCAL_IGNORED_CONTRACT_2_0_1` | `data/processed/models/interface/generator_contract_quality.json` | fixtures + contrato 2.0.1 | cuatro slots; gates de seguridad; schemas invariantes | Metadata local, sin muestras |
 | Manifest interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/generator_contract_manifest.json` | materializador + probe NumPy | hashes y lineage | Fase 9 cerrada por PR #11 |
 | Smoke interfaz generativa | `CERTIFIED_LOCAL_IGNORED_PHASE_9` | `data/processed/models/interface/contract_smoke_results.json` | fixture pequeño | `[2,3,28]` → `[2,2,3,25]` | No es dato sintético productivo |
 | Índice generativo civil | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/windows/civil_generative_window_index.parquet` | splits + calendario civil | 2.040 × 11; train 1.260, validation 312, test 468; semantic `cc9ebedc…6389`; Parquet `4f45bab6…d13c` | Entrada del baseline y futuros generadores |
 | Calibración baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_calibration.json` | eventos oficiales train + validation | 12.184 eventos deduplicados; 2.269 evaluados; NLL gaussiana completa; `sqrt(horizon)`; multiplicador 4.0; `e013c647…0d4a` | Fase 10 cerrada por PR #12 |
 | Smoke baseline causal/bridge | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_smoke_results.json` | `baseline_simple` NumPy | `[1,365,28]` → `[2,1,365,25]`; dos modos × train/validation; test no materializado al revalidar Fase 11 | No es volumen experimental completo |
-| Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | contrato 2.0.0; 300 proyecciones; cero no convergencias | Fase 10 cerrada |
+| Quality baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_quality.json` | materialización + calibración + constraints | certificación histórica 2.0.0; config/runtime actual 2.0.1 | Regenerar localmente bajo 2.0.1 antes del freeze cuando corresponda; no migrar checkpoint |
 | Manifest baseline | `CERTIFIED_LOCAL_IGNORED_PHASE_10` | `data/processed/models/baseline/baseline_manifest.json` | configs y lineage congelados | hashes de inputs, outputs, transforms y constraints | Fase 10 cerrada |
 | Panel simple causal | `SMOKE_ONLY_LOCAL_IGNORED_PHASE_10` | `data/processed/panel/simple/panel_simple_causal/` | causal train únicamente | conserva sample_id, modo, split y ticker | Fase experimental posterior |
 | Schema downstream | `FROZEN_LOCAL_IGNORED_PHASE_11` | `data/processed/downstream/downstream_feature_schema.json` | contratos Fases 7–10 | 156 canales; semantic hash `713bcfb0…690`; file SHA separado | Congelado para mezclas |
@@ -67,7 +67,7 @@ inventar licencias, fechas u owners.
 | Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [PHASE7_TRANSFORMS_WINDOWS](PHASE7_TRANSFORMS_WINDOWS.md) | Common base team | PR #9 | Fit train-only; dos calendarios |
 | Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [BENCHMARK_MASKED_DAILY](BENCHMARK_MASKED_DAILY.md) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
 | Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [CONSTRAINTS](CONSTRAINTS.md) | Common base team | PR #10 | Bridge no permitido downstream |
-| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | PR #11 | Deuda carry pre-release abierta |
+| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | Contrato 2.0.1 certificado en remediación pre-release | Carry feature-specific cerrado en el head; tag pendiente de verificación post-merge |
 | Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [SIMPLE_BASELINE](SIMPLE_BASELINE.md) | Common base team | PR #12 | Smoke, no experimento individual completo |
 | Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
 
@@ -84,7 +84,7 @@ inventar licencias, fechas u owners.
 - `.env`, secretos, históricos completos y manifests de ejecución no se versionan.
 - Fase 8 no consume datos locales, no genera datos sintéticos y no entrena modelos.
 - PR #10 cerró la Fase 8 con CI Linux y Windows verde.
-- PR #11 cerró la Fase 9 y congeló el contrato generativo 2.0.0.
+- PR #11 cerró la Fase 9 con el contrato 2.0.0 histórico; la remediación pre-release 2.0.1 supersede únicamente la semántica feature-specific del carry civil.
 - Fase 10 conserva el índice XNYS de 252 sesiones con hash `f24141bf…6117` y
   añade un índice civil independiente de 365 días.
 - El baseline se calibra con eventos oficiales train deduplicados; validation
@@ -101,5 +101,6 @@ inventar licencias, fechas u owners.
 - `configs/data/panel_transforms.yaml` es la autoridad ejecutable model-ready.
 - No existe una rejilla común obligatoria de cinco ratios real/sintético.
 - Fases 0–11 forman la base común; Fase 12 pertenece al trabajo individual.
-- La deuda contractual del carry XNYS→`civil_daily` debe resolverse en una PR
-  común antes del tag; esta documentación no cambia la implementación 2.0.0.
+- La deuda contractual del carry XNYS→`civil_daily` queda cerrada en el head
+  2.0.1: config, materialización y tests usan la última observación válida por
+  feature. El tag sigue bloqueado hasta verificar esa PR después del merge.

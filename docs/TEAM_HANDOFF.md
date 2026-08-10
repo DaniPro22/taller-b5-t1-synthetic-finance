@@ -98,7 +98,7 @@ Sustituir `generator-x` por el slot asignado. No reutilizar ramas comunes cerrad
 
 ## Fuentes de verdad
 
-- Contrato generativo 2.0.0: `configs/models/common_contract.yaml`.
+- Contrato generativo 2.0.1: `configs/models/common_contract.yaml`.
 - Orden y transforms model-ready: `configs/data/panel_transforms.yaml` y transform state certificado.
 - Ventanas: `configs/windows/common.yaml`.
 - Constraints: `configs/constraints/`.
@@ -150,7 +150,7 @@ No inventar retornos en sesiones no bursátiles ni mezclar calendarios silencios
 ## Qué no se puede tocar
 
 - otro slot;
-- contrato 2.0.0, schema u orden de features;
+- contrato 2.0.1, schema u orden de features;
 - fuentes, universo, targets, splits, ventanas, transforms, masks o constraints;
 - downstream, controles o probes congelados;
 - datos fuente y outputs de otro integrante;
@@ -159,11 +159,12 @@ No inventar retornos en sesiones no bursátiles ni mezclar calendarios silencios
 
 Una necesidad de cambio común se plantea como issue. Si se aprueba, se implementa en una PR común independiente y se versiona el contrato cuando sea incompatible.
 
-En particular, la deuda pre-release del carry XNYS→`civil_daily` está reservada
-a una PR contractual común posterior a la PR #15. El contrato sigue marcado
-2.0.0 hasta decidir si la reconciliación es una errata compatible o requiere
-2.0.1. No debe corregirse ni reinterpretarse desde un slot individual, y el
-tag común permanece bloqueado mientras esté abierta.
+La remediación contractual 2.0.1 reserva dos señales distintas: contexto válido
+conocido (`conditioning_observed_mask`) y observación válida nueva en la fecha
+(`market_new_observation_flag`). Un missing no avanza la última observación
+válida. Esta semántica no debe corregirse ni reinterpretarse desde un slot
+individual. El tag común permanece bloqueado hasta la verificación post-merge
+de la PR contractual.
 
 ## Seeds, checkpoints y lineage
 

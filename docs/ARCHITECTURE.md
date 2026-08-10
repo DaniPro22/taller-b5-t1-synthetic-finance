@@ -62,7 +62,7 @@ Las declaraciones de transform en registries nativos describen procedencia y sem
 - Generativas civiles: 365 días, stride 28, para macro/fundamentales.
 - Downstream: 60 sesiones XNYS, stride uno, endpoint con target válido.
 
-No hay padding ni cruces de split; el embargo es de 20 sesiones. Las covariables de mercado XNYS se alinean as-of hacia atrás en el calendario civil sin crear retornos nuevos.
+No hay padding ni cruces de split; el embargo es de 20 sesiones. Las covariables de mercado XNYS se alinean as-of hacia atrás en el calendario civil desde la última observación válida de cada feature. Contexto conocido y observación nueva tienen señales separadas; un missing no avanza el carry ni crea retornos.
 
 ### Constraints
 
@@ -72,7 +72,7 @@ El registry cubre 15 macro y diez fundamentales. La capa común invierte transfo
 
 ### Interfaz generativa
 
-El contrato 2.0.0 es agnóstico al framework. `WindowBatch` contiene 28 valores: 25 generables y tres retornos de contexto. Los outputs contienen exactamente las 25 variables macro/fundamentales.
+El contrato 2.0.1 es agnóstico al framework. `WindowBatch` contiene 28 valores: 25 generables y tres retornos de contexto. Los outputs contienen exactamente las 25 variables macro/fundamentales.
 
 Registry, seeds, materialización y checkpoints son comunes. Los cuatro slots continúan neutrales y las arquitecturas se deciden individualmente. `baseline_simple` está en un registry separado.
 
@@ -93,7 +93,7 @@ Los feature sets son market-only, macro/fundamentales originales y macro/fundame
 
 - Proyecto/config común: `configs/project.yaml`.
 - Paquete Python: `pyproject.toml`.
-- Contrato generativo: `configs/models/common_contract.yaml`, versión 2.0.0.
+- Contrato generativo: `configs/models/common_contract.yaml`, versión 2.0.1.
 - Contrato downstream: `configs/downstream/common.yaml`, versión 1.0.0.
 
 Cambiar una versión no implica cambiar automáticamente las demás.

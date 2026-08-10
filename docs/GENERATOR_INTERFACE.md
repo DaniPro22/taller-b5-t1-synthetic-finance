@@ -4,7 +4,7 @@
 
 La Fase 9 congela el límite entre datos comunes y cuatro implementaciones
 futuras. No asigna arquitecturas, no entrena modelos y no persiste muestras
-sintéticas productivas. El contrato `2.0.0` depende de NumPy y tipos estándar;
+sintéticas productivas. El contrato vigente `2.0.1` depende de NumPy y tipos estándar;
 PyTorch, TensorFlow y JAX no son dependencias comunes.
 
 Los slots son exactamente `generator_a`, `generator_b`, `generator_c` y
@@ -88,13 +88,17 @@ retrospectiva.
 La rejilla generativa es siempre `civil_daily`. Las 25 variables generadas
 pertenecen a esa rejilla. Los tres retornos proceden de XNYS y se incorporan al
 conditioning civil exclusivamente con `align_market_to_civil`, un as-of hacia
-atrás. En una fecha no bursátil puede conservarse el último retorno conocido
-como contexto causal, pero `market_observed_on_civil_timestamp=0`: no se crea
-un nuevo retorno de fin de semana o festivo. El batch mantiene una sola rejilla
-y declara el calendario fuente por feature.
+atrás sobre la última observación válida de cada feature. Tras existir historia
+válida, `conditioning_observed_mask=1` también durante un carry; solo
+`market_new_observation_flag` vuelve a uno cuando esa feature recibe una
+observación válida en la fecha civil. Un missing no avanza el contexto y antes
+de la primera observación el valor neutral conserva ambas señales a cero. No se
+crean retornos de fin de semana o festivo. El batch mantiene una sola rejilla y
+declara el calendario fuente por feature.
 
-El artifact productivo de Fase 7 sigue en XNYS. La materialización civil
-completa queda diferida; contrato, utilidad y fixtures sí quedan certificados.
+El artifact productivo de Fase 7 sigue en XNYS. Fase 10 añadió la
+materialización `civil_daily`; el validador de esta interfaz continúa usando
+fixtures pequeños y no ejecuta el pipeline productivo.
 
 ## Seeds
 
@@ -155,10 +159,15 @@ La instalación desde cero con Python 3.11 y `requirements-lock.txt` resolvió
 necesitó cambios. En Windows debe usarse una ruta de venv suficientemente corta
 para evitar el límite de paths de headers de NumPy.
 
+La versión `2.0.1` supersede exclusivamente la semántica feature-specific del
+carry civil: contexto conocido y observación nueva son señales distintas. No
+cambia `F_input`, `F_generated`, feature order ni hashes. La compatibilidad de
+checkpoint es exacta; 2.0.0 se rechaza bajo runtime 2.0.1.
+
 ## Implementación de referencia de Fase 10
 
-`baseline_simple` implementa `BaseSyntheticGenerator` sin cambiar el contrato
-2.0.0. Está registrado exclusivamente en `reference_registry`; el registry de
+`baseline_simple` implementa `BaseSyntheticGenerator` bajo el contrato vigente
+2.0.1. Está registrado exclusivamente en `reference_registry`; el registry de
 los cuatro slots avanzados sigue conteniendo exactamente `generator_a` a
 `generator_d`.
 

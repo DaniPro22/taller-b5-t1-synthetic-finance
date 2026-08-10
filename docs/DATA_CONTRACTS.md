@@ -6,25 +6,49 @@ El repositorio mantiene versiones separadas:
 
 - proyecto/config común: `0.1.0` en `configs/project.yaml`;
 - paquete Python: `0.1.0.dev1` en `pyproject.toml`;
-- contrato generativo: `2.0.0` en `configs/models/common_contract.yaml`;
+- contrato generativo: `2.0.1` en `configs/models/common_contract.yaml`;
 - contrato downstream: `1.0.0` en `configs/downstream/common.yaml`.
 
 No son alias ni se actualizan automáticamente entre sí. Los modelos de filas
 se encuentran en `src/synthfinance/data/schemas.py` y los controles entre
 filas en `src/synthfinance/data/validation.py`.
 
-### Known pre-release contractual debt
+### Remediación pre-release del carry civil
 
-El carry XNYS→`civil_daily` tiene una deuda documental pendiente. El contrato
-2.0.0 y ADR 0007 describen el retorno arrastrado en una fecha no bursátil con
-`observed_mask=0`; ADR 0008, el baseline y la materialización posterior lo
-tratan como contexto conocido después de la primera observación y reservan un
-flag separado para indicar que no llegó un retorno nuevo.
+El contrato 2.0.0 y ADR 0007 describían el retorno arrastrado en una fecha no
+bursátil con `observed_mask=0`; ADR 0008, el baseline y la materialización
+posterior lo trataban como contexto conocido después de la primera observación
+y reservaban un flag separado para indicar que no llegó un retorno nuevo.
 
-La PR #15 no cambia ninguna de esas implementaciones ni decide si reconciliar
-la redacción es una errata compatible 2.0.0 o un cambio observable que exige
-2.0.1. Esa decisión corresponde a una PR contractual central posterior y debe
-cerrarse antes de `v0.1.0-common-base`. Ningún slot individual puede resolverla.
+La remediación 2.0.1 clasifica la diferencia como cambio productivo observable
+y fija una semántica feature-specific. Para cada retorno, solo una fila con
+valor finito y su `observed_mask=1` puede avanzar la última observación válida.
+`conditioning_observed_mask=1` significa que existe contexto válido conocido;
+`market_new_observation_flag=1` significa que esa feature recibió una
+observación válida en esa fecha civil. Antes de la primera observación válida,
+ambos permanecen a cero y el valor neutral no se convierte en observación.
+
+Los feature schemas y sus hashes no cambian. Los checkpoints 2.0.0 son
+incompatibles con runtime 2.0.1 y se rechazan sin migración ni reetiquetado. La
+deuda queda cerrada en el head de esta remediación, pero
+`v0.1.0-common-base` sigue bloqueado hasta su verificación post-merge. Ningún
+slot individual puede reinterpretar esta semántica.
+
+Trazabilidad de la remediación:
+
+| Identidad | Antes (develop `aa52d05`) | Después (head 2.0.1) |
+|---|---|---|
+| Contract version | `2.0.0` | `2.0.1` |
+| SHA-256 `common_contract.yaml` | `25c5ef90de108d3917529ef658020b11d1f6f6b01d323ac76a4ea99142feb621` | `da38b9bdfc91c196511e99a40e37b0b88892292fa2414c0e77be12cffeee563b` |
+| SHA-256 `baseline.yaml` | `e3c9b7b6f39ff31c15fcbde1fcedfe6e3701390e0fff43e2e8c426c839e0cb63` | `38030336e1b7cafc9be5e410b3530d7fb0472fe10bc88c7cc56ffdff097155a9` |
+| Baseline code fingerprint | `42c402f21ae11dd4aaeecabc762b0f1b22c21524f124a0d7781485af31d8e1d4` | `a453783447b01fb744e776b6c90e06c9769c212e5ac2415e6d7a71ba878e2ce5` |
+| Input feature schema hash | `393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f` | sin cambio |
+| Generated feature schema hash | `8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6` | sin cambio |
+
+Los hashes de configs y código cambian porque la versión, metadata de carry,
+compatibilidad de checkpoint y materialización productiva cambian. Los hashes
+de feature schema no cambian porque nombres, orden y cardinalidades permanecen
+idénticos.
 
 ## Principios
 
@@ -390,14 +414,14 @@ espacios model-ready y original. El detalle está en
 stride 28, sin padding, dentro de un único split y respetando el embargo. No
 reemplaza el índice XNYS de 252 sesiones.
 
-La materialización añade, sin cambiar `WindowBatch` 2.0.0:
+La materialización añade, sin cambiar los ejes ni features de `WindowBatch` 2.0.1:
 
-- `conditioning_observed_mask`: información disponible para condicionar;
+- `conditioning_observed_mask`: información válida conocida disponible para condicionar;
 - `applicable_mask`: aplicabilidad por sector o empresa;
 - `anchor_mask`: anchors puntuales de stock/reference;
 - `aggregate_constraint_context`: periodo, aggregate, disponibilidad y lineage;
 - `generation_mask`: posiciones que debe producir el generador;
-- `market_new_observation_flag`: distingue retorno nuevo de carry as-of.
+- `market_new_observation_flag`: distingue una observación válida nueva del carry as-of.
 
 La salida diaria de `flow_sum` es una contribución al total; la de
 `flow_average` es un nivel diario. `stock_endpoint` y `reference_value` son
