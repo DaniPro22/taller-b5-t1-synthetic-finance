@@ -13,7 +13,7 @@ from synthfinance.data.schemas import (
     MacroObservationPIT,
     SyntheticDailySample,
 )
-from synthfinance.data.validation import DataContractError, validate_table
+from synthfinance.data.validation import TABLE_CONTRACTS, DataContractError, validate_table
 
 
 def _macro_record(**overrides: object) -> dict[str, object]:
@@ -148,6 +148,14 @@ def test_table_contract_rejects_noncanonical_numeric_dtype() -> None:
 
 
 def test_fundamental_logical_key_preserves_two_periods_in_same_filing() -> None:
+    assert TABLE_CONTRACTS["fundamental_observations_pit"].logical_key == (
+        "ticker",
+        "cik",
+        "feature_id",
+        "period_end",
+        "available_at_ts",
+        "accession_number",
+    )
     common = {
         "ticker": "CVX",
         "cik": "0000093410",

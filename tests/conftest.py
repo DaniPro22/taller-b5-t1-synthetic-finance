@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+from synthfinance.data.splits import ChronologicalSplitConfig
 from synthfinance.models.contracts import CalendarId, GenerationMode, WindowBatch
 from synthfinance.models.materialization import materialize_windows
 from synthfinance.models.validation import contract_fixture
@@ -63,6 +65,21 @@ def minimal_split_config(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     return config
+
+
+@pytest.fixture
+def compact_split_config() -> ChronologicalSplitConfig:
+    """Return the shared compact split contract used by macro unit tests."""
+
+    return ChronologicalSplitConfig(
+        train_start=date(2024, 1, 1),
+        train_end=date(2024, 3, 31),
+        validation_start=date(2024, 4, 1),
+        validation_end=date(2024, 6, 30),
+        test_start=date(2024, 7, 1),
+        test_end=date(2024, 12, 31),
+        embargo_sessions=2,
+    )
 
 
 @pytest.fixture

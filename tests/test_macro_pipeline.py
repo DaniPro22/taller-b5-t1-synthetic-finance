@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -11,18 +10,6 @@ from synthfinance.data.macro_ingest import RawMacroBatch
 from synthfinance.data.macro_pipeline import MacroBuildError, build_macro_mvp_artifacts
 from synthfinance.data.registry import load_macro_registry
 from synthfinance.data.splits import ChronologicalSplitConfig
-
-
-def _splits() -> ChronologicalSplitConfig:
-    return ChronologicalSplitConfig(
-        train_start=date(2024, 1, 1),
-        train_end=date(2024, 3, 31),
-        validation_start=date(2024, 4, 1),
-        validation_end=date(2024, 6, 30),
-        test_start=date(2024, 7, 1),
-        test_end=date(2024, 12, 31),
-        embargo_sessions=2,
-    )
 
 
 def _batch(*, realtime_start: str = "2024-01-11") -> RawMacroBatch:
@@ -52,11 +39,14 @@ def _other_enabled_failures() -> dict[str, str]:
     }
 
 
-def test_build_requires_complete_enabled_status_partition(tmp_path: Path) -> None:
+def test_build_requires_complete_enabled_status_partition(
+    tmp_path: Path,
+    compact_split_config: ChronologicalSplitConfig,
+) -> None:
     with pytest.raises(MacroBuildError, match="disjoint partition"):
         build_macro_mvp_artifacts(
             registry=load_macro_registry(),
-            split_config=_splits(),
+            split_config=compact_split_config,
             batches={"initial_jobless_claims": _batch()},
             failures={},
             output_dir=tmp_path / "macro",
@@ -67,11 +57,14 @@ def test_build_requires_complete_enabled_status_partition(tmp_path: Path) -> Non
     assert not (tmp_path / "macro").exists()
 
 
-def test_build_refuses_to_certify_any_failed_series(tmp_path: Path) -> None:
+def test_build_refuses_to_certify_any_failed_series(
+    tmp_path: Path,
+    compact_split_config: ChronologicalSplitConfig,
+) -> None:
     with pytest.raises(MacroBuildError, match="cannot certify"):
         build_macro_mvp_artifacts(
             registry=load_macro_registry(),
-            split_config=_splits(),
+            split_config=compact_split_config,
             batches={"initial_jobless_claims": _batch()},
             failures=_other_enabled_failures(),
             output_dir=tmp_path / "macro",
