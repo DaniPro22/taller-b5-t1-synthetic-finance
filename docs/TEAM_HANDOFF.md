@@ -66,7 +66,7 @@ entrenamientos pesados como parte del primer día.
 2. [AGENTS](../AGENTS.md).
 3. [ADR 0010](DECISIONS/0010-common-base-boundary.md).
 4. [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) y [ADR 0007](DECISIONS/0007-generator-interface.md).
-5. [CONSTRAINTS](CONSTRAINTS.md), [PIT_AND_LEAKAGE](PIT_AND_LEAKAGE.md) y [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md).
+5. [MODELING_PIPELINE](MODELING_PIPELINE.md) y [PIT_AND_LEAKAGE](PIT_AND_LEAKAGE.md).
 
 ## Asignación de slots
 
@@ -163,8 +163,9 @@ La remediación contractual 2.0.1 reserva dos señales distintas: contexto váli
 conocido (`conditioning_observed_mask`) y observación válida nueva en la fecha
 (`market_new_observation_flag`). Un missing no avanza la última observación
 válida. Esta semántica no debe corregirse ni reinterpretarse desde un slot
-individual. El tag común permanece bloqueado hasta la verificación post-merge
-de la PR contractual.
+individual. La PR #16 ya reconcilió el contrato en `develop`; el tag común
+permanece bloqueado hasta completar y verificar las PR 3–6 del programa
+pre-release.
 
 ## Seeds, checkpoints y lineage
 

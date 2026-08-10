@@ -69,8 +69,8 @@ requisitos aplicables se verifican ahora así:
 |---|---|---|---|
 | Problema financiero | Targets y downstream comunes | ADR 0004 y ADR 0009 | Common, congelado |
 | Datos comunes | Macro, fundamentales, mercado y panel PIT | `DATASET_REGISTRY.md` | Common, congelado |
-| Método simple | `baseline_simple` | ADR 0008 y `SIMPLE_BASELINE.md` | Common, congelado |
-| Arquitectura financiera real-only | Downstream y utility probes | ADR 0009 y `DOWNSTREAM_COMMON.md` | Common, congelado |
+| Método simple | `baseline_simple` | ADR 0008 y [MODELING_PIPELINE](MODELING_PIPELINE.md#common-simple-baseline) | Common, congelado |
+| Arquitectura financiera real-only | Downstream y utility probes | ADR 0009 y [MODELING_PIPELINE](MODELING_PIPELINE.md#common-downstream) | Common, congelado |
 | Cuatro generadores | Cuatro slots neutrales | Contrato vigente 2.0.1 | Individual |
 | Curvas de loss | `TrainingResult` y outputs del slot | Contrato vigente 2.0.1 | Individual |
 | Datos sintéticos | `RawGeneratedBatch`/`GeneratedBatch` | Contrato vigente 2.0.1 | Individual |
@@ -85,4 +85,4 @@ requisitos aplicables se verifican ahora así:
 
 ## Estado de freeze
 
-La base técnica 0–11 está completa y la PR #15 aprobó su gobierno. El tag `v0.1.0-common-base` queda pendiente de fusionar y verificar post-merge la remediación contractual 2.0.1 del carry XNYS→`civil_daily`, y de señalar el commit definitivo de handoff.
+La base técnica 0–11 está completa; las PR #15 y #16 aprobaron su gobierno y reconciliaron el contrato 2.0.1. El tag `v0.1.0-common-base` continúa pendiente de las PR 3–6 del programa pre-release y de la verificación final del commit de handoff.
