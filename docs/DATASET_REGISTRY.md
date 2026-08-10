@@ -1,9 +1,9 @@
 # Registro de datasets
 
-- Fecha de actualización: 2026-08-09
-- Estado: Fases 0–11 técnicamente completadas y fusionadas; PR #13 cerró la
-  Fase 11 y PR #14 alineó el estado documental
-- Frontera: Fase 12 no iniciada y de propiedad individual; freeze/tag común pendiente
+- Fecha de actualización: 2026-08-10
+- Estado: Fases 0–11 técnicamente completadas y fusionadas; PR #16 reconcilió
+  el contrato generativo 2.0.1 en `develop`
+- Frontera: Fase 12 no iniciada y de propiedad individual; freeze/tag común pendiente de las PR 3–6
 - Regla: los datos completos permanecen locales e ignorados. Git conserva
   configuración, código, tests, documentación, hashes y muestras permitidas.
 
@@ -60,16 +60,16 @@ inventar licencias, fechas u owners.
 
 | Grupo | Fuente/condiciones de uso | Autoridad y regeneración | Owner | Última validación | Limitaciones |
 |---|---|---|---|---|---|
-| Macro nativo | FRED/ALFRED y EIA; licencia/condiciones detalladas `not centrally recorded` | `configs/data/macro_mvp.yaml`; `build-macro-mvp`; [MACRO_MVP](MACRO_MVP.md) | Common base team | Cierre de Fase 3; commit certificador `not centrally recorded` | `release_aware_latest_vintage`, no PIT histórico estricto |
-| Fundamentales nativos | Interfaz SEC/EDGAR read-only; licencia/condiciones `not centrally recorded` | `configs/data/fundamentals_pilot.yaml`; `build-fundamentals-pilot`; [FUNDAMENTALS_PILOT](FUNDAMENTALS_PILOT.md) | Common base team | Cierre de Fase 4; commit certificador `not centrally recorded` | Universo fijo, coverage y restatements |
-| Mercado y targets | Tiingo EOD; históricos completos no redistribuibles según ADR 0004 | configs de mercado/targets; `build-market-targets`; [MARKET_AND_TARGETS](MARKET_AND_TARGETS.md) | Common base team | Cierre de Fase 5; commit certificador `not centrally recorded` | Cutoff, aliases y calendario común |
-| Panel PIT | Derivado; hereda condiciones de las fuentes | `configs/data/panel_original.yaml`; `build-original-panel`; [PANEL_ORIGINAL](PANEL_ORIGINAL.md) | Common base team | PR #8 | No es fuente primaria; conserva filas target inválidas |
-| Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [PHASE7_TRANSFORMS_WINDOWS](PHASE7_TRANSFORMS_WINDOWS.md) | Common base team | PR #9 | Fit train-only; dos calendarios |
-| Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [BENCHMARK_MASKED_DAILY](BENCHMARK_MASKED_DAILY.md) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
-| Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [CONSTRAINTS](CONSTRAINTS.md) | Common base team | PR #10 | Bridge no permitido downstream |
-| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | Contrato 2.0.1 certificado en remediación pre-release | Carry feature-specific cerrado en el head; tag pendiente de verificación post-merge |
-| Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [SIMPLE_BASELINE](SIMPLE_BASELINE.md) | Common base team | PR #12 | Smoke, no experimento individual completo |
-| Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
+| Macro nativo | FRED/ALFRED y EIA; licencia/condiciones detalladas `not centrally recorded` | `configs/data/macro_mvp.yaml`; `build-macro-mvp`; [DATA_PIPELINE](DATA_PIPELINE.md#macro-nativo) | Common base team | Cierre de Fase 3; commit certificador `not centrally recorded` | `release_aware_latest_vintage`, no PIT histórico estricto |
+| Fundamentales nativos | Interfaz SEC/EDGAR read-only; licencia/condiciones `not centrally recorded` | `configs/data/fundamentals_pilot.yaml`; `build-fundamentals-pilot`; [DATA_PIPELINE](DATA_PIPELINE.md#fundamentales-sec) | Common base team | Cierre de Fase 4; commit certificador `not centrally recorded` | Universo fijo, coverage y restatements |
+| Mercado y targets | Tiingo EOD; históricos completos no redistribuibles según ADR 0004 | configs de mercado/targets; `build-market-targets`; [DATA_PIPELINE](DATA_PIPELINE.md#mercado-y-targets) | Common base team | Cierre de Fase 5; commit certificador `not centrally recorded` | Cutoff, aliases y calendario común |
+| Panel PIT | Derivado; hereda condiciones de las fuentes | `configs/data/panel_original.yaml`; `build-original-panel`; [DATA_PIPELINE](DATA_PIPELINE.md#panel-original-as-of) | Common base team | PR #8 | No es fuente primaria; conserva filas target inválidas |
+| Transforms y ventanas | Derivados; heredan condiciones de las fuentes | `configs/data/panel_transforms.yaml`, `configs/windows/common.yaml`; `build-common-windows`; [MODELING_PIPELINE](MODELING_PIPELINE.md#model-ready-transformations) | Common base team | PR #9 | Fit train-only; dos calendarios |
+| Benchmark enmascarado | Tiingo EOD derivado; no redistribuir históricos completos | `configs/benchmark/masked_daily.yaml`; `build-masked-benchmark`; [MODELING_PIPELINE](MODELING_PIPELINE.md#masked-daily-benchmark) | Common base team | PR #9 | Verdad oculta separada; manifest test congelado |
+| Constraints | Fixtures y registries congelados; sin licencia externa adicional | `configs/constraints/`; `validate-constraints`; [MODELING_PIPELINE](MODELING_PIPELINE.md#constraints-and-projection) | Common base team | PR #10 | Bridge no permitido downstream |
+| Interfaz generativa | Fixtures contractuales; sin datos productivos | `configs/models/common_contract.yaml`; `validate-generator-contract`; [GENERATOR_INTERFACE](GENERATOR_INTERFACE.md) | Common base team | PR #16; contrato 2.0.1 fusionado | Carry feature-specific cerrado en `develop`; tag pendiente de PR 3–6 |
+| Baseline simple | Derivado de inputs certificados | `configs/models/baseline.yaml`; `build-simple-baseline`; [MODELING_PIPELINE](MODELING_PIPELINE.md#common-simple-baseline) | Common base team | PR #12 | Smoke, no experimento individual completo |
+| Downstream | Original train/validation; test sellado | `configs/downstream/`; comandos downstream; [MODELING_PIPELINE](MODELING_PIPELINE.md#common-downstream) | Common base team | PR #13 | Coverage capex, overlap y cero métricas test |
 
 ## Garantías vigentes
 

@@ -1,5 +1,7 @@
 # Arquitectura de la base común
 
+La descripción detallada del recorrido se divide entre [DATA_PIPELINE](DATA_PIPELINE.md), desde fuentes hasta el panel model-ready, y [MODELING_PIPELINE](MODELING_PIPELINE.md), desde transforms y ventanas hasta generación y downstream. Este documento conserva la vista estructural.
+
 ## Estado y frontera
 
 Las Fases 0–11 están fusionadas en `develop` y forman la base común técnica. Las Fases 12–15 son trabajo individual, integración y release según [ADR 0010](DECISIONS/0010-common-base-boundary.md); no son construcción común pendiente.

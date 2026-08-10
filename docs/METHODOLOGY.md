@@ -28,7 +28,7 @@ El universo es fijo para investigación; no representa históricamente todos los
 
 Las 15 series macro utilizan `release_aware_latest_vintage` para el alcance del taller. El pipeline respeta la fecha de publicación o disponibilidad definida por la fuente y por el lag documentado, pero no reconstruye first-release vintages completos para todas las series y fechas. Los valores históricos descargados pueden incorporar revisiones ya conocidas en ese vintage.
 
-Por tanto, esta representación no debe describirse como PIT macro histórico estricto. Es una limitación metodológica consciente aprobada en [ADR 0003](DECISIONS/0003-macro-scope-realignment.md), ejecutada por [macro_mvp.yaml](../configs/data/macro_mvp.yaml) y desarrollada en [MACRO_MVP](MACRO_MVP.md). No se atribuyen al pipeline capacidades ALFRED que esos contratos no certifiquen.
+Por tanto, esta representación no debe describirse como PIT macro histórico estricto. Es una limitación metodológica consciente aprobada en [ADR 0003](DECISIONS/0003-macro-scope-realignment.md), ejecutada por [macro_mvp.yaml](../configs/data/macro_mvp.yaml) y explicada en [DATA_PIPELINE](DATA_PIPELINE.md#macro-nativo). No se atribuyen al pipeline capacidades ALFRED que esos contratos no certifiquen.
 
 ## Point-in-time y temporalidad
 
@@ -147,7 +147,7 @@ Validation permanece real. Test no se materializa, no se predice, no se usa para
 - el universo fijo limita generalización sectorial;
 - CTRA/capex contiene 5 eventos y termina en el periodo 2016-12-31; D/capex contiene 41 eventos y termina en 2020-03-31;
 - ese missing posterior no se imputa ni se rellena: se conserva mediante masks y staleness, y cualquier dato sintético futuro no debe presentarse como un estado financiero observado verdadero;
-- la evidencia detallada de capex permanece en [DOWNSTREAM_COMMON](DOWNSTREAM_COMMON.md) y en los quality reports locales ignorados;
+- la evidencia detallada de capex permanece en [MODELING_PIPELINE](MODELING_PIPELINE.md#common-downstream), en [PIPELINE_VALIDATION_HISTORY](archive/PIPELINE_VALIDATION_HISTORY.md#cobertura-y-trazabilidad) y en los quality reports locales ignorados;
 - `baseline_simple` es deliberadamente sencillo;
 - los utility probes miden sensibilidad/utilidad bajo un downstream fijo, no calidad total de una trayectoria;
 - hashes y provenance aseguran identidad técnica, no validez causal por sí solos.
