@@ -1,0 +1,45 @@
+registry_version: 1.0.0
+status: frozen
+period_start: 2010-01-01
+period_end: 2026-01-23
+provider: tiingo_eod
+common_calendar: US_EQUITY_XNYS_XNAS
+symbols:
+  - {canonical_ticker: CVX, source_symbol: CVX, cik: "0000093410", sector: Energy, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1970-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: DVN, source_symbol: DVN, cik: "0001090012", sector: Energy, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1992-03-17, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: OXY, source_symbol: OXY, cik: "0000797468", sector: Energy, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1981-12-31, coverage_end: 2026-07-30, enabled: true}
+  - canonical_ticker: CTRA
+    source_symbol: CTRA
+    cik: "0000858470"
+    sector: Energy
+    role: target
+    exchange: NYSE
+    calendar: XNYS
+    coverage_start: 1990-02-08
+    coverage_end: 2026-05-06
+    enabled: true
+    alias_policy:
+      documentary_alias: COG
+      alias_valid_to: 2021-09-30
+      download_enabled_for_alias: false
+      rationale: Tiingo backfills CTRA; current COG identifies another entity
+  - {canonical_ticker: OKE, source_symbol: OKE, cik: "0001039684", sector: Energy, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1985-07-01, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: HAL, source_symbol: HAL, cik: "0000045012", sector: Energy, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1972-06-01, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: CNP, source_symbol: CNP, cik: "0001130310", sector: Utilities, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1970-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: D, source_symbol: D, cik: "0000715957", sector: Utilities, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1984-10-03, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: PEG, source_symbol: PEG, cik: "0000788784", sector: Utilities, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1980-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: AEE, source_symbol: AEE, cik: "0001002910", sector: Utilities, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1998-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: EIX, source_symbol: EIX, cik: "0000827052", sector: Utilities, role: target, exchange: NYSE, calendar: XNYS, coverage_start: 1980-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: AEP, source_symbol: AEP, cik: "0000004904", sector: Utilities, role: target, exchange: NASDAQ, calendar: XNAS, coverage_start: 1970-01-02, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: XLE, source_symbol: XLE, cik: null, sector: Energy, role: benchmark, exchange: NYSE, calendar: XNYS, coverage_start: 1998-12-22, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: XLU, source_symbol: XLU, cik: null, sector: Utilities, role: benchmark, exchange: NYSE, calendar: XNYS, coverage_start: 1998-12-22, coverage_end: 2026-07-30, enabled: true}
+  - {canonical_ticker: SPY, source_symbol: SPY, cik: null, sector: Global, role: benchmark, exchange: NYSE, calendar: XNYS, coverage_start: 1993-01-29, coverage_end: 2026-07-30, enabled: true}
+
+source_lineage:
+  provider: Tiingo
+  dataset: End-of-Day
+  metadata_endpoint: /tiingo/daily/{source_symbol}
+  prices_endpoint: /tiingo/daily/{source_symbol}/prices
+  authentication: authorization_header
+  cutoff_policy: reject_after_period_end
+  redistribution: prohibited_without_written_permission

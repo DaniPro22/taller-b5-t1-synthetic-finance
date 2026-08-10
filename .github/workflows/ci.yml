@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  common-base:
+    name: Python 3.11 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install locked environment
+        run: |
+          python -m pip install --requirement requirements-lock.txt
+          python -m pip install --no-deps --editable .
+
+      - name: Validate configuration
+        run: python -m synthfinance.cli validate-config --json-output
+
+      - name: Run doctor
+        run: python -m synthfinance.cli doctor --json-output
+
+      - name: Validate fixture-safe downstream contract
+        run: python -m synthfinance.cli validate-downstream-contract --fixture-safe
+
+      - name: Lint
+        run: python -m ruff check src tests
+
+      - name: Format check
+        run: python -m ruff format --check src tests
+
+      - name: Test
+        run: python -m pytest
+
+  downstream-extra:
+    name: Downstream CPU / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install common locked environment
+        run: |
+          python -m pip install --requirement requirements-lock.txt
+          python -m pip install --no-deps --editable .
+
+      - name: Install frozen CPU downstream extra
+        run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Test downstream contracts and TCN
+        run: python -m pytest tests/test_downstream_contract.py tests/test_downstream_dataset.py tests/test_downstream_features.py tests/test_downstream_models.py tests/test_downstream_trainer.py tests/test_downstream_evaluation.py tests/test_downstream_pipeline.py

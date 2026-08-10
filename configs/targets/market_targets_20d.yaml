@@ -1,0 +1,27 @@
+contract_version: 1.0.0
+status: frozen
+price_field: adjClose
+returns: logarithmic
+horizon_sessions: 20
+annualization_sessions: 252
+center_returns: false
+decision_calendar: US_EQUITY_XNYS_XNAS
+decision_delay_seconds_after_close: 1
+primary_target: future_realized_volatility_20d
+secondary_target: future_total_return_20d
+target_roles: [target]
+invalid_when:
+  - incomplete_future_horizon
+  - crosses_split_boundary
+  - missing_price_in_horizon
+  - invalid_total_return_price
+missing_policy:
+  forward_fill: false
+  interpolation: false
+  compact_horizon: false
+dividend_policy:
+  adjusted_close_is_total_return: true
+  add_div_cash_to_return: false
+split_policy:
+  adjusted_close_handles_splits: true
+  preserve_split_factor_for_audit: true

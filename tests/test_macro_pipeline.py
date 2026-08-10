@@ -1,0 +1,75 @@
+"""Artifact-level guards for the Macro MVP orchestration."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from synthfinance.data.macro_ingest import RawMacroBatch
+from synthfinance.data.macro_pipeline import MacroBuildError, build_macro_mvp_artifacts
+from synthfinance.data.registry import load_macro_registry
+from synthfinance.data.splits import ChronologicalSplitConfig
+
+
+def _batch(*, realtime_start: str = "2024-01-11") -> RawMacroBatch:
+    return RawMacroBatch.create(
+        series_id="initial_jobless_claims",
+        source="fred_alfred",
+        source_code="ICSA",
+        source_dataset="offline_fixture",
+        records=[
+            {
+                "date": "2024-01-06",
+                "realtime_start": realtime_start,
+                "realtime_end": "9999-12-31",
+                "value": "202000",
+            }
+        ],
+        request_metadata={"fixture": "unit"},
+    )
+
+
+def _other_enabled_failures() -> dict[str, str]:
+    registry = load_macro_registry()
+    return {
+        entry.series_id: "absent from unit fixture"
+        for entry in registry.enabled_entries
+        if entry.series_id != "initial_jobless_claims"
+    }
+
+
+def test_build_requires_complete_enabled_status_partition(
+    tmp_path: Path,
+    compact_split_config: ChronologicalSplitConfig,
+) -> None:
+    with pytest.raises(MacroBuildError, match="disjoint partition"):
+        build_macro_mvp_artifacts(
+            registry=load_macro_registry(),
+            split_config=compact_split_config,
+            batches={"initial_jobless_claims": _batch()},
+            failures={},
+            output_dir=tmp_path / "macro",
+            contract_version="0.1.0",
+            project_config_hash="a" * 64,
+        )
+
+    assert not (tmp_path / "macro").exists()
+
+
+def test_build_refuses_to_certify_any_failed_series(
+    tmp_path: Path,
+    compact_split_config: ChronologicalSplitConfig,
+) -> None:
+    with pytest.raises(MacroBuildError, match="cannot certify"):
+        build_macro_mvp_artifacts(
+            registry=load_macro_registry(),
+            split_config=compact_split_config,
+            batches={"initial_jobless_claims": _batch()},
+            failures=_other_enabled_failures(),
+            output_dir=tmp_path / "macro",
+            contract_version="0.1.0",
+            project_config_hash="a" * 64,
+        )
+
+    assert not (tmp_path / "macro").exists()
