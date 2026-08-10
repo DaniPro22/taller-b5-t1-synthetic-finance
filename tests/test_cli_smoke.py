@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
+import yaml
 from typer.testing import CliRunner
 
 from synthfinance.cli import app
@@ -322,6 +324,59 @@ def test_validate_generator_contract_uses_fixtures_only() -> None:
     assert payload["batch_shape"] == [2, 3, 28]
     assert payload["generated_shape"] == [2, 2, 3, 25]
     assert payload["input_feature_schema_hash"] != payload["generated_feature_schema_hash"]
+
+
+def test_validate_downstream_contract_fixture_safe_is_explicit_and_offline(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in ("FRED_API_KEY", "EIA_API_KEY", "TIINGO_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    def fail_real_mode(*args: object, **kwargs: object) -> None:
+        raise AssertionError("fixture-safe mode called the real dataset validator")
+
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", fail_real_mode)
+    before = tuple(tmp_path.rglob("*"))
+    result = runner.invoke(app, ["validate-downstream-contract", "--fixture-safe"])
+    after = tuple(tmp_path.rglob("*"))
+
+    assert result.exit_code == 0, result.output
+    payload = yaml.safe_load(result.output)
+    assert payload["status"] == "FIXTURE_CONTRACT_CERTIFIED"
+    assert payload["status"] != "DATASET_CERTIFIED"
+    assert payload["validation_mode"] == "fixture_safe"
+    assert payload["test_status"] == "sealed_not_evaluated"
+    assert payload["input_channels"] == 28
+    assert payload["generated_channels"] == 25
+    assert before == after
+
+
+def test_validate_downstream_contract_default_never_falls_back_to_fixtures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fixture_calls = 0
+
+    def missing_real_artifacts(*args: object, **kwargs: object) -> None:
+        raise OSError("missing real downstream artifacts")
+
+    def count_fixture_calls(*args: object, **kwargs: object) -> dict[str, object]:
+        nonlocal fixture_calls
+        fixture_calls += 1
+        return {"status": "FIXTURE_CONTRACT_CERTIFIED"}
+
+    monkeypatch.setattr("synthfinance.cli.validate_downstream_contract", missing_real_artifacts)
+    monkeypatch.setattr(
+        "synthfinance.cli.validate_downstream_fixture_contract", count_fixture_calls
+    )
+
+    result = runner.invoke(app, ["validate-downstream-contract"])
+
+    assert result.exit_code == 2
+    assert "missing real downstream artifacts" in result.output
+    assert "FIXTURE_CONTRACT_CERTIFIED" not in result.output
+    assert fixture_calls == 0
 
 
 def test_validate_constraints_uses_data_independent_fixtures() -> None:

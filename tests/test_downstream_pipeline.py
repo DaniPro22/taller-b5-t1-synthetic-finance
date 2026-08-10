@@ -18,6 +18,7 @@ from synthfinance.downstream.pipeline import (
     _evaluation_role_contract,
     _validate_historical_selection_hash,
     adapt_causal_synthetic_record,
+    validate_downstream_fixture_contract,
 )
 from synthfinance.downstream.storage import write_json
 
@@ -242,3 +243,37 @@ def test_historical_selection_hash_is_a_frozen_contract(tmp_path) -> None:
     selection.write_bytes(b"changed-selection")
     with pytest.raises(DownstreamBuildError, match="hash changed"):
         _validate_historical_selection_hash(selection, expected)
+
+
+def test_fixture_contract_validator_certifies_offline_downstream_invariants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("FRED_API_KEY", "EIA_API_KEY", "TIINGO_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+
+    result = validate_downstream_fixture_contract()
+
+    assert result["status"] == "FIXTURE_CONTRACT_CERTIFIED"
+    assert result["validation_mode"] == "fixture_safe"
+    assert result["contract_version"] == "2.0.1"
+    assert result["test_status"] == "sealed_not_evaluated"
+    assert result["input_channels"] == 28
+    assert result["generated_channels"] == 25
+    assert result["downstream_channels"] == 156
+    assert (
+        result["input_feature_schema_hash"]
+        == "393c3eac8b7955887b2429d6e486c9d13251273df5ddb84a33bd1d67aecdd59f"
+    )
+    assert (
+        result["generated_feature_schema_hash"]
+        == "8750c1bae3cb9a33d2fddbb5cd5db1f1198bee6fdf033183417764483f1478d6"
+    )
+    assert result["generated_feature_names_match_contract"] is True
+    assert result["market_absent_from_generated"] is True
+    assert result["preserved_market_channels"] == 3
+    assert result["targets_preserved"] is True
+    assert result["sample_id_preserved"] is True
+    assert result["causal_nowcast_accepted"] is True
+    assert result["bridge_reconstruction_rejected"] is True
+    assert result["artifacts_written"] is False
+    assert result["materialized_splits"] == ["fixture_validation"]
