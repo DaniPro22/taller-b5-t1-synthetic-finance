@@ -16,18 +16,6 @@ from synthfinance.data.splits import ChronologicalSplitConfig
 from synthfinance.data.validation import validate_table
 
 
-def _split_config() -> ChronologicalSplitConfig:
-    return ChronologicalSplitConfig(
-        train_start=date(2024, 1, 1),
-        train_end=date(2024, 3, 31),
-        validation_start=date(2024, 4, 1),
-        validation_end=date(2024, 6, 30),
-        test_start=date(2024, 7, 1),
-        test_end=date(2024, 12, 31),
-        embargo_sessions=2,
-    )
-
-
 def _raw_batch() -> RawMacroBatch:
     return RawMacroBatch.create(
         series_id="initial_jobless_claims",
@@ -96,7 +84,9 @@ def test_alfred_normalization_preserves_revisions_and_missing_count() -> None:
     assert frame["request_lineage_json"].str.contains("raw_hash").all()
 
 
-def test_daily_state_uses_only_last_legally_available_release() -> None:
+def test_daily_state_uses_only_last_legally_available_release(
+    compact_split_config: ChronologicalSplitConfig,
+) -> None:
     registry = load_macro_registry()
     spec = registry.by_id()["initial_jobless_claims"]
     observations, _ = normalize_alfred_batch(_raw_batch(), spec, run_id="test-run")
@@ -104,7 +94,7 @@ def test_daily_state_uses_only_last_legally_available_release() -> None:
     state = build_macro_daily_state(
         observations,
         registry,
-        split_config=_split_config(),
+        split_config=compact_split_config,
     )
 
     validate_table(state, "macro_daily_state_pit")
