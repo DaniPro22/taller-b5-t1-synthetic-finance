@@ -33,6 +33,7 @@ Si hace falta modificar la base, abrir un issue y separar el cambio común en ot
 
 ```powershell
 python -m pytest
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
 python -m ruff check .
 python -m ruff format --check .
 pre-commit run --all-files
@@ -40,6 +41,10 @@ git diff --check
 ```
 
 Añadir validadores específicos en proporción al cambio. No ejecutar pipelines o entrenamientos sin autorización.
+
+El flag `--fixture-safe` es la gate offline de estructura y no certifica datos
+reales. La certificación local `DATASET_CERTIFIED` usa el mismo comando sin el
+flag y debe fallar si no existen sus artefactos; nunca se acepta un fallback.
 
 ## PR
 

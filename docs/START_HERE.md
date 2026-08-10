@@ -29,16 +29,26 @@ Después de activar `.venv`:
 python -m synthfinance.cli validate-config --json-output
 python -m synthfinance.cli doctor --json-output
 python -m synthfinance.cli validate-generator-contract
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
 ruff check .
 ruff format --check .
 python -m pytest
 ```
 
-El downstream CPU es opcional:
+`--fixture-safe` certifica exclusivamente estructura, adapter causal, shapes,
+hashes y test sealing con datos sintéticos deterministas; devuelve
+`FIXTURE_CONTRACT_CERTIFIED`, no lee artefactos locales y no certifica el dataset
+real. Para certificar el dataset local ya materializado se usa explícitamente:
+
+```bash
+python -m synthfinance.cli validate-downstream-contract
+```
+
+Sin los artefactos reales ese comando falla y nunca conmuta silenciosamente a
+fixtures. PyTorch CPU es opcional para los componentes downstream que lo usan:
 
 ```bash
 python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-python -m synthfinance.cli validate-downstream-contract
 ```
 
 Las credenciales se usan solo para regeneraciones live autorizadas.

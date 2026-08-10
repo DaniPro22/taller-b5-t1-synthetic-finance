@@ -43,7 +43,17 @@ PyTorch CPU es opcional y solo se necesita para el downstream:
 python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Los validadores, lint y tests funcionan offline. Las credenciales se requieren únicamente para regeneraciones live autorizadas.
+Los validadores de configuración y generador, lint, tests y la validación
+estructural downstream funcionan offline. En un clon limpio usa:
+
+```bash
+python -m synthfinance.cli validate-downstream-contract --fixture-safe
+```
+
+Ese modo devuelve `FIXTURE_CONTRACT_CERTIFIED` y no certifica el dataset real.
+El comando sin el flag conserva la validación `DATASET_CERTIFIED` y requiere los
+artefactos locales registrados. Las credenciales se requieren únicamente para
+regeneraciones live autorizadas.
 
 ## Documentación
 

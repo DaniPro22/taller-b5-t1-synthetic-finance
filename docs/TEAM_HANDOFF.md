@@ -54,11 +54,15 @@ python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/
 ```
 
 El contrato generativo puede validarse offline con
-`python -m synthfinance.cli validate-generator-contract`; el downstream, tras
-instalar el extra CPU, con
-`python -m synthfinance.cli validate-downstream-contract`. Las credenciales se
-necesitan solo para regeneraciones live autorizadas. No ejecutar descargas ni
-entrenamientos pesados como parte del primer día.
+`python -m synthfinance.cli validate-generator-contract`. En clean-room y CI,
+el contrato downstream se valida con
+`python -m synthfinance.cli validate-downstream-contract --fixture-safe`, que
+devuelve `FIXTURE_CONTRACT_CERTIFIED` sin datos locales, red, credenciales ni
+outputs. No equivale a certificar un dataset: el comando sin el flag conserva
+el modo real `DATASET_CERTIFIED`, requiere sus artefactos registrados y falla si
+faltan; no existe fallback automático. Las credenciales se necesitan solo para
+regeneraciones live autorizadas. No ejecutar descargas ni entrenamientos
+pesados como parte del primer día.
 
 ## Lectura obligatoria
 
