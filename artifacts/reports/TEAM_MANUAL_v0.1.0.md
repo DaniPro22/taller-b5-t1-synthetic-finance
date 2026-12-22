@@ -467,7 +467,7 @@ Git **no** contiene los datos procesados completos (`data/README.md`, `.gitignor
 
 **Qué debe quedarse solo con el responsable de integración**: cualquier artefacto con `split=test` y, en general, "artefactos financieros de test" (`docs/TEAM_HANDOFF.md`, `docs/EXPERIMENT_PROTOCOL.md`).
 
-**⚠️ DOCUMENTATION_GAP verificado**: no existe hoy en el repositorio un script o comando que construya automáticamente este bundle para los 4 integrantes. El único precedente de patrón real (bundle + `README.md` + `SHA256SUMS.txt`) es `_write_bundle` en `src/synthfinance/data/fundamentals_pipeline.py` — para un propósito distinto (entrega SEC certificada, no train/validation model-ready). Es tarea pendiente de coordinación humana, no algo que deba improvisarse aquí.
+**DOCUMENTATION_GAP verificado**: no existe hoy en el repositorio un script o comando que construya automáticamente este bundle para los 4 integrantes. El único precedente de patrón real (bundle + `README.md` + `SHA256SUMS.txt`) es `_write_bundle` en `src/synthfinance/data/fundamentals_pipeline.py` — para un propósito distinto (entrega SEC certificada, no train/validation model-ready). Es tarea pendiente de coordinación humana, no algo que deba improvisarse aquí.
 
 **Verificación de hashes SHA-256 recibidos**:
 ```powershell
